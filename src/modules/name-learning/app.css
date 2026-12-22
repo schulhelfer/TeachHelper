@@ -1,0 +1,457 @@
+html,
+body {
+  height: 100%;
+  min-height: 100%;
+}
+
+body {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+.name-learning-runtime-root {
+  height: 100%;
+  min-height: 100%;
+}
+
+.app {
+  --module-sidebar-width: 360px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, min(var(--module-sidebar-width), 50vw)) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  transition: grid-template-columns 180ms ease;
+}
+
+.app.is-sidebar-resizing {
+  transition: none;
+}
+
+.app.is-grade-vault-locked :is(.tool-sidebar-panel, .main) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app > .sidebar-resize-handle {
+  top: var(--sidebar-resize-top, 0px);
+  right: auto;
+  bottom: auto;
+  left: var(--sidebar-resize-left, 0px);
+  height: var(--sidebar-resize-height, 0px);
+}
+
+.tool-sidebar-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.course-list,
+.mode-actions {
+  display: grid;
+  gap: 2px;
+}
+
+.course-list label {
+  cursor: pointer;
+}
+
+.course-list label:has(input:checked),
+.course-list label:has(input:checked):hover {
+  background: color-mix(in srgb, var(--course-accent) var(--course-tint), var(--course-base));
+}
+
+.course-list label:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.course-list input {
+  order: 1;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+}
+
+.course-list input:focus-visible {
+  box-shadow: none;
+}
+
+.course-list-separator {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--hairline);
+}
+
+.course-list label.is-hidden-course {
+  opacity: 0.6;
+}
+
+.course-list label.is-hidden-course input {
+  pointer-events: none;
+}
+
+.sidebar-status {
+  padding: 0 10px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: var(--app-content-top-space, clamp(12px, 1.5vh, 18px)) 14px 14px;
+  overflow: auto;
+}
+
+.previous-review-action {
+  position: absolute;
+  z-index: 2;
+  top: var(--app-content-top-space, clamp(12px, 1.5vh, 18px));
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.tool-panel {
+  width: min(900px, 100%);
+  margin: 0 auto;
+  padding: 4px 18px 28px;
+}
+
+.practice-card,
+.empty-state-box {
+  border: 1px solid var(--module-surface-border);
+  border-radius: var(--module-surface-radius);
+  background: var(--module-surface);
+  box-shadow: var(--module-surface-shadow);
+  text-align: center;
+}
+
+.empty-state-box {
+  padding: clamp(24px, 3vw, 34px);
+}
+
+.empty-state-box h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.empty-state-box p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.empty-state-box .button-row {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.practice-card {
+  padding: clamp(16px, 2.4vw, 26px);
+}
+
+.flashcard {
+  width: min(100%, 460px);
+  margin: 16px auto;
+  perspective: 1100px;
+}
+
+.flashcard.is-awaiting-next-card {
+  cursor: pointer;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transition: transform 480ms cubic-bezier(0.2, 0.72, 0.24, 1);
+}
+
+.flashcard.is-revealed .flashcard-inner {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-overlay);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-front {
+  padding: 0;
+  cursor: pointer;
+}
+
+.flashcard-front:hover:not(:disabled) {
+  border-color: var(--border-focus);
+  background: var(--surface-solid);
+}
+
+.portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.flashcard-back {
+  padding: 0;
+  transform: rotateY(180deg);
+  isolation: isolate;
+}
+
+.portrait-reverse {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  opacity: 0.5;
+  filter: saturate(0.9) contrast(0.88);
+}
+
+.flashcard-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--surface-ch) / 0.76);
+}
+
+.flashcard-back-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: clamp(20px, 5vw, 42px);
+}
+
+.flashcard:not(.is-revealed) .flashcard-back {
+  pointer-events: none;
+}
+
+.answer {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.course-pill {
+  margin-top: 10px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--course-accent, transparent) 38%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--course-accent, transparent) var(--course-tint), var(--course-base));
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.flashcard-back .button-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 360px);
+  margin-top: 22px;
+}
+
+.flashcard-back .button-row > button {
+  min-height: 52px;
+  font-weight: 600;
+}
+
+.known-action,
+.hint-choice.is-correct,
+.hint-choice.is-correct:disabled {
+  border-color: rgb(var(--ok-ch) / 0.5);
+  background: color-mix(in srgb, rgb(var(--ok-ch)) 22%, var(--surface-solid));
+  color: var(--text-ok);
+}
+
+.known-action:is(:hover, :active):not(:disabled) {
+  background: color-mix(in srgb, rgb(var(--ok-ch)) 34%, var(--surface-solid));
+}
+
+.unknown-action,
+.hint-choice.is-wrong,
+.hint-choice.is-wrong:disabled {
+  border-color: rgb(var(--danger-ch) / 0.5);
+  background: color-mix(in srgb, rgb(var(--danger-ch)) 18%, var(--surface-solid));
+  color: var(--text-danger);
+}
+
+.unknown-action:is(:hover, :active):not(:disabled) {
+  background: color-mix(in srgb, rgb(var(--danger-ch)) 30%, var(--surface-solid));
+}
+
+.hint-choice:is(.is-correct, .is-wrong):disabled {
+  opacity: 1;
+}
+
+.practice-card.is-ready-to-reveal,
+.practice-card.is-ready-to-reveal *,
+.practice-card.is-awaiting-next-card,
+.practice-card.is-awaiting-next-card * {
+  cursor: pointer;
+}
+
+.practice-card.is-awaiting-next-card :is(#known, #unknown):disabled {
+  cursor: default;
+}
+
+.review-feedback-slot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 18px;
+}
+
+.review-feedback {
+  padding: 9px 14px;
+  border: 1px solid rgb(var(--ok-ch) / 0.4);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, rgb(var(--ok-ch)) 12%, var(--surface-solid));
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.review-feedback.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hint-slot {
+  position: relative;
+  width: min(100%, 460px);
+  min-height: 142px;
+  margin: 16px auto 0;
+}
+
+.hint-action {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  min-width: 132px;
+  padding: 0 22px;
+  transform: translateX(-50%);
+}
+
+.hint-choices {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hint-choice {
+  min-height: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-inner {
+    transition-duration: 1ms;
+  }
+
+  .review-feedback {
+    transition: none;
+  }
+}
+
+@media (max-width: 720px) {
+  body {
+    overflow: auto;
+  }
+
+  .app {
+    display: block;
+    height: auto;
+  }
+
+  .side {
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+    overflow: visible;
+  }
+
+  .sidebar-resize-handle {
+    display: none;
+  }
+
+  .main {
+    display: block;
+    height: auto;
+    padding: 16px 0 24px;
+    overflow: visible;
+  }
+
+  .previous-review-action {
+    top: 16px;
+  }
+
+  .tool-panel {
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 460px) {
+  .flashcard-back .button-row {
+    width: 100%;
+  }
+
+  .hint-slot {
+    min-height: 236px;
+  }
+
+  .hint-choices {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+}
+
+html[data-shell-collapsed="true"] .app {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-shell-collapsed="true"] .side {
+  display: none;
+}

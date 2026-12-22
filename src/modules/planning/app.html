@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="de" data-module-role="planning">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
+  <meta name="theme-color" content="#f0f1f4">
+  <title>Planung</title>
+  <link rel="manifest" href="../../../manifest.webmanifest">
+  <link rel="icon" href="../../../icon-192.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../../../icon-192.png">
+  <script src="../../shared/module-standalone-guard.js" data-module-tab="planning"></script>
+  <script src="../../shared/theme-preload.js"></script>
+  <link rel="stylesheet" href="../../shared/controls.css">
+  <link rel="stylesheet" href="../../shared/icons.css">
+  <link rel="stylesheet" href="../../shared/segment-control.css">
+  <link rel="stylesheet" href="../../shared/workspace-client.css">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="../../shared/toast.css">
+  <link rel="stylesheet" href="../../shared/app-action-icons.css">
+  <link rel="stylesheet" href="../../shared/app-tooltips.css">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="../../shared/dialog-resize.css">
+  <link rel="stylesheet" href="../../shared/feedback-dialog.css">
+</head>
+
+<body data-module-role="planning">
+  <div id="app" class="app-window" data-sidebar-width-scope="planning">
+    <aside id="sidebarPanel" class="sidebar-panel">
+      <div class="sidebar-resize-handle" aria-hidden="true"></div>
+      <div class="sidebar-header">
+        <h1 id="sidebar-title" class="sidebar-title">Planung</h1>
+        <div class="sidebar-header-actions">
+          <button id="view-tutorial-btn" class="ghost settings-nav-btn" type="button" aria-label="Hilfe"
+            title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
+          <button id="view-settings-btn" class="ghost settings-nav-btn" type="button" aria-label="Einstellungen"
+            title="Einstellungen"><span class="app-icon" data-icon="settings" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="sidebar-controls">
+        <button id="view-week-btn" class="sidebar-row" type="button" aria-label="Wochenansicht"
+          title="Wochenansicht" hidden><span class="app-icon" data-icon="calendar" aria-hidden="true"></span><span class="sidebar-row-label">Kalender</span></button>
+      </div>
+
+      <div class="sidebar-section">
+        <h2 id="sidebar-course-heading" class="sidebar-heading">Kurse</h2>
+        <ul id="sidebar-course-list" class="sidebar-list" aria-labelledby="sidebar-course-heading"></ul>
+        <div id="sidebar-tools" class="sidebar-tools" hidden>
+          <h2 class="sidebar-heading">Werkzeuge</h2>
+          <div data-tutorial-anchor="planning-archive">
+            <button id="sidebar-archive-btn" class="sidebar-row sidebar-archive-btn" type="button"
+              title="PDF-Export des gesamten Schuljahres" disabled><span class="app-icon" data-icon="archive" aria-hidden="true"></span><span class="sidebar-row-label">Archivieren</span></button>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    
+
+    <main class="main-pane">
+      <header id="headerGlass" class="week-nav">
+        <button id="week-prev" class="week-nav-btn" type="button" aria-label="Vorherige Woche"
+          title="Vorherige Woche"><span class="app-icon" data-icon="chevron-left" aria-hidden="true"></span><span
+            class="week-nav-label">Vorherige Woche</span></button>
+        <button id="week-picker-btn" class="week-nav-btn" type="button" title="Zur aktuellen Woche">Diese Woche</button>
+        <button id="week-next" class="week-nav-btn" type="button" aria-label="Nächste Woche"
+          title="Nächste Woche"><span class="week-nav-label">Nächste Woche</span><span class="app-icon"
+            data-icon="chevron-right" aria-hidden="true"></span></button>
+        <input id="week-date" type="date" aria-label="Wochenstart">
+        <select id="school-year-select" hidden aria-hidden="true"></select>
+      </header>
+
+      <section id="stackGlass" class="stack-glass">
+        <section id="view-week" class="view-panel active">
+          <div class="week-grid">
+            <div class="table-panel">
+              <table id="week-table">
+                <thead>
+                  <tr>
+                    <th><button id="kw-label" class="kw-label" type="button" aria-haspopup="dialog"
+                        title="Minikalender öffnen"></button></th>
+                  </tr>
+                </thead>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-course" class="view-panel" hidden>
+          <div class="course-head">
+            <h2 id="course-title"></h2>
+          </div>
+          <div class="table-panel">
+            <table id="course-table"></table>
+          </div>
+        </section>
+
+        
+
+        <section id="view-settings" class="view-panel" hidden>
+          <div class="settings-tabs-shell">
+            <div class="settings-tabs-head">
+              <div class="settings-tab-bar" role="tablist" aria-label="Einstellungen">
+                <button class="settings-tab active" type="button" role="tab" data-tab="dayoff"
+                  aria-controls="settings-tab-dayoff" aria-selected="true">Ferien & Unterrichtsfreie Tage</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="display"
+                  aria-controls="settings-tab-display" aria-selected="false">Anzeige</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="lessonTimes"
+                  aria-controls="settings-tab-lesson-times" aria-selected="false">Uhrzeiten</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="database"
+                  aria-controls="settings-tab-database" aria-selected="false">Datenbank</button>
+              </div>
+              <div class="settings-actions-row app-action-group">
+                <button id="settings-reset-all" type="button" class="ghost dialog-icon-button app-action-icon"
+                  aria-label="Standardwerte" data-tooltip="Standardwerte">
+                  <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+                </button>
+                <button id="settings-save-all" type="button" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+                  data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+                <button id="settings-cancel-all" type="button" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+                  data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <div class="settings-tab-content">
+              <div id="settings-tab-dayoff" class="settings-panel active" role="tabpanel">
+                <div id="dayoff-required-hint" class="required-hint" hidden>
+                  <p class="required-hint-title">Pflicht-Ferien sind noch unvollständig.</p>
+                  <p id="dayoff-required-missing" class="required-hint-missing"></p>
+                </div>
+                <p class="settings-link-hint"><em>Überprüfe die Daten anhand der <a
+                      href="https://www.schure.de/theme/sr3131.htm" target="_blank"
+                      rel="noopener noreferrer">Niedersächsischen Ferienordnung</a>.</em></p>
+                <div class="settings-grid">
+                  <div class="settings-column">
+                    <h3 class="settings-panel-title">Ferien</h3>
+                    <ul id="free-range-list" class="list" data-tutorial-anchor="planning-holidays"></ul>
+                  </div>
+
+                  <div class="settings-column">
+                    <h3 class="settings-panel-title">Unterrichtsfreie Tage</h3>
+                    <datalist id="special-day-options">
+                      <option value="Tag der Arbeit"></option>
+                      <option value="Tag der Deutschen Einheit"></option>
+                      <option value="Karfreitag"></option>
+                      <option value="Ostermontag"></option>
+                      <option value="Christi Himmelfahrt"></option>
+                      <option value="Tag nach Himmelfahrt"></option>
+                      <option value="Pfingstdienstag"></option>
+                      <option value="Pfingstmontag"></option>
+                      <option value="Reformationstag"></option>
+                    </datalist>
+                    <ul id="special-day-list" class="list" data-tutorial-anchor="planning-special-days"></ul>
+                  </div>
+
+                  <div class="settings-column">
+                    <h3 class="settings-panel-title">Abweichende Regelungen für die Qualifikationsphase</h3>
+                    <ul id="qualification-phase-end-date-list" class="list"></ul>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-tab-display" class="settings-panel" role="tabpanel" hidden>
+                <form class="settings-form-table" autocomplete="off">
+                  <div class="settings-form-row settings-theme-row">
+                    <span class="settings-form-label" id="theme-preference-label">Erscheinungsbild</span>
+                    <div class="segment-control" role="radiogroup"
+                      aria-labelledby="theme-preference-label">
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="dark" data-theme-preference>
+                        <span>Dunkel</span>
+                      </label>
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="light" data-theme-preference>
+                        <span>Hell</span>
+                      </label>
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="system" data-theme-preference>
+                        <span>System</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div id="settings-display-hours-row" class="settings-form-row"
+                    data-tutorial-anchor="planning-display-hours">
+                    <label class="settings-form-label" for="hours-per-day">Maximale Unterrichtsstunden pro
+                      Tag</label>
+                    <input id="hours-per-day" class="settings-number-input" type="number" min="1" max="12" value="8">
+                  </div>
+                  
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox"
+                    data-tutorial-anchor="planning-sidebar-visibility">
+                    <span class="settings-form-label">Ausgeblendete Kurse in Randleiste anzeigen</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-hidden-sidebar-courses" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox">
+                    <span class="settings-form-label">Halbjahresgrenzen hervorheben</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-half-year-boundary-markers" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                </form>
+              </div>
+
+              
+
+              
+
+              
+
+              <div id="settings-tab-lesson-times" class="settings-panel" role="tabpanel" hidden>
+                <div class="lesson-times-panel">
+                  <p class="muted">Die Zuordnung von Stunden zu Uhrzeiten dient dem automatischen Öffnen des
+                    passenden Kurses im Notenmodul.</p>
+                  <div id="lesson-times-list" class="lesson-times-list"></div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div id="app-context-menu" class="app-context-menu" hidden></div>
+
+  <dialog id="course-dialog" class="app-dialog" aria-label="Kursdialog">
+    <form id="course-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-dialog-title" class="dialog-title">Kurs</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="course-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-dialog-id">
+      <section class="course-dialog-panel active" data-panel="general">
+        <label id="course-dialog-subject-row">
+          Fach
+          <input id="course-dialog-subject" maxlength="80" placeholder="z. B. Mathematik" autocomplete="off"
+            data-suggestions="course-dialog-subject-options">
+          <datalist id="course-dialog-subject-options">
+            <option value="Biologie"></option>
+            <option value="Chinesisch"></option>
+            <option value="Darstellendes Spiel"></option>
+            <option value="Deutsch"></option>
+            <option value="Erdkunde"></option>
+            <option value="Englisch"></option>
+            <option value="Erziehungswissenschaft"></option>
+            <option value="Französisch"></option>
+            <option value="Geschichte"></option>
+            <option value="Griechisch"></option>
+            <option value="Informatik"></option>
+            <option value="Italienisch"></option>
+            <option value="Kunst"></option>
+            <option value="Latein"></option>
+            <option value="Mathematik"></option>
+            <option value="Musik"></option>
+            <option value="Niederländisch"></option>
+            <option value="Philosophie"></option>
+            <option value="Physik"></option>
+            <option value="Politik-Wirtschaft"></option>
+            <option value="Psychologie"></option>
+            <option value="Recht"></option>
+            <option value="Religion"></option>
+            <option value="Russisch"></option>
+            <option value="Seminarfach"></option>
+            <option value="Sozialwissenschaften"></option>
+            <option value="Spanisch"></option>
+            <option value="Sport"></option>
+            <option value="Wahlpflichtfach"></option>
+            <option value="Werte und Normen"></option>
+          </datalist>
+          <datalist id="course-grade-level-options">
+            <option value="" label="Keine Angabe"></option>
+            <option value="5"></option>
+            <option value="6"></option>
+            <option value="7"></option>
+            <option value="8"></option>
+            <option value="9"></option>
+            <option value="10"></option>
+            <option value="11"></option>
+            <option value="12"></option>
+            <option value="13"></option>
+          </datalist>
+        </label>
+        <label id="course-dialog-grade-level-row">
+          Jahrgang
+          <input id="course-dialog-grade-level" type="text" inputmode="numeric" autocomplete="off"
+            placeholder="Keine Angabe" data-suggestions="course-grade-level-options">
+        </label>
+        <label>
+          Kursname
+          <input id="course-dialog-name" required maxlength="80" placeholder="z. B. Ma 8a" autocomplete="off">
+        </label>
+        <label class="checkbox-line">
+          <input id="course-dialog-no-lesson" type="checkbox">
+          Termin ohne Unterricht
+        </label>
+        <div class="field-label">
+          <span id="course-dialog-color-label">Farbe</span>
+          <div id="course-dialog-color-panel" class="course-color-panel">
+            <div id="course-dialog-color-palette" class="course-color-palette" role="group"
+              aria-labelledby="course-dialog-color-label"></div>
+          </div>
+        </div>
+      </section>
+      <div class="button-row dialog-actions">
+        <button type="button" id="course-dialog-delete" class="ghost danger-action" hidden>Löschen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="course-color-dialog" class="app-dialog" aria-label="Farbe bearbeiten">
+    <form id="course-color-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-color-dialog-title" class="dialog-title">Farbe bearbeiten</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="course-color-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-color-dialog-id">
+      <div class="course-color-panel">
+        <div id="course-color-dialog-palette" class="course-color-palette" role="group" aria-label="Farbpalette">
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  
+
+  
+
+  <dialog id="entfall-dialog" class="app-dialog" aria-label="Entfalldialog">
+    <form id="entfall-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 class="dialog-title">Entfall eintragen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="entfall-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <label>
+        Entfallgrund (optional)
+        <input id="entfall-dialog-reason" maxlength="160" placeholder="z. B. Exkursion">
+      </label>
+    </form>
+  </dialog>
+
+  <dialog id="topic-dialog" class="app-dialog" aria-label="Stundendialog">
+    <form id="topic-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header topic-dialog-header">
+        <h3 class="dialog-title topic-dialog-title">Stunde planen</h3>
+        <p id="topic-dialog-course-pill" class="topic-dialog-course-pill"></p>
+        <div class="dialog-actions-top topic-dialog-actions-top app-action-group">
+          <button type="button" id="topic-dialog-cancel" class="ghost topic-dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="topic-dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input id="topic-dialog-lesson" type="hidden">
+      <p id="topic-dialog-context" class="topic-dialog-context"></p>
+      <label>
+        Thema
+        <input id="topic-dialog-input" maxlength="240" placeholder="Thema" aria-label="Thema" autocomplete="off">
+      </label>
+      <section class="topic-dialog-notes-section" aria-labelledby="topic-dialog-notes-label">
+        <span id="topic-dialog-notes-label">Detailplanung / Notizen</span>
+        <div id="topic-dialog-rich-text-toolbar" class="topic-dialog-rich-text-toolbar" role="toolbar" aria-label="Text formatieren">
+          <button type="button" data-rich-text-command="bold" aria-label="Fett" title="Fett"><strong>B</strong></button>
+          <button type="button" data-rich-text-command="italic" aria-label="Kursiv" title="Kursiv"><em>I</em></button>
+          <button type="button" data-rich-text-command="underline" aria-label="Unterstrichen" title="Unterstrichen"><u>U</u></button>
+          <button type="button" class="rich-text-color-trigger is-color-default" aria-label="Textfarbe" title="Textfarbe" aria-expanded="false" aria-controls="topic-dialog-rich-text-colors">A</button>
+          <select data-rich-text-command="fontSize" aria-label="Schriftgröße" title="Schriftgröße">
+            <option value="12">Sehr klein</option><option value="14">Klein</option><option value="16" selected>Normal</option><option value="18">Groß</option><option value="22">Sehr groß</option>
+          </select>
+          <button type="button" data-rich-text-command="insertUnorderedList" aria-label="Aufzählung" title="Aufzählung">• Liste</button>
+          <button type="button" data-rich-text-command="insertOrderedList" aria-label="Nummerierung" title="Nummerierung">1. Liste</button>
+          <select data-rich-text-command="insertTable" aria-label="Tabelle einfügen" title="Tabelle einfügen"><option value="2x2">2 × 2</option><option value="2x3">2 × 3</option><option value="3x3">3 × 3</option><option value="4x4">4 × 4</option></select>
+          <span class="rich-text-table-actions" aria-label="Tabelle bearbeiten">
+            <span class="rich-text-table-stepper"><button type="button" data-rich-text-command="deleteRow" aria-label="Zeile löschen" title="Zeile löschen">−</button><span>Zeile</span><button type="button" data-rich-text-command="addRow" aria-label="Zeile hinzufügen" title="Zeile hinzufügen">+</button></span>
+            <span class="rich-text-table-stepper"><button type="button" data-rich-text-command="deleteColumn" aria-label="Spalte löschen" title="Spalte löschen">−</button><span>Spalte</span><button type="button" data-rich-text-command="addColumn" aria-label="Spalte hinzufügen" title="Spalte hinzufügen">+</button></span>
+          </span>
+          <div id="topic-dialog-rich-text-colors" class="rich-text-color-palette" role="group" aria-label="Textfarbe auswählen" hidden>
+            <button type="button" data-rich-text-color="" aria-label="Standardfarbe" title="Standardfarbe">A</button>
+            <button type="button" data-rich-text-color="navy" aria-label="Navy" title="Navy">A</button>
+            <button type="button" data-rich-text-color="blue" aria-label="Blau" title="Blau">A</button>
+            <button type="button" data-rich-text-color="teal" aria-label="Türkis" title="Türkis">A</button>
+            <button type="button" data-rich-text-color="emerald" aria-label="Smaragdgrün" title="Smaragdgrün">A</button>
+            <button type="button" data-rich-text-color="red" aria-label="Rot" title="Rot">A</button>
+            <button type="button" data-rich-text-color="rose" aria-label="Rosa-Rot" title="Rosa-Rot">A</button>
+            <button type="button" data-rich-text-color="lime" aria-label="Limettengrün" title="Limettengrün">A</button>
+            <button type="button" data-rich-text-color="amber" aria-label="Bernstein" title="Bernstein">A</button>
+            <button type="button" data-rich-text-color="orange" aria-label="Orange" title="Orange">A</button>
+            <button type="button" data-rich-text-color="violet" aria-label="Violett" title="Violett">A</button>
+            <button type="button" data-rich-text-color="gray" aria-label="Grau" title="Grau">A</button>
+          </div>
+        </div>
+        <div id="topic-dialog-notes" class="topic-dialog-notes" contenteditable="true" role="textbox"
+          aria-multiline="true" aria-labelledby="topic-dialog-notes-label"
+          data-placeholder="Ablauf, Material, Lernziele, Hinweise ..."></div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="slot-dialog" class="app-dialog" aria-label="Unterrichtsstundendialog">
+    <form id="slot-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="slot-dialog-title" class="dialog-title">Unterrichtsstunde</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="slot-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="slot-dialog-delete" class="danger-action dialog-icon-button app-action-icon" aria-label="Löschen"
+            data-tooltip="Löschen" hidden><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="slot-dialog-id">
+      <label id="slot-dialog-course-row" class="slot-dialog-row">
+        <span>Kurs</span>
+        <select id="slot-dialog-course" required></select>
+      </label>
+      <label id="slot-dialog-break-name-row" class="slot-dialog-row" hidden>
+        <span>Bezeichnung</span>
+        <input id="slot-dialog-break-name" maxlength="80" placeholder="z. B. Hof" autocomplete="off">
+      </label>
+      <label class="slot-dialog-row">
+        <span>Wochentag</span>
+        <select id="slot-dialog-day" required>
+          <option value="1">Mo</option>
+          <option value="2">Di</option>
+          <option value="3">Mi</option>
+          <option value="4">Do</option>
+          <option value="5">Fr</option>
+        </select>
+      </label>
+      <label id="slot-dialog-hour-row" class="slot-dialog-row">
+        <span>Startstunde</span>
+        <input id="slot-dialog-hour" type="number" min="1" max="12" value="1" required>
+      </label>
+      <label id="slot-dialog-end-hour-row" class="slot-dialog-row">
+        <span>Endstunde</span>
+        <input id="slot-dialog-end-hour" type="number" min="1" max="12" value="2" required>
+      </label>
+      <label id="slot-dialog-break-row" class="slot-dialog-row" hidden>
+        <span>Pause nach</span>
+        <select id="slot-dialog-break-after" required></select>
+      </label>
+      <label class="slot-dialog-row">
+        <span>Wiederholung</span>
+        <select id="slot-dialog-parity">
+          <option value="0">Jede Woche</option>
+          <option value="-1">Keine</option>
+          <option value="1">Nur ungerade Wochen</option>
+          <option value="2">Nur gerade Wochen</option>
+        </select>
+      </label>
+      <label class="slot-dialog-row">
+        <span id="slot-dialog-start-label">Startdatum</span>
+        <input id="slot-dialog-start" type="date" required>
+        <span id="slot-dialog-start-text" class="slot-dialog-static" hidden></span>
+      </label>
+      <label class="slot-dialog-row">
+        <span>Enddatum</span>
+        <input id="slot-dialog-end" type="date" required>
+      </label>
+      <div id="slot-dialog-edit-info" class="slot-edit-info" hidden></div>
+      <div id="slot-dialog-edit-tools" hidden>
+        <input id="slot-dialog-edit-scope" type="hidden" value="all">
+        <input id="slot-dialog-edit-from-date" type="hidden">
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="free-range-dialog" class="app-dialog" aria-label="Ferienzeitraumdialog">
+    <form id="free-range-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="free-range-dialog-title" class="dialog-title">Ferienzeitraum</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="free-range-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="free-range-dialog-id">
+      <label>
+        Bezeichnung
+        <input id="free-range-dialog-label" required placeholder="z. B. Herbstferien" maxlength="80" autocomplete="off">
+      </label>
+      <label>
+        Von
+        <input id="free-range-dialog-start" type="date" required>
+      </label>
+      <label>
+        Bis
+        <input id="free-range-dialog-end" type="date" required>
+      </label>
+    </form>
+  </dialog>
+
+  <dialog id="special-day-dialog" class="app-dialog" aria-label="Unterrichtsfreier-Tag-Dialog">
+    <form id="special-day-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="special-day-dialog-title" class="dialog-title">Unterrichtsfreier Tag</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="special-day-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="special-day-dialog-delete" class="danger-action dialog-icon-button app-action-icon" aria-label="Löschen"
+            data-tooltip="Löschen" hidden><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="special-day-dialog-id">
+      <label>
+        Name
+        <input id="special-day-dialog-name" data-suggestions="special-day-options" required maxlength="80"
+          placeholder="z. B. Tag der Arbeit" autocomplete="off">
+      </label>
+      <label>
+        Datum
+        <input id="special-day-dialog-date" type="date" required>
+      </label>
+    </form>
+  </dialog>
+
+  <dialog id="qualification-phase-end-date-dialog" class="app-dialog" aria-label="Oberstufenregelung-Dialog">
+    <form id="qualification-phase-end-date-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="qualification-phase-end-date-dialog-title" class="dialog-title">Oberstufenregelung</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="qualification-phase-end-date-dialog-cancel" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="qualification-phase-end-date-dialog-key">
+      <label>
+        Datum
+        <input id="qualification-phase-end-date-dialog-date" type="date">
+      </label>
+    </form>
+  </dialog>
+
+  <dialog id="message-dialog" class="app-dialog" aria-label="Meldungsdialog">
+    <form id="message-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="message-dialog-title" class="dialog-title">Hinweis</h3>
+        <div id="message-dialog-actions-top" class="dialog-actions-top app-action-group" hidden>
+          <button type="button" id="message-dialog-cancel-top" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="message-dialog-discard-top" class="danger-action dialog-icon-button app-action-icon" aria-label="Verwerfen &amp; wechseln"
+            data-tooltip="Verwerfen &amp; wechseln" hidden><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+          <button type="submit" id="message-dialog-ok-top" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+            data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p id="message-dialog-text" class="message-dialog-text"></p>
+      <label id="message-dialog-input-row" class="message-dialog-input-row" hidden>
+        <span id="message-dialog-input-label">Eingabe</span>
+        <input id="message-dialog-input" type="text" maxlength="4000" autocomplete="off">
+        <select id="message-dialog-select" hidden></select>
+      </label>
+      <div id="message-dialog-actions-bottom" class="button-row dialog-actions">
+        <button type="button" id="message-dialog-cancel" class="ghost" hidden>Abbrechen</button>
+        <span class="dialog-grow"></span>
+        <button type="submit" id="message-dialog-ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="week-calendar-dialog" class="app-dialog week-calendar-dialog" aria-label="Wochenkalender">
+    <div class="week-calendar-shell">
+      <div class="week-calendar-header">
+        <button id="week-calendar-prev" type="button" class="ghost small" aria-label="Vorheriger Monat"
+          title="Monat zurück"><span class="app-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+        <select id="week-calendar-month"></select>
+        <button id="week-calendar-next" type="button" class="ghost small" aria-label="Nächster Monat"
+          title="Monat vor"><span class="app-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
+      </div>
+      <table class="week-calendar-table">
+        <thead>
+          <tr>
+            <th>KW</th>
+            <th>Mo</th>
+            <th>Di</th>
+            <th>Mi</th>
+            <th>Do</th>
+            <th>Fr</th>
+          </tr>
+        </thead>
+        <tbody id="week-calendar-grid"></tbody>
+      </table>
+    </div>
+  </dialog>
+  
+  
+  
+
+  <script src="../../shared/theme-bridge.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script src="./bridge.js"></script>
+  <script src="../../shared/sidebar-resize.js"></script>
+  <script src="../../shared/dialog-resize.js"></script>
+
+</body>
+
+</html>

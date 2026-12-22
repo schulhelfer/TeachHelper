@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
+  <title>TeachHelper</title>
+  <meta name="theme-color" content="#f0f1f4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TeachHelper" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" href="./icon-192.png" type="image/png" />
+  <script src="./src/shared/theme-preload.js"></script>
+  <link rel="stylesheet" href="./src/shared/controls.css" />
+  <link rel="stylesheet" href="./src/shared/icons.css" />
+  <link rel="stylesheet" href="./src/shared/tool-sidebar.css" />
+  <link rel="stylesheet" href="./src/app/shell.css" />
+  <link rel="stylesheet" href="./src/shared/toast.css" />
+  <link rel="stylesheet" href="./src/shared/app-action-icons.css" />
+  <link rel="stylesheet" href="./src/shared/app-tooltips.css" />
+  <link rel="stylesheet" href="./src/shared/theme.css" />
+  <link rel="stylesheet" href="./src/shared/dialog-resize.css" />
+  <link rel="stylesheet" href="./src/shared/feedback-dialog.css">
+  <link rel="stylesheet" href="./src/modules/nachschreiber/app.css" />
+  <link rel="modulepreload" href="./src/app/bootstrap.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/index.js" />
+  <link rel="modulepreload" href="./src/app/module-window.js" />
+  <link rel="modulepreload" href="./src/app/help-preview.js" />
+  <link rel="modulepreload" href="./src/app/shell-action-dialog.js" />
+  <link rel="modulepreload" href="./src/app/app-runtime.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/messages.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/store.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/runtime.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/public-api.js" />
+  <link rel="modulepreload" href="./src/shell/tabs.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/client.js" />
+  <link rel="modulepreload" href="./src/app/dom.js" />
+  <link rel="modulepreload" href="./src/app/classroom-state.js" />
+  <link rel="modulepreload" href="./src/app/course-context.js" />
+  <link rel="modulepreload" href="./src/app/first-run-tutorial.js" />
+  <link rel="modulepreload" href="./src/app/grade-roster-coordinator.js" />
+  <link rel="modulepreload" href="./src/app/help-articles.js" />
+  <link rel="modulepreload" href="./src/app/help-center.js" />
+  <link rel="modulepreload" href="./src/app/module-shell-coordinator.js" />
+  <link rel="modulepreload" href="./src/app/module-registry.js" />
+  <link rel="modulepreload" href="./src/app/iframe-module-adapters.js" />
+  <link rel="modulepreload" href="./src/app/iframe-module-shell-bindings.js" />
+  <link rel="modulepreload" href="./src/app/app-tutorial-controller.js" />
+  <link rel="modulepreload" href="./src/app/planning-seatplan-bridge.js" />
+  <link rel="modulepreload" href="./src/app/classroom-file-actions.js" />
+  <link rel="modulepreload" href="./src/app/app-update-controller.js" />
+  <link rel="modulepreload" href="./src/app/pwa-install-prompt.js" />
+  <link rel="modulepreload" href="./src/app/tab-tear-off.js" />
+  <link rel="modulepreload" href="./src/app/shell.js" />
+  <link rel="modulepreload" href="./src/shared/error-reporting.js" />
+  <link rel="modulepreload" href="./src/shared/messages.js" />
+  <link rel="modulepreload" href="./src/shared/app-tooltips.js" />
+  <link rel="modulepreload" href="./src/shared/theme.js" />
+  <link rel="modulepreload" href="./src/shared/module-frame-bridge.js" />
+  <link rel="modulepreload" href="./src/shared/file-io.js" />
+  <link rel="modulepreload" href="./src/shared/timer-store.js" />
+  <link rel="modulepreload" href="./src/shared/random-picker-settings.js" />
+  <link rel="modulepreload" href="./src/modules/random-picker/index.js" />
+  <link rel="modulepreload" href="./src/modules/groups/index.js" />
+  <link rel="modulepreload" href="./src/modules/work-phase/index.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/index.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/grade-test-tasks.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/seatplan-transfer.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/index.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/grades.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/defaults.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/workspace-backup.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/workspace-persistence.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/grade-vault.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/course-repository.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/nachschreiber-draft.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/archive-pdf.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/components.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/local-value-store.js" />
+  <link rel="modulepreload" href="./src/shared/roster-store.js" />
+  <link rel="modulepreload" href="./src/shared/student-sync-bus.js" />
+  <link rel="modulepreload" href="./src/shared/icons.js" />
+  <link rel="modulepreload" href="./src/shared/tutorial-entry-state.js" />
+  <link rel="modulepreload" href="./src/app/help-visuals.js" />
+  <link rel="modulepreload" href="./src/app/module-message-router.js" />
+  <link rel="modulepreload" href="./src/app/qr-camera-controller.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/catalog.js" />
+  <link rel="modulepreload" href="./src/modules/grades/index.js" />
+  <link rel="modulepreload" href="./src/modules/name-learning/index.js" />
+  <link rel="modulepreload" href="./src/modules/planning/index.js" />
+  <link rel="modulepreload" href="./src/modules/qr/index.js" />
+  <link rel="modulepreload" href="./src/modules/seatplan/index.js" />
+  <link rel="modulepreload" href="./src/app/plan-format.js" />
+  <link rel="modulepreload" href="./src/app/plan-persistence.js" />
+  <link rel="modulepreload" href="./src/shared/file-guards.js" />
+  <link rel="modulepreload" href="./src/shared/csv.js" />
+  <link rel="modulepreload" href="./src/app/pwa-updates.js" />
+  <link rel="modulepreload" href="./src/shared/grade-vault-lock-icons.js" />
+  <link rel="modulepreload" href="./src/app/shell/chrome-controller.js" />
+  <link rel="modulepreload" href="./src/app/shell/sidebar-resize.js" />
+  <link rel="modulepreload" href="./src/app/shell/tab-controller.js" />
+  <link rel="modulepreload" href="./src/app/shell/tab-nav-layout.js" />
+  <link rel="modulepreload" href="./src/app/shell/workspace-status.js" />
+  <link rel="modulepreload" href="./src/shared/feedback-dialog.js" />
+  <link rel="modulepreload" href="./src/modules/random-picker/app.js" />
+  <link rel="modulepreload" href="./src/modules/groups/app.js" />
+  <link rel="modulepreload" href="./src/modules/work-phase/app.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/app.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/thdb.js" />
+  <link rel="modulepreload" href="./src/shared/school-data/sync-safety.js" />
+  <link rel="modulepreload" href="./src/modules/workspace/crypto.js" />
+  <link rel="modulepreload" href="./src/shared/name-learning-due-summary.js" />
+  <link rel="modulepreload" href="./src/shared/pdf-vendor.js" />
+  <link rel="modulepreload" href="./src/shared/planning-rich-text.js" />
+  <link rel="modulepreload" href="./src/shared/qr-decode.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/grades.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/groups.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/nachschreiber.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/name-learning.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/planning.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/qr.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/random-picker.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/seatplan.js" />
+  <link rel="modulepreload" href="./src/app/tutorials/work-phase.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/date-calendar.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/pdf-schedule.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/schedule.js" />
+  <link rel="modulepreload" href="./src/modules/nachschreiber/tutorial-demo.js" />
+  <link rel="modulepreload" href="./src/shared/worker-origin-fallback.js" />
+  <link rel="modulepreload" href="./src/shared/planning-note-links.js" />
+</head>
+
+<body>
+  <div class="app app-tab-planning" id="app">
+    <header class="app-header">
+      <button id="toggle-chrome" class="ghost header-icon-button" type="button" aria-label="Hauptansicht im Vollbild"
+        title="Hauptansicht im Vollbild" aria-pressed="false">
+        <span class="app-icon" data-icon="expand" aria-hidden="true"></span>
+      </button>
+      <div class="app-header-title"><span class="app-header-title-label">TeachHelper<span id="app-header-version"
+            class="app-header-version" role="button" tabindex="0"></span></span></div>
+      <div class="app-header-actions">
+        <nav class="tab-nav" aria-label="App-Bereiche">
+          <button id="tab-grades-unlock" class="tab-unlock-button is-reserved" type="button"
+            aria-label="Notenmodul entsperren" title="Notenmodul entsperren" aria-hidden="true" tabindex="-1"
+            disabled></button>
+          <span class="tab-indicator" aria-hidden="true"></span>
+          <button id="tab-grades" class="tab-button" type="button" data-tab-target="grades"
+            aria-selected="false">Noten</button>
+          <button id="tab-planning" class="tab-button active" type="button" data-tab-target="planning"
+            aria-selected="true">Planung</button>
+          <button id="tab-seatplan" class="tab-button" type="button" data-tab-target="seatplan"
+            aria-selected="false">Sitzplan</button>
+          <button id="tab-name-learning" class="tab-button" type="button" data-tab-target="name-learning"
+            aria-selected="false" hidden>Namen lernen<span class="tab-due-count" data-name-learning-due-count
+              hidden></span></button>
+          <button id="tab-groups" class="tab-button" type="button" data-tab-target="groups"
+            aria-selected="false">Gruppen</button>
+          <button id="tab-random-picker" class="tab-button" type="button" data-tab-target="random-picker"
+            aria-selected="false">Picker</button>
+          <button id="tab-work-phase" class="tab-button" type="button" data-tab-target="work-phase"
+            aria-selected="false">Arbeitsphase</button>
+          <button id="tab-qr" class="tab-button" type="button" data-tab-target="qr" aria-selected="false">QR</button>
+          <button id="tab-nachschreiber" class="tab-button" type="button" data-tab-target="nachschreiber"
+            aria-selected="false" aria-controls="nachschreiber-sidebar nachschreiber-shell">Nachschreiber</button>
+          <div id="more-tools" class="more-tools">
+            <button id="more-tools-trigger" class="tab-button more-tools-trigger" type="button" aria-haspopup="menu"
+              aria-expanded="false" aria-controls="more-tools-menu" aria-selected="false" aria-label="Weitere Tools">
+              <span class="more-tools-trigger-label">Weitere Tools</span>
+              <span class="more-tools-trigger-compact-label" aria-hidden="true"><span class="app-icon" data-icon="more" aria-hidden="true"></span></span>
+              <span class="app-icon more-tools-trigger-caret" data-icon="chevron-down" aria-hidden="true"></span>
+            </button>
+            <div id="more-tools-menu" class="more-tools-menu" role="menu" aria-label="Weitere Tools" hidden>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="seatplan" hidden>
+                Sitzplan <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="name-learning"
+                hidden>
+                Namen lernen<span class="tab-due-count" data-name-learning-due-count hidden></span> <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="groups" hidden>
+                Gruppen <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="random-picker"
+                hidden>
+                Picker <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="work-phase"
+                hidden>
+                Arbeitsphase <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="qr" hidden>
+                QR <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="nachschreiber" hidden>
+                Nachschreiber <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </header>
+    <button id="sidebar-manual-save-btn" class="ghost header-icon-button manual-header-save-btn" type="button"
+      aria-label="Datenbank speichern/neu anlegen" title="Datenbank speichern/neu anlegen" hidden><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+    <button id="toggle-chrome-overlay" class="ghost header-icon-button chrome-overlay-toggle" type="button"
+      aria-label="Randleiste anzeigen" title="Randleiste anzeigen" aria-pressed="true" hidden>
+      <span class="app-icon" data-icon="collapse" aria-hidden="true"></span>
+    </button>
+    <button id="group-suggest-collapsed"
+      class="ghost header-icon-button collapsed-spark-action groups-collapsed-suggest" type="button"
+      aria-label="Gruppenvorschlag starten" title="Gruppenvorschlag starten"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span></button>
+    <button class="ghost header-icon-button collapsed-spark-action random-picker-collapsed-start" type="button"
+      data-random-picker-start="1" data-collapsed-icon="1" aria-label="Picker starten" title="Picker starten"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span></button>
+    <button id="work-phase-monitor-start-collapsed"
+      class="ghost header-icon-button collapsed-spark-action work-phase-collapsed-action work-phase-collapsed-monitor work-phase-collapsed-start"
+      type="button" aria-label="Lautstärkeüberwachung starten" title="Lautstärkeüberwachung starten"><span class="app-icon" data-icon="traffic-light" aria-hidden="true"></span></button>
+    <button id="work-phase-monitor-stop-collapsed"
+      class="ghost header-icon-button collapsed-spark-action work-phase-collapsed-action work-phase-collapsed-monitor work-phase-collapsed-stop is-off"
+      type="button" aria-label="Lautstärkeüberwachung stoppen" title="Lautstärkeüberwachung stoppen"><span class="app-icon" data-icon="traffic-light" aria-hidden="true"></span></button>
+    <button id="work-phase-timer-start-collapsed"
+      class="ghost header-icon-button collapsed-spark-action work-phase-collapsed-action work-phase-collapsed-timer work-phase-collapsed-start"
+      type="button" aria-label="Arbeitszeit starten" title="Arbeitszeit starten"><span class="app-icon" data-icon="clock" aria-hidden="true"></span></button>
+    <button id="work-phase-timer-stop-collapsed"
+      class="ghost header-icon-button collapsed-spark-action work-phase-collapsed-action work-phase-collapsed-timer work-phase-collapsed-stop is-off"
+      type="button" aria-label="Arbeitszeit stoppen" title="Arbeitszeit stoppen"><span class="app-icon" data-icon="clock" aria-hidden="true"></span></button>
+
+    <aside class="side sidebar-panel">
+      <div id="sidebar-resize-handle" class="sidebar-resize-handle" aria-hidden="true"></div>
+      <div id="seatplan-side-host" hidden aria-label="Sitzplan Sidebar"></div>
+      <button id="first-run-tutorial-start" class="settings-nav-btn sidebar-help-button" type="button" aria-label="Hilfe"
+        data-tooltip="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
+      <div class="sidebar-header shell-sidebar-header shell-sidebar-header-groups">
+        <h1 class="sidebar-title">Gruppengenerator</h1>
+      </div>
+      <div class="sidebar-header shell-sidebar-header shell-sidebar-header-random-picker">
+        <h1 class="sidebar-title">Namenspicker</h1>
+      </div>
+      <div class="sidebar-header shell-sidebar-header shell-sidebar-header-work-phase">
+        <h1 class="sidebar-title">Arbeitsphasenorganizer</h1>
+      </div>
+      <div class="steps">
+        <ol class="steps-list">
+          <li>
+            <strong>Lade die Namensliste herunter<br>(oder erstelle sie selbst mit <a href="#" id="template-link">der
+                Vorlage</a>)</strong>
+            <span class="hint">
+              IServ-Randleiste → Alle Module → Gruppenlisten → Lerngruppe eingeben & „Nur Schüler zeigen” aktivieren →
+              Exportieren
+            </span>
+          </li>
+          <li>
+            <div class="roster-import-heading">
+              <strong>Importiere die Namensliste</strong>
+              <button id="random-picker-course-reset" class="ghost random-picker-course-reset-button" type="button"
+                hidden aria-label="Kursbindung lösen" title="Kursbindung lösen und eine eigene Liste verwenden">
+                <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="roster-import-row">
+              <div id="csv-drop-zone" class="file-upload">
+                <input id="csv" type="file" accept=".csv,text/csv" />
+                <label for="csv" class="file-trigger">
+                  <span class="file-trigger-copy">Auswählen oder ablegen</span>
+                  <span id="csv-status" class="file-status empty-state-box">
+                    <span class="empty-state-title">Noch keine Datei</span>
+                    <span class="empty-state-copy">Importiere eine Namensliste, um loszulegen.</span>
+                  </span>
+                </label>
+              </div>
+              <div class="grade-roster-import">
+                <div id="grade-roster-pills" class="grade-roster-pills" aria-label="Kurs aus dem Notenmodul importieren"
+                  hidden></div>
+                <button id="grade-roster-import-trigger" class="file-trigger grade-roster-import-trigger" type="button"
+                  hidden aria-haspopup="menu" aria-expanded="false" aria-controls="grade-roster-import-menu">
+                  Aus Notenmodul importieren
+                </button>
+                <div id="grade-roster-import-menu" class="grade-roster-import-menu" role="menu" hidden></div>
+              </div>
+            </div>
+          </li>
+          <li class="groups-sidebar-group-size">
+            <strong>Lege Gruppengröße fest</strong>
+            <div class="group-size-fields">
+              <div class="group-size-field">
+                <label for="min-group-size">Minimal</label>
+                <div class="number-stepper">
+                  <button type="button" id="min-group-dec" class="number-stepper-btn minus"
+                    aria-label="Minimale Gruppengröße verringern"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+                  <input id="min-group-size" type="number" min="1" value="2" class="group-size-input">
+                  <button type="button" id="min-group-inc" class="number-stepper-btn plus"
+                    aria-label="Minimale Gruppengröße erhöhen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+                </div>
+              </div>
+              <div class="group-size-field">
+                <label for="max-group-size">Maximal</label>
+                <div class="number-stepper">
+                  <button type="button" id="max-group-dec" class="number-stepper-btn minus"
+                    aria-label="Gruppengröße verringern"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+                  <input id="max-group-size" type="number" min="1" value="4" class="group-size-input">
+                  <button type="button" id="max-group-inc" class="number-stepper-btn plus"
+                    aria-label="Gruppengröße erhöhen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <strong id="seat-preferences-label">Gib Gruppenpräferenzen an (optional)</strong>
+            <div class="step-actions">
+              <button type="button" id="group-seat-preferences">Gruppenpräferenzen eingeben</button>
+            </div>
+          </li>
+          <li class="random-picker-sidebar-duration">
+            <strong>Drehzeit einstellen</strong>
+            <label class="random-picker-duration-field hint" for="random-picker-spin-duration">Drehzeit (Sekunden)</label>
+            <div class="number-stepper">
+              <button id="random-picker-spin-duration-decrease" class="number-stepper-btn minus" type="button"
+                aria-label="Drehzeit verringern"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+              <input id="random-picker-spin-duration" class="group-size-input" type="number" min="1" max="10"
+                step="0.5" value="3">
+              <button id="random-picker-spin-duration-increase" class="number-stepper-btn plus" type="button"
+                aria-label="Drehzeit erhöhen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+            </div>
+          </li>
+          <li class="tool-start-step random-picker-sidebar-action-label">
+            <strong>Starte Aktion</strong>
+          </li>
+          <li class="tool-start-step groups-sidebar-action-label">
+            <strong>Starte Aktion</strong>
+          </li>
+        </ol>
+      </div>
+
+      <div class="tool-actions random-picker-sidebar-start-row">
+        <button id="random-picker-start" class="primary" type="button" data-random-picker-start="1">Start</button>
+      </div>
+      <div class="tool-actions groups-sidebar-action-row">
+        <button id="group-suggest" class="primary" type="button"
+          title="Vorschlag unter Beachtung der Präferenzen generieren">Vorschlag</button>
+      </div>
+
+      <div class="tool-group random-picker-sidebar-plan-actions">
+        <h2 class="sidebar-heading">Picker</h2>
+        <button id="random-picker-import" class="sidebar-row" type="button" aria-label="Picker laden"
+          title="Gespeicherten Pickerstand laden"><span class="app-icon" data-icon="folder-open" aria-hidden="true"></span><span class="sidebar-row-label">Laden</span></button>
+        <button id="random-picker-export" class="sidebar-row" type="button" aria-label="Picker speichern"
+          title="Aktuellen Picker speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span><span class="sidebar-row-label">Speichern</span></button>
+      </div>
+      <div class="tool-group groups-sidebar-plan-actions">
+        <h2 class="sidebar-heading">Gruppen</h2>
+        <button id="group-reset-learners" class="sidebar-row" type="button"
+          title="Alle Lernenden aus Gruppen lösen"><span class="app-icon" data-icon="user-remove" aria-hidden="true"></span><span class="sidebar-row-label">Belegung zurücksetzen</span></button>
+        <button id="group-import-plan" class="sidebar-row" type="button" aria-label="Gruppen laden"
+          title="Gespeicherte Gruppeneinteilung laden"><span class="app-icon" data-icon="folder-open" aria-hidden="true"></span><span class="sidebar-row-label">Laden</span></button>
+        <button id="group-export-plan" class="sidebar-row" type="button" aria-label="Gruppen speichern"
+          title="Aktuelle Gruppeneinteilung als Datei speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span><span class="sidebar-row-label">Speichern</span></button>
+        <button id="group-print-plan" class="sidebar-row" type="button" aria-label="Gruppen drucken"
+          title="Gruppen drucken"><span class="app-icon" data-icon="print" aria-hidden="true"></span><span class="sidebar-row-label">Drucken</span></button>
+        <input id="import-plan-file" type="file" accept="application/json,.json" hidden />
+      </div>
+      <section class="side-monitor-settings" aria-label="Lautstärkeampel-Einstellungen">
+        <h2 class="side-section-title">Lautstärkeampel</h2>
+        <section class="monitor-controls" aria-label="Monitor-Steuerung (Sidebar)">
+          <div class="monitor-thresholds" aria-label="Schwellenwerte einstellen">
+            <label class="monitor-threshold-field" for="monitor-yellow-threshold">
+              <span>Gelb ab <output id="monitor-yellow-threshold-value" for="monitor-yellow-threshold">60
+                  dB</output></span>
+              <input id="monitor-yellow-threshold" type="range" min="30" max="99" step="1" value="60"
+                data-monitor-threshold="yellow" aria-label="Schwellenwert für Gelb">
+            </label>
+            <label class="monitor-threshold-field" for="monitor-red-threshold">
+              <span>Rot ab <output id="monitor-red-threshold-value" for="monitor-red-threshold">70 dB</output></span>
+              <input id="monitor-red-threshold" type="range" min="31" max="100" step="1" value="70"
+                data-monitor-threshold="red" aria-label="Schwellenwert für Rot">
+            </label>
+          </div>
+          <div class="tone-row">
+            <button class="tone-toggle-button" type="button" role="switch" data-monitor-warning-tone-toggle="yellow"
+              aria-checked="true" aria-label="Warnton Gelb">
+              <span class="tone-toggle-label" data-monitor-warning-tone-label="yellow">Warnton Gelb</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+            <button class="tone-toggle-button" type="button" role="switch" data-monitor-warning-tone-toggle="red"
+              aria-checked="true" aria-label="Warnton Rot">
+              <span class="tone-toggle-label" data-monitor-warning-tone-label="red">Warnton Rot</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="monitor-mic-actions">
+            <button id="monitor-mic-start" class="primary monitor-mic-button" type="button"
+              aria-label="Lautstärkeüberwachung starten" title="Lautstärkeüberwachung starten"><span class="app-icon" data-icon="play" aria-hidden="true"></span><span>Starten</span></button>
+            <button id="monitor-mic-stop" class="is-stop monitor-mic-button" type="button"
+              aria-label="Lautstärkeüberwachung stoppen" title="Lautstärkeüberwachung stoppen"><span class="app-icon" data-icon="stop" aria-hidden="true"></span><span>Stoppen</span></button>
+          </div>
+        </section>
+      </section>
+      <section class="side-timer-settings" aria-label="Arbeitszeit-Einstellungen">
+        <h2 class="side-section-title">Arbeitszeit</h2>
+        <div class="side-timer-settings-controls">
+          <label for="work-order-duration" class="timer-duration-field">
+            <span>Zeitrahmen (Minuten)</span>
+            <div class="number-stepper duration-stepper">
+              <button class="number-stepper-btn minus" type="button" data-duration-step="-1"
+                aria-label="Zeitrahmen verringern" title="Zeitrahmen verringern"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+              <input id="work-order-duration" name="work-order-duration" type="number" min="1" step="1"
+                inputmode="numeric" placeholder="z. B. 45">
+              <button class="number-stepper-btn plus" type="button" data-duration-step="1"
+                aria-label="Zeitrahmen erhöhen" title="Zeitrahmen erhöhen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+            </div>
+            <input id="work-order-duration-range" class="timer-duration-range" type="range" min="1" max="180" step="1"
+              value="45" aria-label="Zeitrahmen per Schieberegler">
+          </label>
+          <div class="timer-tone-row">
+            <button class="tone-toggle-button" type="button" role="switch" data-timer-warning-tone-toggle="half"
+              aria-checked="true" aria-label="Warnton nach 50%">
+              <span class="tone-toggle-label" data-timer-warning-tone-label="half">Warnton nach 50%</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="timer-tone-row">
+            <button class="tone-toggle-button" type="button" role="switch" data-timer-warning-tone-toggle="quarter"
+              aria-checked="true" aria-label="Warnton nach 75%">
+              <span class="tone-toggle-label" data-timer-warning-tone-label="quarter">Warnton nach 75%</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="timer-tone-row">
+            <button class="tone-toggle-button" type="button" role="switch" data-timer-warning-tone-toggle="end"
+              aria-checked="true" aria-label="Warnton bei Ende">
+              <span class="tone-toggle-label" data-timer-warning-tone-label="end">Warnton bei Ende</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="timer-tone-row">
+            <button class="tone-toggle-button" type="button" role="switch" data-timer-seconds-toggle aria-checked="true"
+              aria-label="Sekunden anzeigen">
+              <span class="tone-toggle-label" data-timer-seconds-label>Sekunden anzeigen</span>
+              <span class="tone-toggle-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="timer-work-order-actions">
+            <button id="timer-work-order-start" class="primary" type="button" aria-label="Arbeitszeit starten"
+              title="Arbeitszeit starten"><span class="app-icon" data-icon="play" aria-hidden="true"></span><span>Starten</span></button>
+            <button id="timer-work-order-stop" class="is-stop" type="button" aria-label="Arbeitszeit stoppen"
+              title="Arbeitszeit stoppen"><span class="app-icon" data-icon="stop" aria-hidden="true"></span><span>Stoppen</span></button>
+          </div>
+        </div>
+      </section>
+      <section id="roster-panel" class="roster-panel groups-sidebar-roster" aria-label="Freie Lernende">
+        <div class="list" id="unseated"></div>
+      </section>
+      <section id="nachschreiber-sidebar" class="nachschreiber-sidebar" hidden aria-labelledby="nachschreiber-title">
+        <div class="sidebar-header">
+          <h1 id="nachschreiber-title" class="sidebar-title">Nachschreiber</h1>
+          <button id="nachschreiber-settings-trigger" class="settings-nav-btn nachschreiber-settings-trigger" type="button"
+            aria-label="Einstellungen" title="Einstellungen" aria-haspopup="dialog"
+            aria-controls="nachschreiber-settings-dialog"><span class="app-icon" data-icon="settings" aria-hidden="true"></span></button>
+        </div>
+        <form id="nachschreiber-form" class="steps nachschreiber-form">
+          <ol class="steps-list">
+            <li>
+              <strong>Klausurenplan importieren</strong>
+              <span id="nachschreiber-csv-source" class="hint">IServ-Randleiste → Alle Module → Klausurenplan → Exportieren</span>
+              <div class="nachschreiber-field">
+                <label for="nachschreiber-iserv-prefix">IServ-Adresse vor .de</label>
+                <div class="nachschreiber-iserv-row">
+                  <input id="nachschreiber-iserv-prefix" type="text" placeholder="mein-iserv" autocomplete="off"
+                    autocapitalize="none" spellcheck="false" aria-describedby="nachschreiber-iserv-link-hint" />
+                  <a id="nachschreiber-iserv-link" class="nachschreiber-link-button" target="_blank" rel="noopener noreferrer"
+                    aria-label="IServ-Klausurenplan" hidden>IServ-Klausurenplan</a>
+                </div>
+                <span id="nachschreiber-iserv-link-hint" class="hint" role="status" hidden>Gib einen gültigen IServ-Namen ein, zum Beispiel <code>mein-iserv</code>.</span>
+              </div>
+              <div id="nachschreiber-drop-zone" class="file-upload">
+                <input id="nachschreiber-file" type="file" accept=".csv,text/csv,.pdf,application/pdf" multiple
+                  aria-describedby="nachschreiber-csv-source" />
+                <label for="nachschreiber-file" class="file-trigger">
+                  <span class="file-trigger-copy">Auswählen oder ablegen</span>
+                  <span id="nachschreiber-csv-status" class="file-status empty-state-box" role="status">
+                    <span class="empty-state-title">Noch keine Datei</span>
+                  </span>
+                </label>
+              </div>
+              <ul id="nachschreiber-file-list" class="nachschreiber-file-list" aria-label="Geladene Klausurenpläne" hidden></ul>
+              <input id="nachschreiber-update-file" type="file" hidden />
+              <ul id="nachschreiber-file-errors" class="nachschreiber-file-errors" aria-live="polite" hidden></ul>
+            </li>
+            <li>
+              <strong>Prüflinge eintragen</strong>
+              <ul id="nachschreiber-student-list" class="nachschreiber-student-list" aria-label="Prüflinge">
+                <li class="nachschreiber-student-row">
+                  <div class="nachschreiber-student-fields">
+                    <label for="nachschreiber-student-name">Name des Prüflings (optional)</label>
+                    <input id="nachschreiber-student-name" class="nachschreiber-student-name" type="text" autocomplete="off" />
+                    <div class="nachschreiber-class-fields">
+                      <div>
+                        <label for="nachschreiber-year">Jahrgang</label>
+                        <select id="nachschreiber-year" class="nachschreiber-student-year" required>
+                          <option value="">Auswählen</option>
+                          <option value="5">5</option>
+                          <option value="6">6</option>
+                          <option value="7">7</option>
+                          <option value="8">8</option>
+                          <option value="9">9</option>
+                          <option value="10">10</option>
+                          <option value="11">11</option>
+                          <option value="12">12</option>
+                          <option value="13">13</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label for="nachschreiber-class">Klasse</label>
+                        <select id="nachschreiber-class" class="nachschreiber-student-class" required>
+                          <option value="">Auswählen</option>
+                          <option value="a">a</option>
+                          <option value="b">b</option>
+                          <option value="c">c</option>
+                          <option value="d">d</option>
+                          <option value="e">e</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                  <button class="danger-action app-action-icon nachschreiber-student-remove" type="button"
+                    aria-label="Prüfling entfernen" title="Prüfling entfernen" hidden><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+                </li>
+              </ul>
+              <button id="nachschreiber-add-student" class="ghost nachschreiber-add-button" type="button"
+                aria-label="Prüfling hinzufügen" title="Prüfling hinzufügen" aria-controls="nachschreiber-student-list"></button>
+              <a id="nachschreiber-class-source" class="nachschreiber-link-button nachschreiber-class-source"
+                href="https://login.schulmanager-online.de/#/modules/schedules/view/student/"
+                target="_blank" rel="noopener noreferrer">Prüflingsdaten im Schulmanager</a>
+            </li>
+            <li>
+              <strong id="nachschreiber-period-heading">Gemeinsame wöchentliche Freistunden (optional)</strong>
+              <div class="nachschreiber-free-periods" role="group" aria-labelledby="nachschreiber-period-heading" aria-describedby="nachschreiber-period-hint">
+                <p id="nachschreiber-period-hint" class="hint" role="status"></p>
+                <template id="nachschreiber-period-row">
+                  <li class="nachschreiber-period-row">
+                    <select class="nachschreiber-period-weekday" aria-label="Wochentag">
+                      <option value="" disabled selected>Tag</option>
+                      <option value="1" aria-label="Montag">Mo</option>
+                      <option value="2" aria-label="Dienstag">Di</option>
+                      <option value="3" aria-label="Mittwoch">Mi</option>
+                      <option value="4" aria-label="Donnerstag">Do</option>
+                      <option value="5" aria-label="Freitag">Fr</option>
+                    </select>
+                    <select class="nachschreiber-period-lesson" aria-label="Stunde">
+                      <option value="" disabled selected>Std.</option>
+                    </select>
+                    <button class="danger-action app-action-icon nachschreiber-period-delete" type="button"
+                      aria-label="Freistunde löschen" title="Freistunde löschen"><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+                    <p class="hint nachschreiber-period-error" role="alert"></p>
+                  </li>
+                </template>
+                <ul id="nachschreiber-period-list" class="nachschreiber-period-list" aria-label="Ausgewählte Freistunden" hidden></ul>
+                <button id="nachschreiber-add-period" class="ghost nachschreiber-add-button" type="button"
+                  aria-label="Freistunde hinzufügen" title="Freistunde hinzufügen" aria-controls="nachschreiber-period-list" disabled></button>
+              </div>
+            </li>
+            <li>
+              <label class="nachschreiber-step-label" for="nachschreiber-duration">Dauer der Nachschreibklausur</label>
+              <select id="nachschreiber-duration" required>
+                <option value="1" selected>1 Std. (45 min)</option>
+                <option value="2">2 Std. (90 min)</option>
+                <option value="3">3 Std. (135 min)</option>
+                <option value="4">4 Std. (180 min)</option>
+              </select>
+            </li>
+            <li class="nachschreiber-date-filters">
+              <strong>Datumsfilter (optional)</strong>
+              <div>
+                <label id="nachschreiber-start-date-label" for="nachschreiber-start-calendar">Von einschließlich</label>
+                <button id="nachschreiber-start-calendar" class="ghost nachschreiber-date-trigger" type="button"
+                  aria-labelledby="nachschreiber-start-date-label nachschreiber-start-calendar" aria-haspopup="dialog"
+                  aria-controls="nachschreiber-date-calendar">Datum auswählen</button>
+                <input id="nachschreiber-start-date" type="date" max="9999-12-31" hidden />
+                <p id="nachschreiber-start-date-error" class="hint nachschreiber-date-error" role="alert" hidden></p>
+              </div>
+              <div>
+                <label id="nachschreiber-end-date-label" for="nachschreiber-end-calendar">Bis einschließlich</label>
+                <button id="nachschreiber-end-calendar" class="ghost nachschreiber-date-trigger" type="button"
+                  aria-labelledby="nachschreiber-end-date-label nachschreiber-end-calendar" aria-haspopup="dialog"
+                  aria-controls="nachschreiber-date-calendar">Datum auswählen</button>
+                <input id="nachschreiber-end-date" type="date" max="9999-12-31" hidden />
+                <p id="nachschreiber-end-date-error" class="hint nachschreiber-date-error" role="alert" hidden></p>
+              </div>
+            </li>
+            <li>
+              <strong id="nachschreiber-sender-heading" class="nachschreiber-step-label">Eigener Name (optional)</strong>
+              <div class="nachschreiber-name-fields" role="group" aria-labelledby="nachschreiber-sender-heading">
+                <div>
+                  <label for="nachschreiber-sender-first-name">Vorname</label>
+                  <input id="nachschreiber-sender-first-name" type="text" autocomplete="given-name" />
+                </div>
+                <div>
+                  <label for="nachschreiber-sender-last-name">Nachname</label>
+                  <input id="nachschreiber-sender-last-name" type="text" autocomplete="family-name" />
+                </div>
+              </div>
+            </li>
+          </ol>
+          <div class="nachschreiber-form-actions">
+            <button id="nachschreiber-submit" class="primary" type="submit" disabled>Vorschläge anzeigen</button>
+            <button id="nachschreiber-clear" class="ghost" type="button" aria-haspopup="dialog">Leeren</button>
+            <button id="nachschreiber-save" class="ghost" type="button" hidden>Speichern</button>
+          </div>
+          <p id="nachschreiber-save-error" class="dialog-status is-error" role="alert" hidden></p>
+        </form>
+      </section>
+    </aside>
+
+    <main class="main">
+      <div id="groups-main-host" hidden>
+        <h1 id="print-plan-title" class="print-plan-title" aria-hidden="true"></h1>
+        <div class="groups-grid-wrap">
+          <div id="groups-grid" class="groups-grid" aria-label="Gruppenübersicht"></div>
+        </div>
+      </div>
+      <section id="random-picker-host" aria-label="Zufallsgenerator" hidden>
+        <div class="random-picker-shell">
+          <div class="random-picker-stage">
+            <div class="random-picker-machine">
+              <div class="random-picker-wheel" id="random-picker-wheel" aria-live="polite" aria-atomic="true">
+                <div class="random-picker-card" data-random-slot="0" data-distance="3"></div>
+                <div class="random-picker-card" data-random-slot="1" data-distance="2"></div>
+                <div class="random-picker-card" data-random-slot="2" data-distance="1"></div>
+                <div class="random-picker-card" data-random-slot="3" data-distance="0">Noch keine Namen</div>
+                <div class="random-picker-card" data-random-slot="4" data-distance="1"></div>
+                <div class="random-picker-card" data-random-slot="5" data-distance="2"></div>
+                <div class="random-picker-card" data-random-slot="6" data-distance="3"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div id="seatplan-main-host" hidden aria-label="Sitzplan Hauptansicht"></div>
+      <section id="nachschreiber-shell" class="nachschreiber-shell" hidden aria-labelledby="nachschreiber-results-title">
+        <div class="nachschreiber-content">
+          <h2 id="nachschreiber-results-title" class="sidebar-title">Terminvorschläge</h2>
+          <p id="nachschreiber-result-status" role="status"></p>
+          <p id="nachschreiber-source-age-status" class="nachschreiber-source-age" role="status" hidden></p>
+          <div id="nachschreiber-results" class="nachschreiber-results" role="region" aria-label="Terminvorschläge"
+            tabindex="0" hidden>
+            <table aria-label="Terminvorschläge in Rangfolge">
+              <thead>
+                <tr>
+                  <th scope="col">Datum</th>
+                  <th scope="col">Stunde</th>
+                  <th scope="col">Titel</th>
+                  <th scope="col">Gruppe</th>
+                  <th scope="col">Aufsicht</th>
+                  <th id="nachschreiber-own-exam-count" scope="col">Bereits eingetragene Arbeiten in der KW</th>
+                  <th scope="col">Nachrichten</th>
+                </tr>
+              </thead>
+              <tbody id="nachschreiber-result-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <dialog id="nachschreiber-clear-dialog" class="app-dialog nachschreiber-confirm-dialog"
+          aria-labelledby="nachschreiber-clear-title" aria-describedby="nachschreiber-clear-message" data-dialog-resize="off">
+          <form class="dialog-form" method="dialog">
+            <h2 id="nachschreiber-clear-title" class="dialog-title">Nachschreiber-Vorgang leeren?</h2>
+            <p id="nachschreiber-clear-message">Die Eingaben und Vorschläge werden entfernt. Die geladenen Klausurenpläne stehen für die nächste Suche bereit.</p>
+            <div class="dialog-actions">
+              <button class="ghost" type="submit" value="cancel" autofocus>Abbrechen</button>
+              <button class="danger-action" type="submit" value="clear">Leeren</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="nachschreiber-settings-dialog" class="app-dialog nachschreiber-settings-dialog"
+          aria-labelledby="nachschreiber-settings-title" data-dialog-resize="off">
+          <form class="dialog-form" method="dialog" autocomplete="off">
+            <h2 id="nachschreiber-settings-title" class="dialog-title">Einstellungen</h2>
+            <div role="group" aria-labelledby="nachschreiber-default-sender-heading">
+              <strong id="nachschreiber-default-sender-heading">Name des Absenders</strong>
+              <div class="nachschreiber-name-fields">
+                <label for="nachschreiber-default-sender-first-name">Vorname
+                  <input id="nachschreiber-default-sender-first-name" type="text" autofocus />
+                </label>
+                <label for="nachschreiber-default-sender-last-name">Nachname
+                  <input id="nachschreiber-default-sender-last-name" type="text" />
+                </label>
+              </div>
+            </div>
+            <div role="group" aria-labelledby="nachschreiber-source-age-heading">
+              <strong id="nachschreiber-source-age-heading">Hinweis bei älteren Klausurenplänen</strong>
+              <div class="nachschreiber-name-fields">
+                <label for="nachschreiber-csv-age-days">CSV nach Tagen
+                  <input id="nachschreiber-csv-age-days" type="number" min="1" max="9007199254740991" step="1" required />
+                </label>
+                <label for="nachschreiber-pdf-age-months">PDF nach Monaten
+                  <input id="nachschreiber-pdf-age-months" type="number" min="1" max="9007199254740991" step="1" required />
+                </label>
+              </div>
+            </div>
+            <p id="nachschreiber-settings-database-hint" class="dialog-status" role="status" hidden>Öffne zuerst eine TeachHelper-Datenbank in der Planung.</p>
+            <p id="nachschreiber-settings-error" class="dialog-status is-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+              <button id="nachschreiber-settings-cancel" class="ghost" type="button">Abbrechen</button>
+              <button id="nachschreiber-settings-save" class="primary" type="submit">Speichern</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="nachschreiber-date-calendar" class="app-dialog nachschreiber-date-calendar" aria-label="Datum auswählen" data-dialog-resize="off">
+          <div class="nachschreiber-calendar-content">
+            <div class="nachschreiber-calendar-header">
+              <button id="nachschreiber-calendar-prev" class="ghost" type="button" aria-label="Vorheriger Monat"><span class="app-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+              <div class="nachschreiber-calendar-controls">
+                <select id="nachschreiber-calendar-month" aria-label="Monat"></select>
+                <input id="nachschreiber-calendar-year" type="number" step="1" max="9999" aria-label="Jahr" />
+              </div>
+              <button id="nachschreiber-calendar-next" class="ghost" type="button" aria-label="Nächster Monat"><span class="app-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
+            </div>
+            <table class="nachschreiber-calendar-table">
+              <thead>
+                <tr>
+                  <th scope="col" abbr="Kalenderwoche">KW</th>
+                  <th scope="col" abbr="Montag">Mo</th>
+                  <th scope="col" abbr="Dienstag">Di</th>
+                  <th scope="col" abbr="Mittwoch">Mi</th>
+                  <th scope="col" abbr="Donnerstag">Do</th>
+                  <th scope="col" abbr="Freitag">Fr</th>
+                  <th scope="col" abbr="Samstag">Sa</th>
+                  <th scope="col" abbr="Sonntag">So</th>
+                </tr>
+              </thead>
+              <tbody id="nachschreiber-calendar-grid"></tbody>
+            </table>
+            <button id="nachschreiber-calendar-clear" class="ghost nachschreiber-calendar-clear" type="button" disabled>Datum löschen</button>
+          </div>
+        </dialog>
+        <dialog id="nachschreiber-notice-dialog" class="app-dialog nachschreiber-notice-dialog" aria-labelledby="nachschreiber-notice-title">
+          <div class="dialog-form">
+            <div class="dialog-header">
+              <h2 id="nachschreiber-notice-title" class="dialog-title">Reguläre Lehrkraft informieren</h2>
+              <button id="nachschreiber-notice-close" class="ghost dialog-icon-button app-action-icon" type="button"
+                aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            </div>
+            <fieldset class="nachschreiber-notice-student-field">
+              <legend>Prüflinge auswählen</legend>
+              <div id="nachschreiber-notice-students" class="nachschreiber-notice-students"></div>
+            </fieldset>
+            <label for="nachschreiber-notice-text">Nachricht
+              <textarea id="nachschreiber-notice-text" rows="8"></textarea>
+            </label>
+            <p id="nachschreiber-notice-status" class="dialog-status" role="status"></p>
+            <div class="dialog-actions">
+              <button id="nachschreiber-notice-copy" class="primary" type="button">Text kopieren</button>
+            </div>
+          </div>
+        </dialog>
+      </section>
+    </main>
+    <section id="qr-shell" class="qr-shell" hidden aria-label="QR">
+      <div id="qr-host" class="qr-host" aria-label="QR"></div>
+    </section>
+    <section id="planning-shell" class="planning-shell" hidden aria-label="Planung">
+      <div id="planning-host" class="planning-host" aria-live="polite"></div>
+    </section>
+    <section id="grades-shell" class="grades-shell" aria-label="Noten">
+      <div id="grades-host" class="grades-host" aria-live="polite"></div>
+    </section>
+    <section id="name-learning-shell" class="name-learning-shell" hidden aria-label="Namen lernen">
+      <div id="name-learning-host" class="name-learning-host" aria-live="polite"></div>
+    </section>
+    <section id="monitor-shell" class="monitor-shell" hidden aria-label="Lautstärkeampel">
+      <div class="monitor-panel">
+        <section class="monitor-status-layout" aria-label="Lautstärkestatus">
+          <section class="monitor-ampel" aria-label="Lautstärkeampel">
+            <div class="monitor-light red" data-monitor-light="red" aria-label="Rot"></div>
+            <div class="monitor-light yellow" data-monitor-light="yellow" aria-label="Gelb"></div>
+            <div class="monitor-light green" data-monitor-light="green" aria-label="Grün"></div>
+          </section>
+        </section>
+      </div>
+    </section>
+    <section id="work-order-shell" class="work-order-shell" hidden aria-label="Arbeitsauftrag">
+      <div id="work-order-panel" class="work-order-panel">
+        <div class="work-order-region">
+          <div id="work-order-display" class="work-order-display" aria-live="polite">
+            <div class="work-order-title">Arbeitsauftrag</div>
+            <textarea id="work-order-text" class="work-order-editor" name="work-order-text"
+              placeholder="Beschreibe hier den Arbeitsauftrag..." rows="10"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="timer-shell" class="timer-shell" hidden aria-label="Arbeitszeit">
+      <div id="timer-panel" class="timer-panel">
+        <div class="timer-display-region">
+          <div id="work-order-meta" class="work-order-timing timer-timing" hidden aria-live="polite">
+            <div id="work-order-rest-clock" class="work-order-clock timer-main-clock">
+              <div class="clock-label">Verbleibende Zeit</div>
+              <div id="work-order-countdown" class="clock-value">--:--</div>
+            </div>
+            <div class="work-order-clock timer-end-clock">
+              <div class="clock-label">Arbeitsphase bis</div>
+              <div id="work-order-endtime" class="clock-value">--:--</div>
+            </div>
+          </div>
+        </div>
+        <div id="timer-warning-banner" class="timer-warning-banner" role="status" aria-live="assertive"
+          aria-atomic="true" hidden></div>
+        <div id="work-order-hint-overlay" class="work-order-hint-overlay" role="status">Klick mich, um Hinweis zu
+          beenden.</div>
+      </div>
+    </section>
+    <div id="seatplan-dialog-host" hidden aria-hidden="true"></div>
+    <dialog id="preferences-dialog" class="app-dialog" aria-labelledby="preferences-dialog-title">
+      <form id="preferences-form" class="dialog-form preferences-form">
+        <div class="dialog-header">
+          <h2 id="preferences-dialog-title" class="dialog-title">Auswahlbedingungen</h2>
+          <div class="dialog-actions-top app-action-group">
+            <button type="button" id="preferences-reset" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Zurücksetzen" data-tooltip="Zurücksetzen" hidden><span class="app-icon" data-icon="reset" aria-hidden="true"></span></button>
+            <button type="button" id="preferences-cancel" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            <button type="submit" class="primary dialog-icon-button app-action-icon" aria-label="Übernehmen"
+              data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div id="preferences-random-picker-auto-disable" class="random-picker-auto-disable" hidden>
+          <label class="random-picker-auto-disable-control" for="random-picker-auto-disable-selected">
+            <span>Namen, die bei einem Picker-Lauf ausgewählt wurden, anschließend automatisch auf unmöglich schalten</span>
+            <input id="random-picker-auto-disable-selected" type="checkbox" role="switch">
+            <span class="random-picker-auto-disable-switch" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="preferences-table-wrap">
+          <table class="preferences-table">
+            <thead id="preferences-thead">
+              <tr>
+                <th colspan="3" class="group-header">
+                  Gute Gruppenpartner
+                </th>
+                <th class="group-header name-header"></th>
+                <th class="group-header performance-flair-header">Leistungsklasse</th>
+                <th colspan="3" class="group-header">
+                  Schlechte Gruppenpartner
+                </th>
+              </tr>
+            </thead>
+            <tbody id="preferences-tbody"></tbody>
+          </table>
+        </div>
+        <div class="dialog-actions preferences-dialog-footer">
+          <div id="preferences-performance-summary" class="preferences-performance-summary" role="status"
+            aria-live="polite" aria-atomic="true" hidden></div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="shell-action-dialog" class="app-dialog" aria-labelledby="shell-action-dialog-title"
+      aria-describedby="shell-action-dialog-message">
+      <form class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="shell-action-dialog-title" class="dialog-title">Hinweis</h2>
+        </div>
+        <p id="shell-action-dialog-message" class="dialog-copy"></p>
+        <label id="shell-action-dialog-input-row" hidden>
+          <span id="shell-action-dialog-input-label">Eingabe</span>
+          <input id="shell-action-dialog-input" type="text" autocomplete="off">
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="shell-action-dialog-cancel" class="ghost">Abbrechen</button>
+          <button type="button" id="shell-action-dialog-secondary" class="ghost" hidden></button>
+          <button type="button" id="shell-action-dialog-confirm" class="primary">OK</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="update-dialog" class="app-dialog" aria-labelledby="update-dialog-title" aria-describedby="update-dialog-status">
+      <form method="dialog" class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="update-dialog-title" class="dialog-title">Neue Version verfügbar</h2>
+        </div>
+        <p class="dialog-copy">
+          Lade die App neu, um das Update zu übernehmen. Mit „Später“ arbeitest du in der aktuellen
+          Version weiter – das Update wartet dann auf einen Klick auf die Versionsnummer.
+        </p>
+        <p id="update-dialog-status" class="dialog-status" role="status" aria-live="polite" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="update-dialog-later" class="ghost">Später</button>
+          <button type="button" id="update-dialog-force" class="ghost" hidden>Ohne Backup aktualisieren</button>
+          <button type="button" id="update-dialog-reload" class="primary">Neu laden</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="pwa-install-dialog" class="app-dialog pwa-install-dialog" aria-labelledby="pwa-install-dialog-title"
+      aria-describedby="pwa-install-dialog-copy pwa-install-dialog-status">
+      <div class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="pwa-install-dialog-title" class="dialog-title">TeachHelper als App installieren</h2>
+        </div>
+        <p id="pwa-install-dialog-copy" class="dialog-copy"></p>
+        <p id="pwa-install-dialog-status" class="pwa-install-dialog-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button type="button" id="pwa-install-dialog-later" class="ghost">Später</button>
+          <button type="button" id="pwa-install-dialog-install" class="primary">Als App installieren</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="help-entry-dialog" class="app-dialog help-entry-dialog" aria-labelledby="help-entry-dialog-title">
+      <div class="dialog-form help-entry-form">
+        <div class="dialog-header">
+          <h2 id="help-entry-dialog-title" class="dialog-title">Hilfe</h2>
+          <button type="button" id="help-entry-close" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+        <p class="help-entry-description">Das Tutorial führt Schritt für Schritt durch das aktuelle Modul.<br>Das
+          Handbuch dient zum Nachschlagen.</p>
+        <div class="help-entry-actions">
+          <button type="button" id="help-entry-tutorial" class="primary">Tutorial</button>
+          <button type="button" id="help-entry-help" class="ghost">Handbuch</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="help-dialog" class="app-dialog help-dialog" data-dialog-resize-height="fixed" aria-labelledby="help-dialog-title">
+      <div class="dialog-form help-dialog-form">
+        <div class="dialog-header help-dialog-header">
+          <h2 id="help-dialog-title" class="dialog-title">Handbuch</h2>
+          <div class="help-search-wrap">
+            <span class="app-icon help-search-icon" data-icon="search" aria-hidden="true"></span>
+            <input id="help-search" class="help-search" type="search" autocomplete="off" aria-label="Handbuch durchsuchen"
+              placeholder="z. B. Sicherung, Sitzplan oder QR-Code">
+          </div>
+          <div class="dialog-actions-top app-action-group">
+            <button type="button" id="help-back" class="ghost dialog-icon-button app-action-icon" hidden
+              aria-label="Zurück zu den Treffern" data-tooltip="Zurück zu den Treffern"><span class="app-icon" data-icon="arrow-left" aria-hidden="true"></span></button>
+            <button type="button" id="help-close" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Handbuch schließen" data-tooltip="Handbuch schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div id="help-results" class="help-results" aria-live="polite"></div>
+        <article id="help-detail" class="help-detail" hidden></article>
+      </div>
+    </dialog>
+  </div>
+  <div id="message-stack" class="message-stack" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <template id="student-tpl">
+    <div class="student" draggable="true" title="In Gruppe ziehen">
+      <div class="name"></div>
+      <div class="tag"></div>
+    </div>
+  </template>
+
+  <script src="./src/shared/app-version.js"></script>
+  <script type="module" src="./src/app/bootstrap.js"></script>
+  <script src="./src/shared/dialog-resize.js"></script>
+</body>
+
+</html>

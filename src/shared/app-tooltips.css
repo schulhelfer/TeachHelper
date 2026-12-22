@@ -1,0 +1,154 @@
+.app-tooltip-portal {
+  --app-tooltip-bg: var(--surface-solid);
+  --app-tooltip-border-color: var(--border-control);
+  --app-tooltip-text-color: var(--text-on-overlay);
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  z-index: 2147483647;
+  max-width: min(24rem, calc(100vw - 1rem));
+  min-width: 3.4rem;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid var(--app-tooltip-border-color);
+  border-radius: 8px;
+  background: var(--app-tooltip-bg);
+  color: var(--app-tooltip-text-color);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  box-shadow: var(--shadow-overlay);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  visibility: hidden;
+  transition: opacity 240ms ease, transform 240ms ease, visibility 0s linear 240ms;
+}
+
+.app-tooltip-portal[data-tone="near-better"] {
+  --app-tooltip-bg: var(--tooltip-warn-bg);
+  --app-tooltip-border-color: var(--tooltip-warn-border);
+  --app-tooltip-text-color: var(--tooltip-warn-text);
+}
+
+.app-tooltip-portal[data-tone="deficit"] {
+  --app-tooltip-bg: var(--tooltip-error-bg);
+  --app-tooltip-border-color: var(--tooltip-error-border);
+  --app-tooltip-text-color: var(--tooltip-error-text);
+}
+
+.app-tooltip-portal[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.app-tooltip-portal.is-visible {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  transition: opacity 240ms ease, transform 240ms ease, visibility 0s;
+}
+
+.app-tooltip-portal::before,
+.app-tooltip-portal::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.app-tooltip-portal[data-placement="right"]::before {
+  right: 100%;
+  top: var(--app-tooltip-arrow-y, 50%);
+  margin-top: -7px;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-right: 7px solid var(--app-tooltip-border-color);
+}
+
+.app-tooltip-portal[data-placement="right"]::after {
+  right: calc(100% - 1px);
+  top: var(--app-tooltip-arrow-y, 50%);
+  margin-top: -6px;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-right: 6px solid var(--app-tooltip-bg);
+}
+
+.app-tooltip-portal[data-placement="left"]::before {
+  left: 100%;
+  top: var(--app-tooltip-arrow-y, 50%);
+  margin-top: -7px;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-left: 7px solid var(--app-tooltip-border-color);
+}
+
+.app-tooltip-portal[data-placement="left"]::after {
+  left: calc(100% - 1px);
+  top: var(--app-tooltip-arrow-y, 50%);
+  margin-top: -6px;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 6px solid var(--app-tooltip-bg);
+}
+
+.app-tooltip-portal[data-placement="below"]::before {
+  left: var(--app-tooltip-arrow-x, 50%);
+  bottom: 100%;
+  margin-left: -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid var(--app-tooltip-border-color);
+}
+
+.app-tooltip-portal[data-placement="below"]::after {
+  left: var(--app-tooltip-arrow-x, 50%);
+  bottom: calc(100% - 1px);
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid var(--app-tooltip-bg);
+}
+
+.app-tooltip-portal[data-placement="above"]::before {
+  left: var(--app-tooltip-arrow-x, 50%);
+  top: 100%;
+  margin-left: -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 7px solid var(--app-tooltip-border-color);
+}
+
+.app-tooltip-portal[data-placement="above"]::after {
+  left: var(--app-tooltip-arrow-x, 50%);
+  top: calc(100% - 1px);
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid var(--app-tooltip-bg);
+}
+
+.tutorial-attention-pulse {
+  animation: tutorialEntryAttentionPulse 1.8s ease-in-out infinite !important;
+}
+
+@keyframes tutorialEntryAttentionPulse {
+  0%,
+  100% {
+    border-color: rgb(var(--accent-ch) / 0.45);
+    box-shadow: 0 0 0 0 rgb(var(--accent-ch) / 0.3);
+  }
+
+  50% {
+    border-color: rgb(var(--accent-ch) / 0.95);
+    box-shadow: 0 0 0 4px rgb(var(--accent-ch) / 0.2);
+  }
+}

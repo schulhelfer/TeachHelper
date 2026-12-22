@@ -1,0 +1,1394 @@
+<!doctype html>
+<html lang="de" data-module-role="grades">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
+  <meta name="theme-color" content="#f0f1f4">
+  <title>Noten</title>
+  <link rel="manifest" href="../../../manifest.webmanifest">
+  <link rel="icon" href="../../../icon-192.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../../../icon-192.png">
+  <script src="../../shared/module-standalone-guard.js" data-module-tab="grades"></script>
+  <script src="../../shared/theme-preload.js"></script>
+  <link rel="stylesheet" href="../../shared/controls.css">
+  <link rel="stylesheet" href="../../shared/icons.css">
+  <link rel="stylesheet" href="../../shared/segment-control.css">
+  <link rel="stylesheet" href="../../shared/workspace-client.css">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="../../shared/toast.css">
+  <link rel="stylesheet" href="../../shared/learner-search-dialog.css">
+  <link rel="stylesheet" href="../../shared/app-action-icons.css">
+  <link rel="stylesheet" href="../../shared/app-tooltips.css">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="stylesheet" href="../../shared/dialog-resize.css">
+  <link rel="stylesheet" href="../../shared/feedback-dialog.css">
+</head>
+
+<body data-module-role="grades">
+  <div id="app" class="app-window" data-module-role="grades" data-sidebar-width-scope="grades">
+    <aside id="sidebarPanel" class="sidebar-panel">
+      <div class="sidebar-resize-handle" aria-hidden="true"></div>
+      <div class="sidebar-header">
+        <h1 id="sidebar-title" class="sidebar-title">Noten</h1>
+        <div class="sidebar-header-actions">
+          <button id="view-tutorial-btn" class="settings-nav-btn" type="button" aria-label="Hilfe"
+            title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
+          <button id="view-settings-btn" class="settings-nav-btn" type="button" aria-label="Einstellungen"
+            title="Einstellungen"><span class="app-icon" data-icon="settings" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="sidebar-controls">
+        <button id="view-grades-entry-btn" class="sidebar-row grades-entry-nav-btn active" type="button"
+          data-tutorial-anchor="grades-entry-nav" aria-label="Noteneingabe" title="Noteneingabe"><span class="app-icon" data-icon="grade-entry" aria-hidden="true"></span><span class="sidebar-row-label">Noteneingabe</span></button>
+      </div>
+
+      <div class="sidebar-section">
+        <h2 class="sidebar-heading">Kurse</h2>
+        <ul id="sidebar-course-list" class="sidebar-list"></ul>
+        <div id="sidebar-grade-privacy-actions" class="sidebar-grade-privacy-actions" hidden>
+          <div class="sidebar-grade-group">
+            <h2 class="sidebar-heading">Ansicht</h2>
+          <label id="sidebar-grade-privacy-section" class="sidebar-grade-action-section"
+            data-tutorial-anchor="grades-privacy">
+            <span class="sidebar-grade-action-title">Datenschutzmodus</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-privacy-toggle" type="checkbox" role="switch" disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <div id="sidebar-grade-sort-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-sort">
+            <div class="sidebar-grade-action-title">Sortierung</div>
+            <div class="sidebar-grade-segment-control segment-control" role="radiogroup" aria-label="Sortierung">
+              <label class="segment-control__option">
+                <input type="radio" name="sidebar-grade-name-order" data-grade-name-order="1" value="first" disabled>
+                <span>Vorname<br>Nachname</span>
+              </label>
+              <label class="segment-control__option">
+                <input type="radio" name="sidebar-grade-name-order" data-grade-name-order="1" value="last" checked
+                  disabled>
+                <span>Nachname,<br>Vorname</span>
+              </label>
+            </div>
+            <label id="sidebar-grade-class-sort-control" class="sidebar-grade-class-sort-control" hidden>
+              <span>Nach Klassen</span>
+              <span class="settings-toggle-control">
+                <input id="sidebar-grade-class-sort-toggle" type="checkbox" role="switch" disabled>
+                <span class="settings-toggle-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+          <label id="sidebar-grade-class-flair-section" class="sidebar-grade-action-section">
+            <span class="sidebar-grade-action-title">Klasse einblenden</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-class-flair-toggle" type="checkbox" role="switch" disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <div id="sidebar-grade-display-section" class="sidebar-grade-action-section"
+            data-tutorial-anchor="grades-display-system">
+            <div class="sidebar-grade-action-title">
+              <span>Notensystem</span>
+            </div>
+            <div class="sidebar-grade-segment-control segment-control" role="radiogroup" aria-label="Notensystem">
+              <label class="segment-control__option">
+                <input type="radio" name="sidebar-grade-display-system" data-grade-display-system="1" value="points15"
+                  checked disabled>
+                <span>15-00</span>
+              </label>
+              <label class="segment-control__option">
+                <input type="radio" name="sidebar-grade-display-system" data-grade-display-system="1" value="school"
+                  disabled>
+                <span>1-6</span>
+              </label>
+            </div>
+          </div>
+          <label id="sidebar-grade-predicate-section" class="sidebar-grade-action-section"
+            data-tutorial-anchor="grades-predicate">
+            <span class="sidebar-grade-action-title">Prädikatsanhängsel</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-predicate-toggle" type="checkbox" role="switch" checked disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="sidebar-grade-action-section" hidden>
+            <span class="sidebar-grade-action-title">Alle Items ausklappen</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-expand-items" type="checkbox" role="switch" disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="sidebar-grade-action-section" hidden>
+            <span class="sidebar-grade-action-title">Alle Teilaufgaben ausklappen</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-expand-subtasks" type="checkbox" role="switch" disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          </div>
+          <div class="sidebar-grade-group">
+            <h2 class="sidebar-heading">Werkzeuge</h2>
+            <div id="learner-search-section" class="sidebar-grade-action-section" hidden>
+              <button id="learner-search-btn" class="sidebar-row" type="button"
+                aria-haspopup="dialog"><span class="app-icon" data-icon="search" aria-hidden="true"></span><span class="sidebar-row-label">Lernendensuche</span></button>
+            </div>
+            <div class="sidebar-grade-action-section" hidden>
+              <button id="sidebar-grade-be2-import-btn" class="sidebar-row" type="button" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="import" aria-hidden="true"></span><span class="sidebar-row-label">BE2 importieren</span></button>
+            </div>
+            <div id="sidebar-grade-competence-expectations-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-competence-expectations">
+              <button id="sidebar-grade-competence-expectations-btn" class="sidebar-row" type="button" aria-label="Kompetenzerwartung erzeugen" disabled><span class="app-icon" data-icon="competence" aria-hidden="true"></span><span class="sidebar-row-label">Kompetenzerwartung</span></button>
+            </div>
+            <div id="sidebar-grade-expectation-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-expectation">
+              <button id="sidebar-grade-expectation-btn" class="sidebar-row" type="button" aria-label="Erwartungshorizont erzeugen" disabled><span class="app-icon" data-icon="target" aria-hidden="true"></span><span class="sidebar-row-label">Erwartungshorizont</span></button>
+            </div>
+            <div id="sidebar-grade-deficit-followup-section" class="sidebar-grade-action-section">
+              <button id="sidebar-grade-deficit-followup-btn" class="sidebar-row" type="button" aria-label="Nachbereitungen anzeigen" disabled><span class="app-icon" data-icon="follow-up" aria-hidden="true"></span><span class="sidebar-row-label">Nachbereitung</span></button>
+            </div>
+            <div id="sidebar-grade-print-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-print">
+              <button id="sidebar-grade-print-btn" class="sidebar-row" type="button" data-grade-print-overview="1"
+                aria-label="Kursnoten drucken" title="Spalten einklappen, um ihren Druck zu unterbinden" disabled><span class="app-icon" data-icon="print" aria-hidden="true"></span><span class="sidebar-row-label">Drucken</span></button>
+            </div>
+            <div id="sidebar-grade-simulation-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-simulation">
+              <button id="sidebar-grade-simulation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="warning-list" aria-hidden="true"></span><span class="sidebar-row-label">Warnungen</span></button>
+            </div>
+            <div id="sidebar-grade-accommodation-section" class="sidebar-grade-action-section">
+              <button id="sidebar-grade-accommodation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="balance" aria-hidden="true"></span><span class="sidebar-row-label">Nachteilsausgleich</span></button>
+            </div>
+            <div id="sidebar-archive-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-archive" hidden>
+              <button id="sidebar-archive-btn" class="sidebar-row sidebar-archive-btn" type="button"
+                title="PDF-Export des gesamten Schuljahres" disabled><span class="app-icon" data-icon="archive" aria-hidden="true"></span><span class="sidebar-row-label">Archivieren</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <div id="grades-collapsed-title-shell" aria-hidden="true">
+      <div id="grades-collapsed-title"></div>
+    </div>
+
+    <main class="main-pane">
+      <section id="stackGlass" class="stack-glass">
+        <section id="view-grades" class="view-panel active">
+          <div class="grades-head">
+            <div class="grades-head-main">
+              <h2 id="grades-title"></h2>
+              <p id="grades-subtitle" class="muted"></p>
+            </div>
+            <div class="grades-head-actions">
+              <button id="grade-vault-toggle-btn" type="button" class="ghost">Notenmodul entsperren</button>
+              <button id="grade-vault-save-btn" type="button" class="ghost" hidden>Noten speichern</button>
+            </div>
+          </div>
+          <div id="grades-vault-banner" class="grades-vault-banner" hidden></div>
+          <div id="grades-overview-panel" class="grades-subview-panel">
+            <div id="grades-empty-state" class="grades-empty-state empty-state-box" hidden>
+              <h3 class="empty-state-title">Noch keine Teilnehmenden eingetragen</h3>
+              <p class="empty-state-copy"></p>
+              <div class="button-row empty-state-actions">
+                <button id="grades-empty-open-dialog" type="button" class="sidebar-add-btn"
+                  aria-label="Teilnehmende verwalten" title="Teilnehmende verwalten">
+                  <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+                </button>
+                <button id="grades-empty-unlock" type="button" class="ghost grades-vault-unlock-button" hidden
+                  aria-label="Entsperren" title="Entsperren"></button>
+              </div>
+            </div>
+            <div id="grades-book-panel" class="table-panel grades-book-panel" hidden>
+              <div id="grades-privacy-overlay" class="grades-privacy-overlay" aria-live="polite" hidden></div>
+              <div id="grades-table-scroll" class="grades-table-scroll">
+                <div id="grades-table" class="grades-table" data-tutorial-anchor="grades-overview"></div>
+              </div>
+              <div id="grades-table-sticky-scrollbar" class="grades-table-sticky-scrollbar" aria-hidden="true" hidden>
+                <div id="grades-table-sticky-scrollbar-spacer" class="grades-table-sticky-scrollbar-spacer"></div>
+              </div>
+            </div>
+          </div>
+          <div id="grades-entry-panel" class="grades-subview-panel" hidden>
+            <div id="grades-entry-content" class="table-panel grades-entry-content"></div>
+            <div id="grades-entry-table-sticky-scrollbar" class="grades-entry-table-sticky-scrollbar" aria-hidden="true"
+              hidden>
+              <div id="grades-entry-table-sticky-scrollbar-spacer" class="grades-entry-table-sticky-scrollbar-spacer">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-settings" class="view-panel" hidden>
+          <div class="settings-tabs-shell">
+            <div class="settings-tabs-head">
+              <div class="settings-tab-bar" role="tablist" aria-label="Einstellungen">
+
+
+                <button class="settings-tab active" type="button" role="tab" data-tab="gradeTestScales"
+                  aria-controls="settings-tab-grade-test-scales" aria-selected="true">Prozentgrenzen</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="gradeStructure"
+                  aria-controls="settings-tab-grade-structure" aria-selected="false">Notenstruktur</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="display"
+                  aria-controls="settings-tab-display" aria-selected="false">Anzeige</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="occurrences"
+                  aria-controls="settings-tab-occurrences" aria-selected="false">Vorkommnisse</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="expectationHorizon"
+                  aria-controls="settings-tab-expectation-horizon" aria-selected="false">Vorlagen</button>
+
+                <button class="settings-tab" type="button" role="tab" data-tab="database"
+                  aria-controls="settings-tab-database" aria-selected="false">Datenbank</button>
+                <button class="settings-tab" type="button" role="tab" data-tab="encryption"
+                  aria-controls="settings-tab-encryption" aria-selected="false">Verschlüsselung</button>
+              </div>
+              <div class="settings-actions-row app-action-group">
+                <button id="settings-reset-all" type="button" class="ghost dialog-icon-button app-action-icon"
+                  aria-label="Standardwerte" data-tooltip="Standardwerte">
+                  <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+                </button>
+                <button id="settings-save-all" type="button" class="dialog-icon-button app-action-icon"
+                  aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+                <button id="settings-cancel-all" type="button" class="ghost dialog-icon-button app-action-icon"
+                  aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <div class="settings-tab-content">
+              <div id="settings-tab-grade-test-scales" class="settings-panel active" role="tabpanel">
+                <div id="grade-test-scale-settings-content" class="grade-test-scale-settings"></div>
+              </div>
+
+              <div id="settings-tab-grade-structure" class="settings-panel" role="tabpanel" hidden>
+                <div class="settings-grade-structure-panel">
+                  <div class="settings-grade-structure-head">
+                    <p class="muted">Änderungen gelten für neu angelegte Kurse. Kurse ohne gespeicherte
+                      Notenstruktur verwenden diese Voreinstellung beim ersten Öffnen.</p>
+                  </div>
+                  <div id="settings-grade-structure-periods" class="settings-grade-structure-periods">
+                    <section class="settings-grade-structure-period" data-default-grade-structure-period-section="h1"
+                      aria-labelledby="settings-grade-structure-h1-title">
+                      <h3 id="settings-grade-structure-h1-title" class="settings-grade-structure-period-title">1.
+                        Halbjahr</h3>
+                      <div class="course-dialog-structure-row settings-grade-structure-row">
+                        <div class="course-dialog-structure-list" data-default-grade-structure-list="h1"></div>
+                        <button type="button" class="sidebar-add-btn" data-default-grade-structure-add-category="h1"
+                          aria-label="Kategorie für das 1. Halbjahr hinzufügen" title="Kategorie hinzufügen">
+                          <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                    </section>
+                    <section class="settings-grade-structure-period" data-default-grade-structure-period-section="h2"
+                      aria-labelledby="settings-grade-structure-h2-title">
+                      <div class="settings-grade-structure-period-head">
+                        <h3 id="settings-grade-structure-h2-title" class="settings-grade-structure-period-title">2.
+                          Halbjahr</h3>
+                        <button type="button" id="settings-grade-structure-copy-h1-to-h2"
+                          class="ghost course-dialog-copy-h1-to-h2">
+                          Aus 1. Halbjahr übernehmen
+                        </button>
+                      </div>
+                      <div class="course-dialog-structure-row settings-grade-structure-row">
+                        <div class="course-dialog-structure-list" data-default-grade-structure-list="h2"></div>
+                        <button type="button" class="sidebar-add-btn" data-default-grade-structure-add-category="h2"
+                          aria-label="Kategorie für das 2. Halbjahr hinzufügen" title="Kategorie hinzufügen">
+                          <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-tab-display" class="settings-panel" role="tabpanel" hidden>
+                <form class="settings-form-table" autocomplete="off">
+                  <div class="settings-form-row settings-theme-row">
+                    <span class="settings-form-label" id="theme-preference-label">Erscheinungsbild</span>
+                    <div class="segment-control" role="radiogroup"
+                      aria-labelledby="theme-preference-label">
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="dark" data-theme-preference>
+                        <span>Dunkel</span>
+                      </label>
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="light" data-theme-preference>
+                        <span>Hell</span>
+                      </label>
+                      <label class="segment-control__option">
+                        <input type="radio" name="theme-preference" value="system" data-theme-preference>
+                        <span>System</span>
+                      </label>
+                    </div>
+                  </div>
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox"
+                    data-tutorial-anchor="grades-sidebar-visibility">
+                    <span class="settings-form-label">Ausgeblendete Kurse in Randleiste anzeigen</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-hidden-sidebar-courses" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox">
+                    <span class="settings-form-label">Fotos anzeigen</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-grade-student-portraits" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox">
+                    <span class="settings-form-label">Modul „Namen lernen“ anzeigen</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-name-learning-module" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                </form>
+              </div>
+
+              <div id="settings-tab-expectation-horizon" class="settings-panel" role="tabpanel" hidden>
+                <section class="expectation-horizon-settings-section"
+                  aria-labelledby="expectation-horizon-settings-title">
+                  <h3 id="expectation-horizon-settings-title" class="settings-panel-title">Erwartungshorizont</h3>
+                  <form class="settings-form-table" autocomplete="off">
+                    <div class="settings-form-row">
+                      <label class="settings-form-label" for="expectation-horizon-location">Ort (Platzhalter
+                        &lt;&lt;Ort&gt;&gt;)</label>
+                      <input id="expectation-horizon-location" type="text" maxlength="120" autocomplete="off">
+                    </div>
+                    <div class="settings-form-row expectation-horizon-comment-row">
+                      <label class="settings-form-label" for="expectation-horizon-comment-template">Kommentar
+                        (Platzhalter &lt;&lt;Aufgabenliste&gt;&gt;)</label>
+                      <textarea id="expectation-horizon-comment-template" rows="8" spellcheck="true"></textarea>
+                    </div>
+                  </form>
+                  <input id="expectation-horizon-template-settings-file" class="visually-hidden" type="file"
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                  <div class="expectation-horizon-template-settings-group">
+                    <p id="expectation-horizon-template-settings-file-name" class="muted"></p>
+                    <p id="expectation-horizon-template-settings-status" class="muted" aria-live="polite"></p>
+                    <div class="button-row expectation-horizon-template-settings-actions">
+                      <button type="button" id="expectation-horizon-template-settings-download"
+                        class="ghost">Word-Vorlage
+                        herunterladen</button>
+                      <button type="button" id="expectation-horizon-template-settings-upload" class="ghost">Eigene
+                        Word-Vorlage hochladen</button>
+                      <button type="button" id="expectation-horizon-template-settings-reset"
+                        class="ghost reset-action">Eingebaute Vorlage wiederherstellen</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="expectation-horizon-settings-section"
+                  aria-labelledby="competence-expectations-settings-title">
+                  <h3 id="competence-expectations-settings-title" class="settings-panel-title">Kompetenzerwartungen</h3>
+                  <input id="competence-expectations-template-settings-file" class="visually-hidden" type="file"
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                  <div class="expectation-horizon-template-settings-group">
+                    <p id="competence-expectations-template-settings-file-name" class="muted"></p>
+                    <p id="competence-expectations-template-settings-status" class="muted" aria-live="polite"></p>
+                    <div class="button-row expectation-horizon-template-settings-actions">
+                      <button type="button" id="competence-expectations-template-settings-download"
+                        class="ghost">Word-Vorlage herunterladen</button>
+                      <button type="button" id="competence-expectations-template-settings-upload" class="ghost">Eigene
+                        Word-Vorlage hochladen</button>
+                      <button type="button" id="competence-expectations-template-settings-reset"
+                        class="ghost reset-action">Eingebaute Vorlage wiederherstellen</button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <div id="settings-tab-encryption" class="settings-panel" role="tabpanel" hidden>
+                <div id="grade-vault-settings-section" class="settings-extra-section"
+                  data-tutorial-anchor="grades-encryption">
+                  <div class="grade-vault-settings-layout">
+                    <section class="grade-vault-settings-group" aria-labelledby="grade-vault-encryption-title">
+                      <h3 id="grade-vault-encryption-title" class="grade-vault-settings-group-title">Verschlüsselung
+                      </h3>
+                      <p class="grade-vault-scope-hint">Die Verschlüsselung schützt Notendaten und zugehörige Daten im
+                        Notenmodul. Andere Inhalte der Datenbank werden nicht verschlüsselt.</p>
+                    </section>
+                    <fieldset id="grade-vault-auto-lock-settings" class="grade-vault-settings-group">
+                      <legend class="grade-vault-settings-group-title">Automatische Sperre</legend>
+                      <div class="settings-form-row settings-form-row-compact">
+                        <label for="grade-vault-auto-lock-minutes" class="settings-form-label">Automatisch sperren
+                          nach</label>
+                        <select id="grade-vault-auto-lock-minutes">
+                          <option value="5">5 Minuten</option>
+                          <option value="15">15 Minuten</option>
+                          <option value="30">30 Minuten</option>
+                          <option value="45">45 Minuten</option>
+                        </select>
+                      </div>
+                      <label
+                        class="settings-form-row settings-toggle-row settings-inline-checkbox settings-checkbox-control">
+                        <span class="settings-form-label">Auch beim Verlassen oder Minimieren nach diesem Zeitraum
+                          sperren</span>
+                        <span class="settings-toggle-control">
+                          <input id="grade-vault-auto-lock-on-background" type="checkbox" role="switch">
+                          <span class="settings-toggle-track" aria-hidden="true"></span>
+                        </span>
+                      </label>
+                      <label
+                        class="settings-form-row settings-toggle-row settings-inline-checkbox settings-checkbox-control">
+                        <span class="settings-form-label">Ungespeicherte Noten vor dem automatischen Sperren speichern</span>
+                        <span class="settings-toggle-control">
+                          <input id="grade-vault-auto-save-before-lock" type="checkbox" role="switch"
+                            aria-describedby="grade-vault-auto-save-before-lock-hint">
+                          <span class="settings-toggle-track" aria-hidden="true"></span>
+                        </span>
+                      </label>
+                      <p id="grade-vault-auto-save-before-lock-hint" class="grade-vault-scope-hint">Speichert bereits
+                        übernommene Notenänderungen in die verbundene Datenbankdatei. Offene Eingabeentwürfe werden
+                        nicht übernommen. Nur mit direkter Dateiverbindung verfügbar. Ohne erfolgreiches Speichern bleiben
+                        Änderungen beim automatischen Sperren verschlüsselt in diesem Tab erhalten. Nach dem Entsperren
+                        sind sie weiter ungespeichert; Neuladen oder Schließen verwirft sie.</p>
+                    </fieldset>
+                    <section id="grade-vault-password-settings" class="grade-vault-settings-group"
+                      aria-labelledby="grade-vault-password-title">
+                      <h3 id="grade-vault-password-title" class="grade-vault-settings-group-title">Passwort</h3>
+                      <div class="button-row settings-grade-vault-actions">
+                        <button id="grade-vault-settings-action-btn" type="button">Passwort ändern</button>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-tab-occurrences" class="settings-panel" role="tabpanel" hidden>
+                <section class="settings-grade-occurrences-panel">
+                  <p class="muted">Kategorien gelten für alle Kurse. Jede Vorkommnisleistung wird genau einer Kategorie
+                    zugeordnet.</p>
+                  <section class="settings-grade-occurrence-suggestions-section"
+                    aria-labelledby="settings-grade-occurrence-suggestions-title">
+                    <h3 id="settings-grade-occurrence-suggestions-title" class="settings-panel-title">Vorschläge</h3>
+                    <div id="settings-grade-occurrence-suggestions" class="settings-grade-occurrence-suggestions-list">
+                    </div>
+                  </section>
+                  <div class="settings-grade-occurrences-management">
+                    <div id="settings-grade-occurrences-list" class="settings-grade-occurrences-list"></div>
+                    <div class="button-row settings-grade-occurrences-add-row">
+                      <button type="button" id="settings-grade-occurrences-add" class="sidebar-add-btn"
+                        aria-label="Vorkommniskategorie hinzufügen" title="Vorkommniskategorie hinzufügen">
+                        <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div id="app-context-menu" class="app-context-menu" hidden></div>
+
+  <dialog id="course-dialog" class="app-dialog" aria-label="Kursdialog">
+    <form id="course-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-dialog-title" class="dialog-title">Kurs</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="course-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+            data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-dialog-id">
+      <section class="course-dialog-panel active" data-panel="general">
+        <label id="course-dialog-subject-row">
+          Fach
+          <input id="course-dialog-subject" maxlength="80" placeholder="z. B. Mathematik" autocomplete="off"
+            data-suggestions="course-dialog-subject-options">
+          <datalist id="course-dialog-subject-options">
+            <option value="Deutsch"></option>
+            <option value="Mathematik"></option>
+            <option value="Englisch"></option>
+            <option value="Französisch"></option>
+            <option value="Latein"></option>
+            <option value="Griechisch"></option>
+            <option value="Spanisch"></option>
+            <option value="Biologie"></option>
+            <option value="Chemie"></option>
+            <option value="Physik"></option>
+            <option value="Geschichte"></option>
+            <option value="Erdkunde"></option>
+            <option value="Politik-Wirtschaft"></option>
+            <option value="Religion"></option>
+            <option value="Werte und Normen"></option>
+            <option value="Philosophie"></option>
+            <option value="Kunst"></option>
+            <option value="Musik"></option>
+            <option value="Sport"></option>
+            <option value="Informatik"></option>
+            <option value="Wahlpflichtfach"></option>
+            <option value="Darstellendes Spiel"></option>
+            <option value="Seminarfach"></option>
+          </datalist>
+        </label>
+        <label id="course-dialog-grade-level-row">
+          Jahrgang
+          <select id="course-dialog-grade-level">
+            <option value="">Keine Angabe</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+          </select>
+        </label>
+        <label>
+          Kursname
+          <input id="course-dialog-name" required maxlength="80" placeholder="z. B. Ma 8a" autocomplete="off">
+        </label>
+        <div class="field-label">
+          <span id="course-dialog-color-label">Farbe</span>
+          <div id="course-dialog-color-panel" class="course-color-panel">
+            <div id="course-dialog-color-palette" class="course-color-palette" role="group"
+              aria-labelledby="course-dialog-color-label"></div>
+          </div>
+        </div>
+      </section>
+      <div class="button-row dialog-actions">
+        <button type="button" id="course-dialog-delete" class="ghost danger-action" hidden>Löschen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="course-color-dialog" class="app-dialog" aria-label="Farbe bearbeiten">
+    <form id="course-color-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-color-dialog-title" class="dialog-title">Farbe bearbeiten</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="course-color-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+            data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-color-dialog-id">
+      <div class="course-color-panel">
+        <div id="course-color-dialog-palette" class="course-color-palette" role="group" aria-label="Farbpalette">
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="course-students-dialog" class="app-dialog" aria-label="Teilnehmende verwalten"
+    data-tutorial-anchor="grades-students-dialog">
+    <form id="course-students-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-students-dialog-title" class="dialog-title">Teilnehmende verwalten</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button id="course-students-group-populate" type="button" class="ghost dialog-icon-button app-action-icon"
+            aria-label="IServ-Gruppe bevölkern" data-tooltip="IServ-Gruppe bevölkern"><span class="app-icon" data-icon="users" aria-hidden="true"></span></button>
+          <button type="button" id="course-students-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+            data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-students-dialog-id">
+      <section class="course-dialog-panel active" data-panel="students">
+        <p><strong>1. Import</strong></p>
+        <input id="course-dialog-students-file" type="file" accept=".csv,text/csv" hidden>
+        <div id="course-students-import-row" class="course-students-import-row">
+          <div class="course-students-import-col" data-import-source="group-list">
+            <h4 class="course-students-import-col-title">Aus IServ</h4>
+            <p class="muted course-students-source-path">IServ-Randleiste → Alle Module → Gruppenlisten → Lerngruppe
+              eingeben & „Nur Schüler zeigen” aktivieren → Exportieren</p>
+            <div id="course-dialog-students-dropzone" class="course-dialog-dropzone" tabindex="0">
+              CSV-Liste auswählen<br>oder ablegen
+            </div>
+          </div>
+          <div class="course-students-import-col" data-import-source="courses">
+            <h4 class="course-students-import-col-title">Aus TeachHelper</h4>
+            <div id="course-dialog-roster-import" class="course-dialog-roster-import">
+              <div id="course-dialog-roster-pills" class="course-dialog-roster-pills"
+                aria-label="Teilnehmende aus einem anderen Kurs hinzufügen"></div>
+            </div>
+          </div>
+          <div class="course-students-import-col" data-import-source="print">
+            <h4 class="course-students-import-col-title">Aus gedruckter Liste</h4>
+            <button id="course-dialog-ocr-open" type="button" class="course-dialog-ocr-open"
+              aria-label="Namen aus ausgedruckter Liste importieren"
+              data-tooltip="Namen aus ausgedruckter Liste importieren"><span class="app-icon" data-icon="scan" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <p><strong id="course-students-dialog-step-title">2. Teilnehmendenverwaltung (Anzahl: 0)</strong></p>
+        <div class="button-row course-dialog-students-portrait-row">
+          <button type="button" id="course-dialog-group-photo-open" class="ghost"
+            aria-label="Aus Gruppenfoto extrahieren">Bilder aus Gruppenfoto
+            extrahieren</button>
+          <button type="button" id="course-dialog-portrait-import" class="ghost"
+            aria-label="Bilder aus anderen Kursen importieren"
+            title="Sucht in allen Schuljahren nach gleichem Vor- und Nachnamen und übernimmt fehlende Bilder">Bilder aus
+            anderen Kursen importieren</button>
+        </div>
+        <div id="course-dialog-students-list" class="course-dialog-students-list"></div>
+        <div class="button-row course-dialog-students-manual-row">
+          <button type="button" id="course-dialog-students-add" class="sidebar-add-btn"
+            aria-label="Teilnehmende hinzufügen" title="Teilnehmende hinzufügen">
+            <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="course-ocr-dialog" class="app-dialog course-ocr-dialog" aria-labelledby="course-ocr-title">
+    <form class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-ocr-title" class="dialog-title">Namen aus gedruckter Liste importieren</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" data-ocr="close" class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen"
+            data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" data-ocr="confirm" class="dialog-icon-button app-action-icon"
+            aria-label="Namen übernehmen" data-tooltip="Namen übernehmen" disabled><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input data-ocr="file" type="file"
+        accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden>
+      <p class="course-ocr-hint">Schneide für die automatische Erkennung das Bild so zu, dass die Namen und gegebenenfalls
+        die Klassenspalte (z. B. 7a oder 11b) in der Tabelle dargestellt sind.</p>
+      <div class="course-ocr-stage-wrap">
+        <div data-ocr="stage" class="course-ocr-stage" role="button" tabindex="0"
+          aria-label="Datei auswählen oder ablegen" data-state="empty">
+          <div data-ocr="frame" class="course-ocr-frame" hidden>
+            <canvas data-ocr="canvas" aria-label="Ausgewählte Bilddatei"></canvas>
+            <div data-ocr="crop" class="course-ocr-crop" tabindex="0" aria-label="Listenausschnitt"></div>
+          </div>
+          <div data-ocr="drop" class="course-ocr-drop-content">
+            <strong>Datei hier ablegen</strong>
+            <div>oder klicken zum Auswählen</div>
+          </div>
+        </div>
+        <div class="course-ocr-stage-tools">
+          <button type="button" data-ocr="paste" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Datei aus Zwischenablage einfügen"
+            data-tooltip="Datei aus Zwischenablage einfügen"><span class="app-icon" data-icon="paste" aria-hidden="true"></span></button>
+          <button type="button" data-ocr="rotate" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Datei um 90° drehen" data-tooltip="Datei um 90° drehen" disabled><span class="app-icon" data-icon="rotate" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="button-row">
+        <label data-ocr="pdf-pages" hidden>PDF-Seite
+          <input data-ocr="pdf-page" type="number" min="1" step="1" value="1" aria-label="PDF-Seite auswählen">
+          <span data-ocr="pdf-count"></span>
+        </label>
+        <div class="course-ocr-order-section sidebar-grade-action-section">
+          <div class="sidebar-grade-action-title">Struktur der gedruckten Liste</div>
+          <div data-ocr="order" class="sidebar-grade-segment-control segment-control" role="radiogroup"
+            aria-label="Struktur der gedruckten Liste">
+            <label class="segment-control__option">
+              <input type="radio" name="course-ocr-name-order" data-ocr="order-input" value="first-last">
+              <span>Vorname<br>Nachname</span>
+            </label>
+            <label class="segment-control__option">
+              <input type="radio" name="course-ocr-name-order" data-ocr="order-input" value="last-first" checked>
+              <span>Nachname,<br>Vorname</span>
+            </label>
+          </div>
+        </div>
+        <button type="button" data-ocr="recognize" disabled>Namen erkennen</button>
+        <button type="button" data-ocr="stop" class="ghost" hidden>Verarbeitung abbrechen</button>
+      </div>
+      <progress data-ocr="progress" max="1" value="0" hidden aria-label="Fortschritt der Texterkennung"></progress>
+      <p data-ocr="status" role="status" aria-live="polite"></p>
+      <section data-ocr="review" hidden aria-label="Erkannte Namen prüfen">
+        <div data-ocr="rows" class="course-ocr-rows"></div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="course-group-photo-dialog" class="app-dialog course-group-photo-dialog"
+    aria-label="Bilder aus Gruppenfoto extrahieren">
+    <form id="course-group-photo-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 class="dialog-title">Bilder aus Gruppenfoto extrahieren</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="course-group-photo-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Bilder übernehmen"
+            data-tooltip="Bilder übernehmen"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input id="course-group-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <p class="course-group-photo-hint">
+        Gesicht einkreisen · Namen hineinziehen oder antippen · Rand ziehen ändert die Größe · Klick auf den Namen
+        löscht
+      </p>
+      <div class="course-group-photo-layout">
+        <div class="course-group-photo-stage-wrap">
+          <div id="course-group-photo-stage" class="course-group-photo-stage" role="button" tabindex="0"
+            aria-label="Gruppenfoto auswählen oder ablegen"></div>
+          <div class="course-group-photo-stage-tools">
+            <button type="button" id="course-group-photo-paste"
+              class="ghost dialog-icon-button app-action-icon"
+              aria-label="Bild aus Zwischenablage einfügen" data-tooltip="Bild aus Zwischenablage einfügen"><span class="app-icon" data-icon="paste" aria-hidden="true"></span></button>
+            <button type="button" id="course-group-photo-rotate" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Foto um 90° drehen" data-tooltip="Foto um 90° drehen" disabled><span class="app-icon" data-icon="rotate" aria-hidden="true"></span></button>
+          </div>
+          <div class="course-group-photo-zoom-controls">
+            <button type="button" id="course-group-photo-zoom-out" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Verkleinern" data-tooltip="Verkleinern" disabled><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+            <span id="course-group-photo-zoom-level" class="course-group-photo-zoom-level">100%</span>
+            <button type="button" id="course-group-photo-zoom-in" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Vergrößern" data-tooltip="Vergrößern" disabled><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <section class="course-group-photo-selection-panel" aria-label="Teilnehmende zuordnen">
+          <h4 class="course-group-photo-selection-title">Verbleibende Teilnehmende</h4>
+          <div id="course-group-photo-selection-list" class="course-group-photo-selection-list"></div>
+        </section>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="course-structure-dialog" class="app-dialog" aria-label="Notenstruktur bearbeiten"
+    data-tutorial-anchor="grades-structure-dialog">
+    <form id="course-structure-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="course-structure-dialog-title" class="dialog-title">Notenstruktur</h3>
+        <div class="dialog-actions-top course-structure-dialog-actions-top app-action-group">
+          <button type="button" id="course-dialog-copy-h1-to-h2" class="ghost course-dialog-copy-h1-to-h2" hidden>
+            Aus HJ1 übernehmen
+          </button>
+          <div id="course-dialog-structure-period-toggle" class="course-dialog-structure-period-toggle segment-control"
+            role="radiogroup" aria-label="Halbjahr für Gewichtungen">
+            <label class="segment-control__option">
+              <input type="radio" name="course-structure-period" data-course-structure-period="1" value="h1" checked>
+              <span>HJ1</span>
+            </label>
+            <label class="segment-control__option">
+              <input type="radio" name="course-structure-period" data-course-structure-period="1" value="h2">
+              <span>HJ2</span>
+            </label>
+          </div>
+          <select id="course-dialog-structure-flair-select" class="course-dialog-structure-flair-select"
+            data-course-structure-flair="1" aria-label="P-Status für Gewichtungen"
+            title="Verschiedene Gewichtungen P1-P5">
+            <option value="">-</option>
+            <option value="P1">P1</option>
+            <option value="P2">P2</option>
+            <option value="P3">P3</option>
+            <option value="P4">P4</option>
+            <option value="P5">P5</option>
+          </select>
+          <button type="button" id="course-structure-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+            data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input type="hidden" id="course-structure-dialog-id">
+      <section class="course-dialog-panel active" data-panel="structure">
+        <label class="settings-form-row settings-toggle-row settings-form-row-compact">
+          <span class="settings-form-label">Jahresgesamtnote anzeigen</span>
+          <span class="settings-toggle-control">
+            <input id="course-dialog-show-annual-total" type="checkbox" role="switch" checked>
+            <span class="settings-toggle-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <div class="course-dialog-structure-row">
+          <div id="course-dialog-structure-list" class="course-dialog-structure-list"></div>
+          <button type="button" id="course-dialog-category-add" class="sidebar-add-btn"
+            aria-label="Kategorie hinzufügen" title="Kategorie hinzufügen">
+            <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+    </form>
+  </dialog>
+
+
+  <dialog id="message-dialog" class="app-dialog" aria-label="Meldungsdialog">
+    <form id="message-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="message-dialog-title" class="dialog-title">Hinweis</h3>
+        <div id="message-dialog-actions-top" class="dialog-actions-top app-action-group" hidden>
+          <button type="button" id="message-dialog-cancel-top" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="message-dialog-discard-top" class="danger-action dialog-icon-button app-action-icon"
+            aria-label="Verwerfen &amp; wechseln" data-tooltip="Verwerfen &amp; wechseln" hidden><span class="app-icon" data-icon="trash" aria-hidden="true"></span></button>
+          <button type="submit" id="message-dialog-ok-top" class="dialog-icon-button app-action-icon"
+            aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p id="message-dialog-text" class="message-dialog-text"></p>
+      <label id="message-dialog-input-row" class="message-dialog-input-row" hidden>
+        <span id="message-dialog-input-label">Eingabe</span>
+        <input id="message-dialog-input" type="text" maxlength="4000" autocomplete="off">
+        <select id="message-dialog-select" hidden></select>
+      </label>
+      <div id="message-dialog-actions-bottom" class="button-row dialog-actions">
+        <button type="button" id="message-dialog-cancel" class="ghost" hidden>Abbrechen</button>
+        <span class="dialog-grow"></span>
+        <button type="submit" id="message-dialog-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="group-populate-dialog" class="app-dialog grade-transfer-dialog group-populate-dialog"
+    aria-labelledby="group-populate-dialog-title">
+    <form id="group-populate-dialog-form" class="form-grid grade-transfer-form" method="dialog">
+      <div class="dialog-header">
+        <h3 id="group-populate-dialog-title" class="dialog-title">IServ-Gruppe bevölkern</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="group-populate-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="grade-transfer-steps">
+        <section class="grade-transfer-setup" aria-labelledby="group-populate-setup-title">
+          <h4 id="group-populate-setup-title" class="grade-transfer-setup-title">Einmalige Vorbereitung
+          </h4>
+          <section class="grade-transfer-step">
+            <p>Öffne Deinen Browser und lege ein <strong>Lesezeichen</strong> an:</p>
+            <ul class="grade-transfer-bookmarklet-actions">
+              <li>Lesezeichen im Browser anzeigen (PC: Strg + ⇧ Shift + B / Mac: ⌘ + ⇧ Shift + B)</li>
+              <li>Folgende Box in die Lesezeichenzeile des Browsers ziehen:
+                <br>
+                <span class="grade-transfer-bookmarklet-link-row">
+                  <a id="group-populate-bookmarklet-link"
+                    class="grade-transfer-bookmarklet-link group-populate-bookmarklet-link"
+                    href="#group-populate-bookmarklet-link" draggable="true"
+                    aria-label="IServ-Gruppe bevölkern in die Lesezeichenleiste ziehen">IServ-Gruppe bevölkern</a>
+                </span>
+              </li>
+            </ul>
+          </section>
+        </section>
+        <section class="grade-transfer-step">
+          <p>1. Kopiere die <strong>Teilnehmenden</strong> dieses Kurses über folgenden Button in Deine
+            Zwischenablage/Clipboard:</p>
+          <div class="button-row dialog-actions">
+            <button id="group-populate-submit" type="submit" class="grade-transfer-submit">Namen in
+              Zwischenablage kopieren</button>
+          </div>
+        </section>
+        <section class="grade-transfer-step">
+          <p>2. IServ-Randleiste → Alle Module → Verwaltung → Benutzer → Gruppen → Gruppe auswählen → Bearbeiten →
+            Mitglieder</p>
+        </section>
+        <section class="grade-transfer-step">
+          <p>3. Klicke auf das <strong>Lesezeichen</strong> „IServ-Gruppe bevölkern“ und bestätige die Übernahme.</p>
+        </section>
+        <section class="grade-transfer-step">
+          <p>4. Maus nicht bewegen bis die Übertragung abgeschlossen ist.</p>
+        </section>
+        <section class="grade-transfer-step">
+          <p>5. Speichern</p>
+        </section>
+        <p class="grade-transfer-warning">Kontrolliere das Ergebnis: Die Übernahme erfolgt anhand des besten
+          Treffers.</p>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-transfer-dialog" class="app-dialog grade-transfer-dialog"
+    aria-labelledby="grade-transfer-dialog-title">
+    <form id="grade-transfer-dialog-form" class="form-grid grade-transfer-form" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-transfer-dialog-title" class="dialog-title">Noten in Schulmanager/AbiWeb übertragen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-transfer-dialog-cancel"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="grade-transfer-steps">
+        <section class="grade-transfer-setup" aria-labelledby="grade-transfer-setup-title">
+          <h4 id="grade-transfer-setup-title" class="grade-transfer-setup-title">Einmalige Vorbereitung
+          </h4>
+          <label class="grade-transfer-step grade-transfer-number-row">
+            <span>0a. Gib an, das wievielte Eingabefeld das erste
+              <strong>Notenfeld</strong> im Schulmanager ist:</span>
+            <input id="grade-transfer-first-grade-field" class="settings-number-input" type="number" min="1"
+              max="99" step="1" value="7" inputmode="numeric">
+          </label>
+          <section class="grade-transfer-step">
+            <p>0b. Öffne Deinen Browser und lege ein <strong>Lesezeichen</strong> an (erneut bei
+              Änderung des Werts aus 0a.):</p>
+            <ul class="grade-transfer-bookmarklet-actions">
+              <li>Lesezeichen im Browser anzeigen (PC: Strg + ⇧ Shift + B / Mac: ⌘ + ⇧ Shift + B)</li>
+              <li>Folgende Box in die Lesezeichenzeile des Browsers ziehen:
+                <br>
+                <span class="grade-transfer-bookmarklet-link-row">
+                  <a id="grade-transfer-bookmarklet-link" class="grade-transfer-bookmarklet-link"
+                    href="#grade-transfer-bookmarklet-link" draggable="true"
+                    aria-label="Schulmanager/AbiWeb-Import in die Lesezeichenleiste ziehen">Schulmanager/AbiWeb-Import</a>
+                </span>
+              </li>
+            </ul>
+          </section>
+        </section>
+        <section class="grade-transfer-step">
+          <p>1. Wähle die zur Zielplattform passende <strong>Sortierung</strong> aus:</p>
+          <div class="grade-transfer-segment-control segment-control" role="radiogroup" aria-label="Sortierung">
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-name-order" data-grade-transfer-name-order="1"
+                value="first">
+              <span>Vorname<br>Nachname</span>
+            </label>
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-name-order" data-grade-transfer-name-order="1"
+                value="last" checked>
+              <span>Nachname,<br>Vorname</span>
+            </label>
+          </div>
+        </section>
+        <section class="grade-transfer-step">
+          <p>2. Wähle das passende <strong>Notensystem</strong> aus:</p>
+          <div class="grade-transfer-segment-control segment-control" role="radiogroup" aria-label="Notensystem">
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-display-system"
+                data-grade-transfer-display-system="1" value="points15" checked>
+              <span>15-00</span>
+            </label>
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-display-system"
+                data-grade-transfer-display-system="1" value="school">
+              <span>1-6</span>
+            </label>
+          </div>
+        </section>
+        <section class="grade-transfer-step">
+          <p>3. Wähle aus, ob <strong>Prädikatsanhängsel</strong> zulässig sind:</p>
+          <div class="grade-transfer-segment-control segment-control" role="radiogroup" aria-label="Prädikatsanhängsel">
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-predicate-suffixes"
+                data-grade-transfer-predicate-suffixes="1" value="false" disabled>
+              <span>Nein</span>
+            </label>
+            <label class="segment-control__option">
+              <input type="radio" name="grade-transfer-predicate-suffixes"
+                data-grade-transfer-predicate-suffixes="1" value="true" checked disabled>
+              <span>Ja</span>
+            </label>
+          </div>
+        </section>
+        <section class="grade-transfer-step">
+          <p>4. Wähle die <strong>Abitur-Prüfungsfächer</strong> aus, deren Noten übertragen werden:</p>
+          <div class="grade-transfer-exam-filters" role="group" aria-label="Abitur-Prüfungsfächer">
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="P1" checked>
+              <span>P1</span>
+            </label>
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="P2" checked>
+              <span>P2</span>
+            </label>
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="P3" checked>
+              <span>P3</span>
+            </label>
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="P4" checked>
+              <span>P4</span>
+            </label>
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="P5" checked>
+              <span>P5</span>
+            </label>
+            <label class="grade-transfer-exam-filter">
+              <input type="checkbox" data-grade-transfer-exam-filter="1" value="none" checked>
+              <span>Nicht-Prüflinge</span>
+            </label>
+          </div>
+          <div class="grade-transfer-exam-filter-actions">
+            <button type="button" id="grade-transfer-exam-filter-select-all" class="ghost">Alle auswählen</button>
+            <button type="button" id="grade-transfer-exam-filter-clear" class="ghost">Alle abwählen</button>
+          </div>
+          <p class="grade-transfer-hint">Notenfelder nicht ausgewählter Lernender und Felder ohne Note in
+            TeachHelper bleiben unverändert. Im
+            AbiWeb-Formular „Klausuren“ werden die Noten der ausgewählten Lernenden lückenlos der Reihe nach
+            eingetragen. Dafür wird das aktuelle Lesezeichen aus 0b. benötigt.</p>
+        </section>
+        <section class="grade-transfer-step">
+          <p>5. Kopiere die <strong>ausgewählte Notenspalte</strong> über folgenden Button in Deine
+            Zwischenablage/Clipboard:</p>
+          <div class="button-row dialog-actions">
+            <button id="grade-transfer-submit" type="submit" class="grade-transfer-submit">Noten in
+              Zwischenablage kopieren</button>
+          </div>
+        </section>
+        <section class="grade-transfer-step">
+          <p>6. Lege im Schulmanager einen <strong>Sammelnoteneintrag</strong> an oder öffne in AbiWeb die
+            <strong>Halbjahresleistungen</strong>.
+          </p>
+        </section>
+        <section class="grade-transfer-step">
+          <p>7. Klicke auf das <strong>Lesezeichen</strong> "Schulmanager/AbiWeb-Import" (Safari: anschließend auf
+            "Einsetzen").</p>
+        </section>
+        <p class="grade-transfer-warning">Kontrolliere das Ergebnis: Die Übernahme erfolgt anhand
+          der Reihenfolge im TeachHelper, die nicht zwingend mit der Reihenfolge in der Zielplattform übereinstimmt.
+        </p>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-simulation-dialog" class="app-dialog grade-simulation-dialog"
+    aria-labelledby="grade-simulation-dialog-title">
+    <form id="grade-simulation-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-simulation-dialog-title" class="dialog-title">Warnungen (Simulation)</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-simulation-dialog-close" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="grade-simulation-controls">
+        <label>
+          Simulierte Note
+          <select id="grade-simulation-value" autocomplete="off"></select>
+        </label>
+        <label>
+          Halbjahr
+          <select id="grade-simulation-halfyear" autocomplete="off">
+            <option value="h1">HJ1</option>
+            <option value="h2">HJ2</option>
+          </select>
+        </label>
+        <label>
+          Kategorie
+          <select id="grade-simulation-category" autocomplete="off"></select>
+        </label>
+        <label>
+          Unterkategorie
+          <select id="grade-simulation-subcategory" autocomplete="off"></select>
+        </label>
+      </div>
+      <div id="grade-simulation-result" class="grade-simulation-result" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-accommodation-dialog" class="app-dialog grade-accommodation-dialog"
+    aria-labelledby="grade-accommodation-dialog-title">
+    <form id="grade-accommodation-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-accommodation-dialog-title" class="dialog-title" tabindex="-1" autofocus>Nachteilsausgleich</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-accommodation-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" id="grade-accommodation-save" class="dialog-icon-button app-action-icon"
+            aria-label="Speichern" data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input id="grade-accommodation-course-id" type="hidden">
+      <div id="grade-accommodation-list" class="grade-accommodation-list"></div>
+      <div class="button-row grade-accommodation-add-row">
+        <button type="button" id="grade-accommodation-add" class="sidebar-add-btn" aria-label="Kachel hinzufügen"
+          title="Kachel hinzufügen">
+          <span class="app-icon" data-icon="plus" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div id="grade-accommodation-status" class="expectation-horizon-status" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-expectation-horizon-comment-dialog" class="app-dialog grade-expectation-horizon-comment-dialog"
+    aria-labelledby="grade-expectation-horizon-comment-dialog-title">
+    <form id="grade-expectation-horizon-comment-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-expectation-horizon-comment-dialog-title" class="dialog-title">Kommentar</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-expectation-horizon-comment-previous"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Vorherige Person"
+            data-tooltip="Vorherige Person"><span class="app-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+          <button type="button" id="grade-expectation-horizon-comment-next"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Nächste Person"
+            data-tooltip="Nächste Person"><span class="app-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
+          <button type="button" id="grade-expectation-horizon-comment-cancel"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Übernehmen"
+            data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <label class="grade-expectation-horizon-comment-field" for="grade-expectation-horizon-comment-input">
+        Freitext
+        <textarea id="grade-expectation-horizon-comment-input" rows="8" maxlength="500" spellcheck="true"
+          placeholder="Individueller Kommentar für den Erwartungshorizont"></textarea>
+      </label>
+    </form>
+  </dialog>
+
+  <dialog id="expectation-horizon-dialog" class="app-dialog expectation-horizon-dialog"
+    aria-labelledby="expectation-horizon-dialog-title">
+    <form id="expectation-horizon-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="expectation-horizon-dialog-title" class="dialog-title">Erwartungshorizont erstellen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="expectation-horizon-generate" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Generieren" data-tooltip="Generieren"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span></button>
+          <button type="button" id="expectation-horizon-print-copy" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Druckbefehl kopieren" data-tooltip="Druckbefehl kopieren" disabled><span class="app-icon" data-icon="print" aria-hidden="true"></span></button>
+          <button type="button" id="expectation-horizon-template-download"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Vorlage herunterladen"
+            data-tooltip="Vorlage herunterladen"><span class="app-icon" data-icon="import" aria-hidden="true"></span></button>
+          <button type="button" id="expectation-horizon-cancel-top" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="expectation-horizon-save" class="dialog-icon-button app-action-icon"
+            aria-label="Übernehmen" data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input id="expectation-horizon-file" class="visually-hidden" type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <input id="expectation-horizon-latex-file" class="visually-hidden" type="file"
+        accept=".tex,.ltx,.latex,text/plain,text/x-tex,application/x-tex">
+      <div class="expectation-horizon-dropzone-grid">
+        <button id="expectation-horizon-dropzone" class="expectation-horizon-dropzone" type="button">
+          <span class="expectation-horizon-dropzone-icon app-icon" data-icon="notes" aria-hidden="true"></span>
+          <span>Geänderte Vorlage für diese Arbeit hochladen</span>
+        </button>
+        <button id="expectation-horizon-latex-dropzone" class="expectation-horizon-dropzone" type="button">
+          <span class="expectation-horizon-dropzone-icon app-icon" data-icon="notes" aria-hidden="true"></span>
+          <span>Aus LaTeX-Datei Inhalte in EWH hinzufügen</span>
+        </button>
+      </div>
+      <button id="expectation-horizon-latex-solutions-toggle" class="expectation-horizon-percentile-toggle"
+        type="button" role="switch" aria-checked="true">
+        <span>Lösungen aus LaTeX einfügen</span>
+        <span class="expectation-horizon-percentile-switch" aria-hidden="true"></span>
+      </button>
+      <button id="expectation-horizon-latex-formal-data-toggle" class="expectation-horizon-percentile-toggle"
+        type="button" role="switch" aria-checked="true">
+        <span>Formale Daten aus LaTeX übernehmen</span>
+        <span class="expectation-horizon-percentile-switch" aria-hidden="true"></span>
+      </button>
+      <button id="expectation-horizon-percentile-toggle" class="expectation-horizon-percentile-toggle" type="button"
+        role="switch" aria-checked="true">
+        <span>Prozentrang in der Lerngruppe einfügen</span>
+        <span class="expectation-horizon-percentile-switch" aria-hidden="true"></span>
+      </button>
+      <button id="expectation-horizon-percent-boundaries-toggle" class="expectation-horizon-percentile-toggle"
+        type="button" role="switch" aria-checked="true">
+        <span>Prozentgrenzen einfügen</span>
+        <span class="expectation-horizon-percentile-switch" aria-hidden="true"></span>
+      </button>
+      <fieldset id="expectation-horizon-percent-boundary-mode-field" class="expectation-horizon-boundary-mode-field"
+        aria-label="Tabelleninhalt">
+        <div class="assessment-mode-toggle expectation-horizon-boundary-mode-toggle segment-control" role="radiogroup"
+          aria-label="Tabelleninhalt">
+          <label class="expectation-horizon-boundary-mode-option segment-control__option">
+            <input type="radio" name="expectation-horizon-percent-boundary-mode"
+              data-expectation-horizon-percent-boundary-mode="1" value="percent">
+            <span>Prozent</span>
+          </label>
+          <label class="expectation-horizon-boundary-mode-option segment-control__option">
+            <input type="radio" name="expectation-horizon-percent-boundary-mode"
+              data-expectation-horizon-percent-boundary-mode="1" value="be">
+            <span>BE</span>
+          </label>
+          <label class="expectation-horizon-boundary-mode-option segment-control__option">
+            <input type="radio" name="expectation-horizon-percent-boundary-mode"
+              data-expectation-horizon-percent-boundary-mode="1" value="both" checked>
+            <span>Prozent + BE</span>
+          </label>
+        </div>
+      </fieldset>
+      <div id="expectation-horizon-file-name" class="expectation-horizon-file-name" aria-live="polite"></div>
+      <button id="expectation-horizon-template-reset" class="ghost expectation-horizon-template-reset" type="button">
+        Temporäre Vorlage verwerfen
+      </button>
+      <div id="expectation-horizon-status" class="expectation-horizon-status" aria-live="polite"></div>
+      <p id="expectation-horizon-print-help" class="expectation-horizon-print-help" hidden></p>
+      <textarea id="expectation-horizon-print-command" class="expectation-horizon-print-command" rows="4"
+        aria-label="Druckbefehl zum manuellen Kopieren" readonly spellcheck="false" hidden></textarea>
+    </form>
+  </dialog>
+
+  <dialog id="competence-expectations-dialog" class="app-dialog competence-expectations-dialog"
+    aria-labelledby="competence-expectations-dialog-title">
+    <form id="competence-expectations-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="competence-expectations-dialog-title" class="dialog-title">Kompetenzerwartung erstellen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="competence-expectations-generate" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Generieren" data-tooltip="Generieren"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span></button>
+          <button type="button" id="competence-expectations-cancel-top" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="button" id="competence-expectations-save" class="dialog-icon-button app-action-icon"
+            aria-label="Übernehmen" data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <input id="competence-expectations-text-file" class="visually-hidden" type="file"
+        accept=".txt,.text,text/plain">
+      <div class="expectation-horizon-dropzone-grid competence-expectations-import-grid">
+        <button id="competence-expectations-text-dropzone" class="expectation-horizon-dropzone" type="button">
+          <span class="expectation-horizon-dropzone-icon app-icon" data-icon="notes" aria-hidden="true"></span>
+          <span>Aus Textdatei Kompetenzerwartung übernehmen</span>
+        </button>
+      </div>
+      <p class="competence-expectations-import-hint">
+        Eine Zeile je Thema mit <code>-</code>, darunter die Kompetenzen mit <code>--</code>. Leerzeilen werden ignoriert.
+        Ohne Thema direkt mit <code>--</code> beginnen. Das Themenfeld kann auch bei der Eingabe leer bleiben;
+        Kompetenzen ohne Thema erscheinen auf der ersten Ebene.
+        Ein <code>!</code> am Zeilenanfang überspringt den Punkt beim Import; bei einem Thema entfallen auch dessen Kompetenzen.
+      </p>
+      <div id="competence-expectations-list" class="competence-expectations-list"></div>
+      <div id="competence-expectations-status" class="expectation-horizon-status" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-deficit-followup-dialog" class="app-dialog grade-deficit-followup-dialog"
+    aria-labelledby="grade-deficit-followup-dialog-title">
+    <form id="grade-deficit-followup-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-deficit-followup-dialog-title" class="dialog-title">Nachbereitung</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-deficit-followup-dialog-close"
+            class="ghost dialog-icon-button app-action-icon" aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div id="grade-deficit-followup-summary" class="grade-deficit-followup-summary"></div>
+      <div id="grade-deficit-followup-list" class="grade-deficit-followup-list" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-be2-import-dialog" class="app-dialog" aria-labelledby="grade-be2-import-title">
+    <form id="grade-be2-import-form" class="form-grid" method="dialog">
+      <h3 id="grade-be2-import-title" class="dialog-title">BE2 importieren</h3>
+      <p class="muted">Die Kopfzeile enthält die Aufgabenkennungen aus dem Erwartungshorizont. Die Datenzeilen folgen der angezeigten Reihenfolge der Teilnehmenden. Leere Zellen lassen vorhandene BE2 stehen.</p>
+      <fieldset class="grade-be2-import-attendance">
+        <legend>Teilgenommen</legend>
+        <div class="button-row grade-be2-import-selection-actions">
+          <button id="grade-be2-import-select-all" class="ghost" type="button" disabled>Alle auswählen</button>
+          <button id="grade-be2-import-deselect-all" class="ghost" type="button" disabled>Alle abwählen</button>
+        </div>
+        <div id="grade-be2-import-participants" class="grade-be2-import-participants"></div>
+      </fieldset>
+      <div id="grade-be2-import-row-count" class="muted" role="status"></div>
+      <label>
+        CSV-Datei
+        <input id="grade-be2-import-file" type="file" accept=".csv,text/csv" required>
+      </label>
+      <div id="grade-be2-import-status" class="expectation-horizon-status" role="status"></div>
+      <div class="button-row dialog-actions">
+        <button id="grade-be2-import-cancel" class="ghost" type="button">Abbrechen</button>
+        <button id="grade-be2-import-submit" type="submit" disabled>In Entwurf übernehmen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-task-competence-dialog" class="app-dialog grade-task-competence-dialog"
+    aria-labelledby="grade-task-competence-dialog-title">
+    <form id="grade-task-competence-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-task-competence-dialog-title" class="dialog-title">Kompetenzen zuordnen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-task-competence-cancel-top" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          <button type="submit" id="grade-task-competence-save" class="dialog-icon-button app-action-icon"
+            aria-label="Übernehmen" data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div id="grade-task-competence-list" class="grade-task-competence-list"></div>
+      <label>
+        Eigene Kompetenzerwartung (optional)
+        <textarea id="grade-task-competence-custom" rows="3"></textarea>
+      </label>
+      <div id="grade-task-competence-status" class="expectation-horizon-status" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-vault-dialog" class="app-dialog grade-vault-dialog" data-grade-vault-mode="unlock"
+    aria-labelledby="grade-vault-dialog-title">
+    <div class="grade-vault-dialog-content">
+      <div class="dialog-header">
+        <h3 id="grade-vault-dialog-title" class="dialog-title">Notenmodul schützen</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-vault-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p id="grade-vault-dialog-text" class="message-dialog-text"></p>
+      <form id="grade-vault-unlock-form" class="form-grid grade-vault-dialog-form" method="post" action="./app.html"
+        autocomplete="on" spellcheck="false">
+        <label class="grade-vault-dialog-assistive-field" aria-hidden="true">
+          Technische Kennung für den Kennwortmanager
+          <input id="grade-vault-unlock-username" name="username" type="text" autocomplete="username" tabindex="-1"
+            data-grade-vault-autofill-username>
+        </label>
+        <div class="grade-vault-dialog-fields">
+          <label>
+            Passwort
+            <input id="grade-vault-unlock-password" name="password" type="password" minlength="10" required
+              autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="grade-vault-dialog-submit-row">
+          <button type="submit" class="dialog-icon-button grade-vault-dialog-submit" aria-label="Bestätigen"
+            title="Bestätigen"></button>
+        </div>
+      </form>
+      <form id="grade-vault-setup-form" class="form-grid grade-vault-dialog-form" method="post" action="./app.html"
+        autocomplete="on" spellcheck="false">
+        <label class="grade-vault-dialog-assistive-field" aria-hidden="true">
+          Technische Kennung für den Kennwortmanager
+          <input id="grade-vault-setup-username" name="username" type="text" autocomplete="username" tabindex="-1"
+            data-grade-vault-autofill-username>
+        </label>
+        <div class="grade-vault-dialog-fields">
+          <label>
+            Passwort
+            <input id="grade-vault-setup-password" name="new-password" type="password" minlength="12" required
+              autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+          <label>
+            Passwort wiederholen
+            <input id="grade-vault-setup-confirm-password" name="confirm-password" type="password" minlength="12"
+              required autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="grade-vault-dialog-submit-row">
+          <button type="submit" class="dialog-icon-button grade-vault-dialog-submit" aria-label="Bestätigen"
+            title="Bestätigen"></button>
+        </div>
+      </form>
+      <form id="grade-vault-change-form" class="form-grid grade-vault-dialog-form" method="post" action="./app.html"
+        autocomplete="on" spellcheck="false">
+        <label class="grade-vault-dialog-assistive-field" aria-hidden="true">
+          Technische Kennung für den Kennwortmanager
+          <input id="grade-vault-change-username" name="username" type="text" autocomplete="username" tabindex="-1"
+            data-grade-vault-autofill-username>
+        </label>
+        <div class="grade-vault-dialog-fields">
+          <label>
+            Aktuelles Passwort
+            <input id="grade-vault-change-current-password" name="current-password" type="password" minlength="10"
+              required autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+          <label>
+            Neues Passwort
+            <input id="grade-vault-change-password" name="new-password" type="password" minlength="12" required
+              autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+          <label>
+            Passwort wiederholen
+            <input id="grade-vault-change-confirm-password" name="confirm-password" type="password" minlength="12"
+              required autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="grade-vault-dialog-submit-row">
+          <button type="submit" class="dialog-icon-button grade-vault-dialog-submit" aria-label="Bestätigen"
+            title="Bestätigen"></button>
+        </div>
+      </form>
+      <p id="grade-vault-dialog-hint" class="grade-vault-dialog-hint"></p>
+      <p id="grade-vault-dialog-error" class="grade-vault-dialog-error" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <div id="grade-picker" class="grade-picker" hidden></div>
+  <div id="grades-title-date-picker" class="grades-title-date-picker" hidden></div>
+  <div id="grades-print-area" class="grades-print-area" aria-hidden="true"></div>
+
+  <script src="../../shared/theme-bridge.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script src="./bridge.js"></script>
+  <script src="../../shared/sidebar-resize.js"></script>
+  <script src="../../shared/dialog-resize.js"></script>
+
+</body>
+
+</html>

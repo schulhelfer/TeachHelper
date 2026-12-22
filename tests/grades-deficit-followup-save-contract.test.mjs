@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const appSource = await readFile(
+  new URL('../src/modules/grades/app.js', import.meta.url),
+  'utf8',
+);
+
+function extractClassMethod(name) {
+  const matcher = new RegExp(`\\n  (?:async )?${name}\\(`, 'g');
+  const match = matcher.exec(appSource);
+  assert.ok(match, `method ${name} must exist`);
+  const start = match.index + 1;
+  const signatureEnd = appSource.indexOf(') {', start);
+  assert.ok(signatureEnd > start, `method ${name} must have a body`);
+  const bodyStart = signatureEnd + 2;
+  let depth = 0;
+  for (let index = bodyStart; index < appSource.length; index += 1) {
+    const char = appSource[index];
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if (depth === 0) return appSource.slice(start, index + 1);
+  }
+  throw new Error(`method ${name} is incomplete`);
+}
+
+function loadMethod(name) {
+  return Function(`"use strict"; return ({${extractClassMethod(name)}});`)()[name];
+}
+
+test('Entsperren vor dem Speichern behält den Nachbereitungswunsch bei', () => {
+  const app = {
+    pendingGradeVaultContinuation: null,
+    canAccessGradeVault: () => false,
+    isGradeVaultConfigured: () => true,
+    openGradeVaultDialog() {},
+    isGradeVaultUnlocked: () => true,
+    saveOptions: [],
+    saveCurrentGradesEntry(options) { this.saveOptions.push(options); },
+    queueGradeVaultContinuation: loadMethod('queueGradeVaultContinuation'),
+    ensureGradeVaultReadyForGradesEntryMutation: loadMethod('ensureGradeVaultReadyForGradesEntryMutation'),
+    runPendingGradeVaultContinuation: loadMethod('runPendingGradeVaultContinuation'),
+  };
+
+  assert.equal(app.ensureGradeVaultReadyForGradesEntryMutation({ queueSave: true, showDeficitFollowUps: true }), false);
+  assert.deepEqual(app.pendingGradeVaultContinuation, { type: 'grades-entry-save', showDeficitFollowUps: true });
+  assert.equal(app.runPendingGradeVaultContinuation(), true);
+
+  app.ensureGradeVaultReadyForGradesEntryMutation({ queueSave: true });
+  assert.equal(app.runPendingGradeVaultContinuation(), true);
+
+  assert.deepEqual(app.saveOptions, [{ showDeficitFollowUps: true }, { showDeficitFollowUps: false }]);
+});

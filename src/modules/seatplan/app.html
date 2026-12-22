@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
+  <title>Sitzplangenerator</title>
+  <meta name="theme-color" content="#f0f1f4" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sitzplangenerator" />
+  <link rel="manifest" href="../../../manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="../../../icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../../../icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../../../icon-512.png" />
+  <link rel="shortcut icon" href="../../../icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="../../../icon-192.png" />
+  <script src="../../shared/module-standalone-guard.js" data-module-tab="seatplan"></script>
+  <script src="../../shared/theme-preload.js"></script>
+  <link rel="stylesheet" href="../../shared/controls.css">
+  <link rel="stylesheet" href="../../shared/icons.css">
+  <link rel="stylesheet" href="../../shared/segment-control.css" />
+  <link rel="stylesheet" href="../../shared/tool-sidebar.css" />
+  <link rel="stylesheet" href="./app.css" />
+  <link rel="stylesheet" href="../../shared/toast.css" />
+  <link rel="stylesheet" href="../../shared/app-action-icons.css" />
+  <link rel="stylesheet" href="../../shared/app-tooltips.css" />
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <link rel="stylesheet" href="../../shared/dialog-resize.css" />
+  <link rel="stylesheet" href="../../shared/feedback-dialog.css">
+</head>
+
+<body>
+  <template id="app-shell">
+    <div class="app" id="app" hidden data-sidebar-width-scope="other">
+      <aside class="side sidebar-panel">
+        <div class="sidebar-resize-handle" aria-hidden="true"></div>
+        <div class="sidebar-header">
+          <h1 class="sidebar-title">Sitzplangenerator<span id="app-version" class="sidebar-version"></span></h1>
+          <div class="sidebar-header-actions">
+            <button id="tutorial-button" class="settings-nav-btn" type="button" aria-label="Hilfe"
+              title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div class="steps">
+          <ol class="steps-list">
+            <li>
+              <strong>Lade die Namensliste herunter<br>(oder erstelle sie selbst mit <a href="#" id="template-link">der
+                  Vorlage</a>)</strong>
+              <span class="hint">
+                IServ-Randleiste → Alle Module → Gruppenlisten → Lerngruppe eingeben & „Nur Schüler zeigen”
+                aktivieren →
+                Exportieren
+              </span>
+            </li>
+            <li>
+              <div class="roster-import-heading">
+                <strong>Importiere die Namensliste</strong>
+                <button type="button" id="course-roster-reset-button" class="ghost course-roster-reset-button" hidden
+                  aria-label="Kurs zurücksetzen" title="Kursbindung lösen und einen anderen Kurs auswählen">
+                  <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="roster-import-row">
+                <div id="csv-drop-zone" class="file-upload">
+                  <input id="csv" type="file" accept=".csv,text/csv" />
+                  <label for="csv" class="file-trigger">
+                    <span class="file-trigger-copy">Auswählen oder ablegen</span>
+                    <span id="csv-status" class="file-status empty-state-box">
+                      <span class="empty-state-title">Noch keine Datei</span>
+                      <span class="empty-state-copy">Importiere eine Namensliste, um loszulegen.</span>
+                    </span>
+                  </label>
+                </div>
+                <div class="grade-roster-import">
+                  <div id="grade-roster-pills" class="grade-roster-pills"
+                    aria-label="Kurs aus dem Notenmodul importieren" hidden></div>
+                  <button id="grade-roster-import-trigger" class="file-trigger grade-roster-import-trigger" hidden
+                    type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="grade-roster-import-menu">
+                    Aus Notenmodul importieren
+                  </button>
+                  <div id="grade-roster-import-menu" class="grade-roster-import-menu" role="menu" hidden></div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <strong>Aktiviere verfügbare Sitzplätze<br>(einzeln anklicken oder nach Muster)</strong>
+              <div id="tutorial-seat-patterns" class="step-actions seat-pattern-actions">
+                <button type="button" id="pattern-pi" title="U-förmig" aria-label="U-förmig"><span class="app-icon" data-icon="pattern-u" aria-hidden="true"></span></button>
+                <button type="button" id="pattern-e" title="EƎ-förmig" aria-label="EƎ-förmig"><span class="app-icon" data-icon="pattern-e" aria-hidden="true"></span></button>
+                <button type="button" id="pattern-bars-3" title="3 Reihen" aria-label="3 Reihen"><span class="app-icon" data-icon="pattern-rows-3" aria-hidden="true"></span></button>
+                <button type="button" id="pattern-bars-4" title="4 Reihen" aria-label="4 Reihen"><span class="app-icon" data-icon="pattern-rows-4" aria-hidden="true"></span></button>
+                <button type="button" id="pattern-bars-3-gang" title="3 Reihen mit Gang" aria-label="3 Reihen mit Gang"><span class="app-icon" data-icon="pattern-rows-3-aisle" aria-hidden="true"></span></button>
+                <button type="button" id="pattern-bars-4-gang" title="4 Reihen mit Gang" aria-label="4 Reihen mit Gang"><span class="app-icon" data-icon="pattern-rows-4-aisle" aria-hidden="true"></span></button>
+              </div>
+            </li>
+            <li>
+              <strong>Entscheide, ob es 2er-Tische gibt</strong>
+              <div class="step-actions">
+                <div id="tutorial-two-seat-options"
+                  class="segment-control two-seat-segment-control" role="radiogroup"
+                  aria-label="2er-Tische">
+                  <label class="segment-control__option">
+                    <input type="radio" name="twoer-toggle" value="zulässig" checked />
+                    <span>Zulässig</span>
+                  </label>
+                  <label class="segment-control__option">
+                    <input type="radio" name="twoer-toggle" value="both" />
+                    <span>Symbole<br>ausgeblendet</span>
+                  </label>
+                  <label class="segment-control__option">
+                    <input type="radio" name="twoer-toggle" value="nicht-zulässig" />
+                    <span>Unzulässig</span>
+                  </label>
+                </div>
+              </div>
+            </li>
+            <li>
+              <strong>Platziere Lehrkraft</strong>
+              <div class="step-actions">
+                <div id="teacher-card" class="teacher teacher-card" draggable="true" title="Auf Sitzplatz ziehen"
+                  aria-label="Lehrkraft">
+                  <span class="teacher-emoji" aria-hidden="true"><span class="app-icon" data-icon="crown" aria-hidden="true"></span></span>
+                  <div class="label">Lehrkraft</div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <strong>Gib Kriterien für den Vorschlag an (optional)</strong>
+              <div class="step-actions">
+                <button type="button" id="seat-preferences">Kriterien eingeben</button>
+              </div>
+            </li>
+            <li class="tool-start-step">
+              <strong>Starte Aktion</strong>
+            </li>
+          </ol>
+        </div>
+
+        <div id="tutorial-distribution-actions" class="tool-actions">
+          <button id="suggest" class="primary"
+            title="Vorschlag unter Beachtung der Präferenzen generieren">Vorschlag</button>
+          <button id="random" title="Zufällige Sitzverteilung erstellen">Zufall</button>
+        </div>
+
+        <div id="tutorial-plan-edit-actions" class="tool-group">
+          <h2 class="sidebar-heading">Raster</h2>
+          <button type="button" id="reset-learners" class="sidebar-row"
+            title="Alle Lernenden von Sitzplätzen lösen"><span class="app-icon" data-icon="user-remove" aria-hidden="true"></span><span class="sidebar-row-label">Belegung zurücksetzen</span></button>
+          <button type="button" id="reset-raster" class="sidebar-row"
+            title="Alle Sitzplätze deaktivieren"><span class="app-icon" data-icon="grid-off" aria-hidden="true"></span><span class="sidebar-row-label">Platzraster zurücksetzen</span></button>
+          <button type="button" id="toggle-perspective" class="sidebar-row"
+            title="Sitzplan horizontal spiegeln"><span class="app-icon" data-icon="flip" aria-hidden="true"></span><span class="sidebar-row-label">Perspektive umdrehen</span></button>
+          <button type="button" id="adjust-grid" class="sidebar-row"
+            title="Anzahl der Zeilen und Spalten anpassen"><span class="app-icon" data-icon="grid" aria-hidden="true"></span><span class="sidebar-row-label">Raster anpassen</span></button>
+        </div>
+
+        <div id="tutorial-plan-file-actions" class="tool-group">
+          <h2 class="sidebar-heading">Sitzplan</h2>
+          <button type="button" id="import-plan" class="sidebar-row"
+            aria-label="Sitzplan laden" title="Gespeicherten Sitzplan laden"><span class="app-icon" data-icon="folder-open" aria-hidden="true"></span><span class="sidebar-row-label">Laden</span></button>
+          <button type="button" id="export-plan" class="sidebar-row"
+            aria-label="Sitzplan speichern" title="Aktuellen Sitzplan als Datei speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span><span class="sidebar-row-label">Speichern</span></button>
+          <button type="button" id="print-plan" class="sidebar-row" aria-haspopup="dialog"
+            aria-label="Sitzplan drucken" title="Sitzplan drucken"><span class="app-icon" data-icon="print" aria-hidden="true"></span><span class="sidebar-row-label">Drucken</span></button>
+          <input id="import-plan-file" type="file" accept="application/json,.json" hidden />
+        </div>
+        <section id="course-seatplans" class="course-seatplans tool-group" aria-label="Gespeicherte Kurs-Sitzpläne" hidden>
+          <h2 class="sidebar-heading">Gespeicherte Sitzpläne</h2>
+          <div id="course-seatplans-list" class="course-seatplans-list"></div>
+        </section>
+        <section id="roster-panel" class="roster-panel" aria-label="Freie Lernende">
+          <div class="list" id="unseated"></div>
+        </section>
+      </aside>
+
+      <main class="main">
+        <div id="sidebar-score" class="sidebar-score" aria-live="polite" title="Gesamtübersicht der Kriterienerfüllung">
+          <span class="sidebar-score-value">Gesamtscore: –</span>
+        </div>
+        <div id="course-grade-overlay" class="course-grade-bar" hidden>
+          <button type="button" id="course-grade-entry-mode-button" class="course-grade-bar-mode"
+            aria-haspopup="dialog" aria-label="Erfassungsart wählen" data-tooltip="Erfassungsart wählen">
+            <span class="course-grade-bar-mode-label">Einzelnote</span>
+            <span class="app-icon course-grade-bar-chevron" data-icon="chevron-down" aria-hidden="true"></span>
+          </button>
+          <span id="course-grade-room" class="course-grade-bar-room" hidden></span>
+          <span id="course-grade-progress" class="course-grade-bar-progress" role="status" aria-live="polite"></span>
+          <button type="button" id="course-grade-overlay-reset"
+            class="ghost dialog-icon-button app-action-icon course-grade-bar-reset"
+            aria-label="Kursbindung lösen" data-tooltip="Kursbindung lösen">
+            <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="course-grade-overlay-save"
+            class="primary dialog-icon-button app-action-icon course-grade-bar-save"
+            aria-label="Eingaben speichern" data-tooltip="Eingaben speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+        </div>
+        <div class="grid-wrap">
+          <div id="grid" class="grid" aria-label="Sitzraster"></div>
+          <div class="suggest-progress" id="suggest-progress" aria-live="polite">
+            <div class="progress-inner">
+              <div class="progress-bar">
+                <div class="progress-bar-fill" id="suggest-progress-fill"></div>
+              </div>
+              <div class="progress-text" id="suggest-progress-label">Bereit</div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <dialog id="print-preview-dialog" class="app-dialog seatplan-print-preview" aria-labelledby="print-preview-title"
+        data-dialog-resize="off">
+        <form method="dialog" class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="print-preview-title" class="dialog-title">Druckvorschau</h2>
+          </div>
+          <div class="seatplan-print-scroll" role="region" aria-label="Sitzplanvorschau" tabindex="0" autofocus>
+            <div class="seatplan-print-sheet">
+              <p id="print-preview-plan-title" class="seatplan-print-title"></p>
+              <div id="print-preview-grid"></div>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button type="submit" class="ghost">Schließen</button>
+            <button type="button" id="print-preview-confirm" class="primary">Drucken</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="grid-dialog" class="app-dialog" aria-labelledby="grid-dialog-title">
+        <form id="grid-dialog-form" class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="grid-dialog-title" class="dialog-title">Raster anpassen</h2>
+            <div class="app-action-group">
+              <button type="button" id="grid-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+              <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Speichern"
+                data-tooltip="Speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="grid-dialog-preview-controls">
+            <div class="grid-dialog-edge-controls grid-dialog-edge-top">
+              <button type="button" class="ghost" data-grid-edge="top" data-grid-edge-action="add"
+                aria-label="Zeile oben einfügen" title="Zeile oben einfügen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+              <button type="button" class="ghost" data-grid-edge="top" data-grid-edge-action="remove"
+                aria-label="Zeile oben entfernen" title="Zeile oben entfernen"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+            </div>
+            <div class="grid-dialog-edge-controls grid-dialog-edge-left">
+              <button type="button" class="ghost" data-grid-edge="left" data-grid-edge-action="add"
+                aria-label="Spalte links einfügen" title="Spalte links einfügen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+              <button type="button" class="ghost" data-grid-edge="left" data-grid-edge-action="remove"
+                aria-label="Spalte links entfernen" title="Spalte links entfernen"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+            </div>
+            <div id="grid-dialog-preview" role="img" aria-label="Vorschau des Sitzrasters"></div>
+            <div class="grid-dialog-edge-controls grid-dialog-edge-right">
+              <button type="button" class="ghost" data-grid-edge="right" data-grid-edge-action="add"
+                aria-label="Spalte rechts einfügen" title="Spalte rechts einfügen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+              <button type="button" class="ghost" data-grid-edge="right" data-grid-edge-action="remove"
+                aria-label="Spalte rechts entfernen" title="Spalte rechts entfernen"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+            </div>
+            <div class="grid-dialog-edge-controls grid-dialog-edge-bottom">
+              <button type="button" class="ghost" data-grid-edge="bottom" data-grid-edge-action="add"
+                aria-label="Zeile unten einfügen" title="Zeile unten einfügen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
+              <button type="button" class="ghost" data-grid-edge="bottom" data-grid-edge-action="remove"
+                aria-label="Zeile unten entfernen" title="Zeile unten entfernen"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="grid-dialog-dimensions">
+            <label for="grid-dialog-rows">
+              Zeilen:
+              <input id="grid-dialog-rows" type="number" min="1" max="20" step="1" required />
+            </label>
+            <label for="grid-dialog-cols">
+              Spalten:
+              <input id="grid-dialog-cols" type="number" min="1" max="20" step="1" required />
+            </label>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" id="grid-dialog-minimum" class="ghost">Minimum</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="preferences-dialog" class="app-dialog" aria-labelledby="preferences-dialog-title">
+        <form id="preferences-form" class="dialog-form preferences-form">
+          <div class="dialog-header">
+            <h2 id="preferences-dialog-title" class="dialog-title">Sitzbedingungen</h2>
+            <div class="app-action-group">
+              <button type="button" id="preferences-reset-all" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Zurücksetzen" data-tooltip="Zurücksetzen">
+                <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+              </button>
+              <button type="button" id="preferences-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+              <button type="submit" class="dialog-icon-button app-action-icon" aria-label="Übernehmen"
+                data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="preferences-table-wrap">
+            <table class="preferences-table">
+              <thead>
+                <tr>
+                  <th class="group-header name-header" aria-label="Name">Name</th>
+                  <th class="group-header gender-header" aria-label="Geschlecht">Geschlecht</th>
+                  <th class="group-header distance-header" aria-label="weit vorne">weit vorne</th>
+                  <th class="group-header alone-header" aria-label="alleine">alleine</th>
+                  <th colspan="3" class="group-header">Gute Sitznachbarn</th>
+                  <th colspan="3" class="group-header">Schlechte Sitznachbarn</th>
+                </tr>
+              </thead>
+              <tbody id="preferences-tbody"></tbody>
+            </table>
+          </div>
+          <section class="preferences-gender-settings" aria-labelledby="preferences-gender-settings-title">
+            <div class="preferences-gender-settings-header">
+              <div>
+                <h3 id="preferences-gender-settings-title">Geschlechterverteilung</h3>
+                <p>Legt fest, wie Geschlechtsangaben in den Sitzplan einfließen.</p>
+              </div>
+              <button type="button" id="preferences-reset-gender" class="ghost dialog-icon-button app-action-icon app-action-gender-reset"
+                aria-label="Geschlecht zurücksetzen" data-tooltip="Geschlecht zurücksetzen">
+                <span class="app-action-gender-reset-label" aria-hidden="true">m/w/d</span>
+                <span class="app-icon" data-icon="reset" aria-hidden="true"></span>
+              </button>
+            </div>
+            <label class="preferences-gender-mixing" for="preferences-gender-mixing">
+              <span>Grad der Durchmischung: <output id="preferences-gender-mixing-output" for="preferences-gender-mixing">Egal</output></span>
+              <input id="preferences-gender-mixing" type="range" min="0" max="6" step="1" value="0"
+                aria-describedby="preferences-gender-mixing-help" aria-valuetext="Egal" />
+              <span class="preferences-gender-mixing-endpoints" aria-hidden="true"><span>Egal</span><span>Zwingend</span></span>
+              <small id="preferences-gender-mixing-help">Die Zwischenstufen fördern eine Durchmischung von niedrig bis sehr hoch.</small>
+            </label>
+            <div class="dialog-actions">
+              <span id="preferences-guess-hint" class="dialog-inline-hint" aria-live="polite"></span>
+              <button type="button" id="preferences-guess-gender" class="ghost">Geschlecht vermuten</button>
+            </div>
+          </section>
+        </form>
+      </dialog>
+      <dialog id="preference-conflicts-dialog" class="app-dialog" aria-labelledby="preference-conflicts-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="preference-conflicts-dialog-title" class="dialog-title">Widersprüchliche Sitzwünsche</h2>
+          </div>
+          <div class="preference-conflicts-table-wrap">
+            <table class="preference-conflicts-table">
+              <thead>
+                <tr>
+                  <th scope="col">Person A</th>
+                  <th scope="col">A wünscht</th>
+                  <th scope="col">Person B</th>
+                  <th scope="col">B wünscht</th>
+                </tr>
+              </thead>
+              <tbody id="preference-conflicts-tbody"></tbody>
+            </table>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" id="preference-conflicts-dialog-close" class="ghost">Schließen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="criteria-dialog" class="app-dialog" aria-labelledby="criteria-dialog-title">
+        <form class="dialog-form criteria-dialog-form">
+          <div class="dialog-header">
+            <h2 id="criteria-dialog-title" class="dialog-title">Kriterien am Sitzplatz</h2>
+          </div>
+          <section id="criteria-panel" class="criteria-panel" aria-live="polite">
+            <div class="criteria-header">
+              <div id="criteria-student" class="criteria-student">Kein Platz ausgewählt</div>
+            </div>
+            <div id="criteria-list" class="criteria-list">
+              <div class="criteria-empty">Klicke auf den Score am Sitzplatz.</div>
+            </div>
+          </section>
+          <div class="dialog-actions">
+            <button type="button" id="criteria-dialog-close" class="ghost">Schließen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="summary-dialog" class="app-dialog" aria-labelledby="summary-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="summary-dialog-title" class="dialog-title">Gesamtübersicht der Kriterienerfüllung</h2>
+          </div>
+          <div class="summary-table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr id="summary-table-head"></tr>
+              </thead>
+              <tbody id="summary-table-body"></tbody>
+            </table>
+            <div id="summary-empty" class="criteria-empty" hidden>Keine belegten Plätze vorhanden.</div>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" id="toggle-seat-scores" class="ghost">Scores ausblenden</button>
+            <button type="button" id="summary-dialog-close" class="ghost">Schließen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-save-dialog" class="app-dialog" aria-labelledby="course-save-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-save-dialog-title" class="dialog-title">Sitzplan speichern</h2>
+            <div class="app-action-group">
+              <button type="button" id="course-save-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <p class="dialog-copy">Speichern in separater Sitzplan-Datei oder im Notenmodul?</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-save-dialog-file" class="ghost">Separate Sitzplan-Datei</button>
+            <button type="button" id="course-save-dialog-grades" class="primary">Im Notenmodul</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-seatplan-confirm-dialog" class="app-dialog" aria-labelledby="course-seatplan-confirm-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-seatplan-confirm-title" class="dialog-title">Sitzplan verwalten</h2>
+          </div>
+          <p id="course-seatplan-confirm-message" class="dialog-copy"></p>
+          <div class="dialog-actions">
+            <button type="button" id="course-seatplan-confirm-cancel" class="ghost">Abbrechen</button>
+            <button type="button" id="course-seatplan-confirm-accept" class="primary">Fortfahren</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-seatplan-settings-dialog" class="app-dialog" aria-labelledby="course-seatplan-settings-title">
+        <form id="course-seatplan-settings-form" class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-seatplan-settings-title" class="dialog-title">Raum und Stunden zuordnen</h2>
+          </div>
+          <label for="course-seatplan-room">
+            Raumkürzel
+            <input id="course-seatplan-room" type="text" autocomplete="off">
+          </label>
+          <fieldset class="course-seatplan-slot-fieldset">
+            <legend>Stundenplanblöcke</legend>
+            <div id="course-seatplan-slots" class="course-seatplan-slot-options"></div>
+          </fieldset>
+          <div class="dialog-actions">
+            <button type="button" id="course-seatplan-settings-cancel" class="ghost">Abbrechen</button>
+            <button type="submit" class="primary">Speichern</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="export-file-name-dialog" class="app-dialog" aria-labelledby="export-file-name-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="export-file-name-dialog-title" class="dialog-title">Sitzplan speichern</h2>
+          </div>
+          <label for="export-file-name-dialog-input">
+            Dateiname
+            <input id="export-file-name-dialog-input" type="text" autocomplete="off">
+          </label>
+          <div class="dialog-actions">
+            <button type="button" id="export-file-name-dialog-cancel" class="ghost">Abbrechen</button>
+            <button type="button" id="export-file-name-dialog-confirm" class="primary">Speichern</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-switch-dialog" class="app-dialog" aria-labelledby="course-switch-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-switch-dialog-title" class="dialog-title">Kurs wechseln?</h2>
+            <div class="app-action-group">
+              <button type="button" id="course-switch-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <p class="dialog-copy">Der aktuelle Sitzplan enthält ungesicherte Änderungen.</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-switch-dialog-discard" class="ghost">Verwerfen &amp; wechseln</button>
+            <button type="button" id="course-switch-dialog-save" class="primary">Im Notenmodul speichern</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-roster-action-dialog" class="app-dialog" aria-labelledby="course-roster-action-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-roster-action-dialog-title" class="dialog-title">Kurs wechseln oder Sitzplan übernehmen?</h2>
+            <div class="app-action-group">
+              <button type="button" id="course-roster-action-dialog-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <p class="dialog-copy course-roster-action-question">Zu <span class="course-roster-action-chip"
+              id="course-roster-action-target"></span>
+            wechseln – oder nur dessen Sitzordnung in <span class="course-roster-action-chip"
+              id="course-roster-action-current"></span> übernehmen?</p>
+          <p class="dialog-copy">Beim Übernehmen bleibt die Teilnehmendenliste unverändert. Danach noch speichern.</p>
+          <p class="dialog-copy course-roster-action-warning" id="course-roster-action-unsaved" hidden>Ungespeicherte
+            Änderungen gehen dabei verloren.</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-roster-action-adopt" class="ghost">Sitzplan übernehmen</button>
+            <button type="button" id="course-roster-action-switch" class="primary">Kurs wechseln</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-roster-reset-dialog" class="app-dialog course-roster-reset-dialog" aria-labelledby="course-roster-reset-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-roster-reset-dialog-title" class="dialog-title">Kurs zurücksetzen?</h2>
+          </div>
+          <p class="dialog-copy">Der aktuelle Sitzplan wird aus der Kursbindung gelöst. Gespeicherte Sitzpläne im Notenmodul bleiben erhalten.</p>
+          <p class="dialog-copy" id="course-roster-reset-grade-warning" hidden>Ungespeicherte Noteneingaben werden verworfen. Gespeicherte Noten im Notenmodul bleiben erhalten.</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-roster-reset-dialog-abort" class="ghost">Abbrechen</button>
+            <button type="button" id="course-roster-reset-dialog-confirm" class="danger-action">Kurs zurücksetzen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-grade-complete-dialog" class="app-dialog" aria-labelledby="course-grade-complete-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-grade-complete-dialog-title" class="dialog-title">Noten speichern?</h2>
+          </div>
+          <p class="dialog-copy">Du bist alle Lernenden mit Sitzplatz durchgegangen.</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-grade-complete-save" class="primary dialog-icon-button app-action-icon"
+              aria-label="Noten von allen speichern" data-tooltip="Noten von allen speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+            <button type="button" id="course-grade-complete-cancel" class="ghost dialog-icon-button app-action-icon"
+              aria-label="Nicht speichern" data-tooltip="Nicht speichern"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-grade-delete-dialog" class="app-dialog" aria-labelledby="course-grade-delete-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-grade-delete-dialog-title" class="dialog-title">Noten löschen?</h2>
+          </div>
+          <p id="course-grade-delete-dialog-message" class="dialog-copy"></p>
+          <div class="dialog-actions">
+            <button type="button" id="course-grade-delete-dialog-cancel" class="ghost">Abbrechen</button>
+            <button type="button" id="course-grade-delete-dialog-confirm" class="danger-action">Noten löschen</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="course-grade-entry-mode-dialog" class="app-dialog" aria-labelledby="course-grade-entry-mode-dialog-title">
+        <form class="dialog-form">
+          <div class="dialog-header">
+            <h2 id="course-grade-entry-mode-dialog-title" class="dialog-title">Erfassungsart</h2>
+            <div class="app-action-group">
+              <button type="button" id="course-grade-entry-mode-cancel" class="ghost dialog-icon-button app-action-icon"
+                aria-label="Abbrechen" data-tooltip="Abbrechen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <p class="dialog-copy">Was soll am Sitzplatz erfasst werden?</p>
+          <div id="course-grade-entry-mode-options" class="course-grade-entry-mode-options" role="radiogroup"
+            aria-label="Erfassungsart"></div>
+          <p class="dialog-copy course-grade-entry-mode-warning" id="course-grade-entry-mode-unsaved" hidden>Es gibt
+            ungespeicherte Eingaben. Bitte erst speichern oder verwerfen.</p>
+          <div class="dialog-actions">
+            <button type="button" id="course-grade-entry-mode-discard" class="ghost" hidden>Verwerfen &amp;
+              wechseln</button>
+            <button type="button" id="course-grade-entry-mode-save" class="primary" hidden>Speichern &amp;
+              wechseln</button>
+            <button type="button" id="course-grade-entry-mode-apply" class="primary">Übernehmen</button>
+          </div>
+        </form>
+      </dialog>
+      <div id="course-grade-picker" class="course-grade-picker" hidden></div>
+    </div>
+
+    <section id="seatplan-print-output" class="seatplan-print-output" hidden>
+      <h1 id="print-output-title" class="seatplan-print-title"></h1>
+      <div id="print-output-grid" class="seatplan-print-fit">
+        <div class="seatplan-print-scale"></div>
+      </div>
+    </section>
+
+    <div id="message-stack" class="message-stack" aria-live="polite" aria-atomic="true"></div>
+
+    <template id="student-tpl">
+      <div class="student" draggable="true" title="Auf Sitzplatz ziehen">
+        <div class="name"></div>
+        <div class="tag"></div>
+      </div>
+    </template>
+  </template>
+
+  <script src="../../shared/theme-bridge.js"></script>
+  <script type="module" src="./tooltips.js"></script>
+  <script src="./gender-names.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script src="../../shared/sidebar-resize.js"></script>
+  <script src="../../shared/dialog-resize.js"></script>
+</body>
+
+</html>

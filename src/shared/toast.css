@@ -1,0 +1,96 @@
+.toast-stack {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right, 0px) + 18px);
+  bottom: max(18px, env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 3100;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  background: var(--glass-float);
+  color: var(--text-primary);
+  box-shadow: var(--glass-edge), var(--shadow-overlay);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transition:
+    opacity var(--motion-medium, 220ms) var(--motion-ease, ease),
+    transform var(--motion-medium, 220ms) var(--motion-ease, ease),
+    border-color var(--motion-fast, 150ms) var(--motion-ease, ease);
+  pointer-events: auto;
+}
+
+.toast-message.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.toast-message.message-success {
+  --toast-tone: var(--text-ok);
+}
+
+.toast-message.message-info {
+  --toast-tone: var(--text-link);
+}
+
+.toast-message.message-warn {
+  --toast-tone: var(--text-warn);
+}
+
+.toast-message.message-error {
+  --toast-tone: var(--text-danger);
+}
+
+.toast-icon {
+  color: var(--toast-tone, var(--text-secondary));
+  font-size: 16px;
+  line-height: 1;
+}
+
+.toast-body {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.toast-close:hover {
+  background: var(--nav-active-bg);
+  color: var(--text-primary);
+}
+
+.toast-close:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
+}

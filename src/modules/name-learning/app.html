@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
+  <meta name="theme-color" content="#f0f1f4">
+  <title>Namen lernen</title>
+  <script src="../../shared/module-standalone-guard.js" data-module-tab="name-learning"></script>
+  <script src="../../shared/theme-preload.js"></script>
+  <link rel="stylesheet" href="../../shared/controls.css">
+  <link rel="stylesheet" href="../../shared/icons.css">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="../../shared/learner-search-dialog.css">
+  <link rel="stylesheet" href="../../shared/app-tooltips.css">
+  <link rel="stylesheet" href="../../shared/theme.css">
+</head>
+<body>
+  <div class="name-learning-runtime-root">
+    <div class="app" data-sidebar-width-scope="other">
+      <aside class="side sidebar-panel" aria-label="Namen lernen">
+        <div class="sidebar-resize-handle" aria-hidden="true"></div>
+        <div class="sidebar-header">
+          <h1 class="sidebar-title">Namen lernen</h1>
+          <div class="sidebar-header-actions">
+            <button id="tutorialButton" class="settings-nav-btn" type="button" aria-label="Hilfe"
+              title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <section class="tool-sidebar-panel" aria-label="Lerneinstellungen">
+          <section class="sidebar-section" aria-label="Kurse">
+            <h2 class="sidebar-heading">Kurse</h2>
+            <div id="courses" class="course-list"></div>
+          </section>
+          <section class="learner-search-sidebar-action" aria-label="Lernendensuche">
+            <button id="learner-search-btn" class="sidebar-row" type="button"
+              aria-haspopup="dialog"><span class="app-icon" data-icon="search" aria-hidden="true"></span><span class="sidebar-row-label">Lernendensuche</span></button>
+          </section>
+          <section id="setup" class="sidebar-section sidebar-mode" hidden>
+            <h2 class="sidebar-heading">Lernmodus</h2>
+            <div class="mode-actions">
+              <button id="start-due" class="mode-action sidebar-row" type="button" aria-label="Fällige Karten abfragen" aria-pressed="true"><span class="app-icon" data-icon="clock" aria-hidden="true"></span><span id="start-due-label" class="sidebar-row-label">Fällige Karten (0) abfragen</span></button>
+              <button id="start-random" class="mode-action sidebar-row" type="button" aria-label="Zufällig üben" aria-pressed="false"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span><span class="sidebar-row-label">Zufällig üben</span></button>
+            </div>
+          </section>
+          <p id="status" class="sidebar-status" aria-live="polite">Lade Notendaten …</p>
+        </section>
+      </aside>
+      <main class="main" aria-live="polite">
+        <button id="previous-review" class="previous-review-action" type="button" disabled
+          aria-label="Vorherige Abfrage korrigieren" title="Vorherige Abfrage korrigieren"><span class="app-icon" data-icon="arrow-left" aria-hidden="true"></span></button>
+        <section class="tool-panel">
+          <section id="practice" class="practice-card" hidden>
+            <div id="flashcard" class="flashcard">
+              <div class="flashcard-inner">
+                <button id="flip-card" class="flashcard-face flashcard-front" type="button" aria-label="Name aufdecken">
+                  <img id="portrait" class="portrait" alt="Foto der abgefragten Person">
+                </button>
+                <div id="flashcard-back" class="flashcard-face flashcard-back" aria-hidden="true">
+                  <img id="portrait-reverse" class="portrait portrait-reverse" alt="" aria-hidden="true">
+                  <div class="flashcard-back-content">
+                    <p id="answer" class="answer"></p>
+                    <p id="course" class="course-pill"></p>
+                    <div class="button-row">
+                      <button id="known" class="known-action" type="button" disabled>Gewusst</button>
+                      <button id="unknown" class="unknown-action" type="button" disabled>Nicht gewusst</button>
+                    </div>
+                    <div class="review-feedback-slot">
+                      <p id="review-feedback" class="review-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="hint-slot">
+            <button id="hint" class="hint-action" type="button" hidden>Tipp</button>
+            <div id="hint-choices" class="hint-choices" role="group" aria-label="Namen zur Auswahl" hidden></div>
+          </div>
+          <section id="empty" class="empty-state-box" hidden>
+            <h3 id="empty-title">Keine Karten fällig</h3>
+            <p id="empty-copy"></p>
+            <div class="button-row"><button id="empty-random" class="primary" type="button">Zufällig üben</button></div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div id="course-context-menu" class="app-context-menu" role="menu" aria-label="Kursaktionen" hidden>
+    <button class="context-item" type="button" role="menuitem" data-course-context-action="hide">Aus „Namen lernen“ ausblenden</button>
+    <button class="context-item" type="button" role="menuitem" data-course-context-action="manage-students">Teilnehmende verwalten</button>
+  </div>
+  <div id="sidebar-context-menu" class="app-context-menu" role="menu" aria-label="Kurslistenoptionen" hidden>
+    <button class="context-item" type="button" role="menuitemcheckbox" aria-checked="false" data-sidebar-context-action="show-hidden"></button>
+  </div>
+  <script src="../../shared/theme-bridge.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script src="../../shared/sidebar-resize.js"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createWorkspaceModuleLoader } from './helpers/workspace-modules.mjs';
+
+const loadModuleUrl = createWorkspaceModuleLoader({
+  './store.js': `
+  export function getDefaultSchoolYearStartYear(date = new Date()) {
+    return date.getMonth() >= 6 ? date.getFullYear() : date.getFullYear() - 1;
+  }
+`,
+  './archive-pdf.js': `
+  export async function buildWorkspaceArchivePdfBytes() { return new Uint8Array(); }
+  export function downloadWorkspaceArchivePdf() {}
+`,
+});
+const [runtimeUrl, messagesUrl, cryptoUrl] = await Promise.all([
+  loadModuleUrl('./runtime.js'),
+  loadModuleUrl('../../shared/school-data/messages.js'),
+  loadModuleUrl('./crypto.js'),
+]);
+const [{ WorkspaceRuntime }, messages, workspaceCrypto] = await Promise.all([
+  import(runtimeUrl),
+  import(messagesUrl),
+  import(cryptoUrl),
+]);
+
+const COURSE_ID = 7;
+const PASSWORD = 'ein-ausreichend-langes-passwort';
+
+function emptyGrades() {
+  return {
+    counters: {}, gradeStructures: [], gradeAssessments: [], gradeStudents: [],
+    gradeEntries: [], gradeOverrides: [], gradeImports: [], gradeSeatPlans: [], gradeAccommodations: [],
+  };
+}
+
+class FakeStore {
+  constructor() {
+    this.publicState = { settings: { activeSchoolYearId: 1 }, schoolYears: [{ id: 1 }], courses: [{ id: COURSE_ID, name: '7a' }] };
+    this.gradeState = emptyGrades();
+    this.settings = new Map();
+    this.state = { settings: { ...this.publicState.settings }, courses: this.publicState.courses };
+  }
+  setAfterSaveHooks(hooks) { this.hooks = hooks; }
+  _suspendSaveHooks() {}
+  _resumeSaveHooks() {}
+  exportPublicStateSnapshot() { return structuredClone(this.publicState); }
+  exportGradeVaultStateSnapshot() { return structuredClone(this.gradeState); }
+  replaceGradeVaultState(state) { this.gradeState = this.normalizeGradeVaultState(state); }
+  normalizeGradeVaultState(state) { return { ...emptyGrades(), ...(structuredClone(state) || {}) }; }
+  getGradeVaultAutoLockMinutes() { return 30; }
+  getGradeVaultAutoLockOnBackground() { return false; }
+  getSetting(key, fallback = null) { return this.settings.has(key) ? this.settings.get(key) : fallback; }
+  setSetting(key, value) { this.settings.set(key, structuredClone(value)); }
+  getDefaultGradeStructure() { return null; }
+}
+
+function forgedPlaintextSegment(value = 15) {
+  return JSON.stringify({
+    schema: 'teachhelper-grade-course-v1',
+    courseId: COURSE_ID,
+    counters: {},
+    gradeStructures: [],
+    gradeAssessments: [{ id: 21, title: 'Klausur' }],
+    gradeStudents: [{ id: 201, firstName: 'Ada', lastName: 'Lovelace' }],
+    gradeEntries: [{ studentId: 201, assessmentId: 21, value }],
+    gradeOverrides: [],
+    gradeImports: [],
+    gradeSeatPlans: [],
+    gradeAccommodations: [],
+    gradeNameLearning: [],
+  });
+}
+
+async function unlockedRuntime() {
+  const store = new FakeStore();
+  const runtime = new WorkspaceRuntime(store, { eventTarget: new EventTarget() });
+  const kdf = workspaceCrypto.createWorkspaceVaultKdf({ iterations: 100000 });
+  const { cryptoKey } = await workspaceCrypto.deriveWorkspaceVaultKey(PASSWORD, kdf);
+  const validation = await workspaceCrypto.encryptWorkspaceVaultText(
+    'teachhelper-grade-vault-v1',
+    cryptoKey,
+    kdf,
+    { type: 'validation' },
+  );
+  runtime.vault = {
+    ...runtime.vault,
+    configured: true,
+    unlocked: true,
+    config: { configured: true, kdf, validation },
+    persistedConfig: { configured: true, kdf, validation },
+    cryptoKey,
+    kdf,
+  };
+  return { store, runtime, cryptoKey, kdf };
+}
+
+test('a smuggled plaintext course segment is rejected in a protected database', async () => {
+  const { runtime } = await unlockedRuntime();
+
+  await assert.rejects(
+    () => runtime.decodeCourse(COURSE_ID, forgedPlaintextSegment()),
+    (error) => {
+      assert.equal(error.code, messages.WORKSPACE_ERROR_VAULT_PLAINTEXT_SEGMENT);
+      assert.match(error.message, /unverschlüsselt/);
+      return true;
+    },
+  );
+});
+
+test('a smuggled plaintext segment is rejected while the vault is still locked', async () => {
+  const { runtime } = await unlockedRuntime();
+  runtime.vault.unlocked = false;
+  runtime.vault.cryptoKey = null;
+
+  await assert.rejects(
+    () => runtime.decodeCourse(COURSE_ID, forgedPlaintextSegment()),
+    (error) => error.code === messages.WORKSPACE_ERROR_VAULT_PLAINTEXT_SEGMENT,
+  );
+});
+
+test('the plausibility check refuses a plaintext segment instead of trusting it as the previous state', async () => {
+  const { runtime } = await unlockedRuntime();
+
+  for (const options of [{ persisted: true }, { persisted: false }, {}]) {
+    await assert.rejects(
+      () => runtime.decodeCourseSegmentForPlausibility(COURSE_ID, forgedPlaintextSegment(), options),
+      (error) => error.code === messages.WORKSPACE_ERROR_VAULT_PLAINTEXT_SEGMENT,
+      JSON.stringify(options),
+    );
+  }
+});
+
+test('segments written before encryption was switched on stay readable for the plausibility check', async () => {
+  const { runtime } = await unlockedRuntime();
+  runtime.vault.persistedConfig = { configured: false };
+
+  const previous = await runtime.decodeCourseSegmentForPlausibility(
+    COURSE_ID,
+    forgedPlaintextSegment(9),
+    { persisted: true },
+  );
+  assert.equal(previous.gradeEntries[0].value, 9);
+
+  await assert.rejects(
+    () => runtime.decodeCourseSegmentForPlausibility(COURSE_ID, forgedPlaintextSegment(), { persisted: false }),
+    (error) => error.code === messages.WORKSPACE_ERROR_VAULT_PLAINTEXT_SEGMENT,
+  );
+});
+
+test('an ephemeral workspace still accepts plaintext course segments', async () => {
+  const store = new FakeStore();
+  const runtime = new WorkspaceRuntime(store, { ephemeral: true, eventTarget: new EventTarget() });
+
+  const state = await runtime.decodeCourse(COURSE_ID, forgedPlaintextSegment(2));
+  assert.equal(state.gradeEntries[0].value, 2);
+  assert.equal(state.gradeStudents[0].courseId, COURSE_ID);
+});
+
+test('a properly encrypted segment is still accepted after unlocking', async () => {
+  const { runtime, cryptoKey, kdf } = await unlockedRuntime();
+  const envelope = await workspaceCrypto.encryptWorkspaceVaultText(
+    forgedPlaintextSegment(11),
+    cryptoKey,
+    kdf,
+    { type: 'course', courseId: COURSE_ID },
+  );
+
+  const state = await runtime.decodeCourse(COURSE_ID, JSON.stringify(envelope));
+  assert.equal(state.gradeEntries[0].value, 11);
+});
+
+test('enabling encryption still reads the existing plaintext segments', async () => {
+  const store = new FakeStore();
+  const runtime = new WorkspaceRuntime(store, { eventTarget: new EventTarget() });
+  runtime.refreshNameLearningDueSummary = async () => false;
+  runtime.gradeVault.recordGradeVaultActivity = () => {};
+  runtime.segmentTexts.set(COURSE_ID, forgedPlaintextSegment(9));
+
+  assert.equal(await runtime.setupGradeVault(PASSWORD), true);
+  assert.equal(runtime.isGradeVaultConfigured(), true);
+  assert.equal(runtime.courseCache.get(COURSE_ID).gradeEntries[0].value, 9);
+});
