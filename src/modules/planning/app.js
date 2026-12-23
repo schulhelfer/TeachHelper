@@ -11,6 +11,11 @@ import {
   THEME_PREFERENCE_CHANGE_EVENT,
   writeThemePreference,
 } from "../../shared/theme.js";
+import {
+  readExplanatoryTooltipsEnabled,
+  subscribeToExplanatoryTooltips,
+  writeExplanatoryTooltipsEnabled
+} from "../../shared/tooltip-preference.js";
 import { installTutorialEntryHint } from "../../shared/tutorial-entry-hint.js";
 import { installTouchLongPress } from "../../shared/touch-long-press.js";
 import { createIcon, createSidebarRowLabel, setIcon } from "../../shared/icons.js";
@@ -552,41 +557,6 @@ function renderStatusIcon(trigger, iconName, statusIconName = "") {
   }
 }
 
-function hexToRgb(color) {
-  const normalized = canonicalHexColor(color);
-  if (!normalized) {
-    return null;
-  }
-  const hex = normalized.slice(1);
-  return {
-    r: parseInt(hex.slice(0, 2), 16),
-    g: parseInt(hex.slice(2, 4), 16),
-    b: parseInt(hex.slice(4, 6), 16)
-  };
-}
-
-function colorToRgba(color, alpha) {
-  const rgb = hexToRgb(color) || hexToRgb(DEFAULT_COURSE_COLOR);
-  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${clamp(Number(alpha) || 1, 0, 1)})`;
-}
-
-function lightenHex(color, amount = 0.1) {
-  const rgb = hexToRgb(color) || hexToRgb(DEFAULT_COURSE_COLOR);
-  const factor = clamp(Number(amount) || 0, 0, 1);
-  const blend = (value) => Math.round(value + ((255 - value) * factor));
-  const r = blend(rgb.r);
-  const g = blend(rgb.g);
-  const b = blend(rgb.b);
-  const toHex = (value) => value.toString(16).padStart(2, "0");
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
-
-function readableTextColor(color) {
-  const rgb = hexToRgb(color) || hexToRgb(DEFAULT_COURSE_COLOR);
-  const luminance = ((0.2126 * rgb.r) + (0.7152 * rgb.g) + (0.0722 * rgb.b)) / 255;
-  return luminance > 0.62 ? "#0f1216" : "#f8fafc";
-}
-
 function formatPartialDisplay(text, partial) {
   const value = String(text || "").trim();
   if (!partial) {
@@ -872,6 +842,7 @@ class PlanningApp {
       settingsActionsRow: document.querySelector(".settings-actions-row"),
       settingsDisplayHoursRow: document.querySelector("#settings-display-hours-row"),
       themePreferenceInputs: [...document.querySelectorAll("[data-theme-preference]")],
+      showExplanatoryTooltips: document.querySelector("#show-explanatory-tooltips"),
 
       courseTitle: document.querySelector("#course-title"),
       courseTable: document.querySelector("#course-table"),
@@ -1125,6 +1096,12 @@ class PlanningApp {
     window.addEventListener(THEME_APPLY_EVENT, (event) => {
       this.themePreference = normalizeThemePreference(event.detail?.preference);
       this.renderDisplaySection();
+    });
+    this.explanatoryTooltipsEnabled = readExplanatoryTooltipsEnabled();
+    this.syncExplanatoryTooltipsToggle();
+    subscribeToExplanatoryTooltips((enabled) => {
+      this.explanatoryTooltipsEnabled = enabled;
+      this.syncExplanatoryTooltipsToggle();
     });
     this.manualPersistenceState = {
       baselineHash: this.getCurrentStateHash(),
@@ -1890,14 +1867,14 @@ class PlanningApp {
       const minus = document.createElement("button");
       minus.type = "button";
       minus.className = "number-stepper-btn minus";
-      minus.textContent = "-";
+      setIcon(minus, "minus");
       minus.setAttribute("tabindex", "-1");
       minus.setAttribute("aria-label", "Wert verringern");
 
       const plus = document.createElement("button");
       plus.type = "button";
       plus.className = "number-stepper-btn plus";
-      plus.textContent = "+";
+      setIcon(plus, "plus");
       plus.setAttribute("tabindex", "-1");
       plus.setAttribute("aria-label", "Wert erhöhen");
 
@@ -3102,6 +3079,7 @@ class PlanningApp {
       fill.style.backgroundColor = color;
       button.append(fill);
       button.title = isUsed ? "Farbe bereits vergeben" : color;
+      button.dataset.appTooltipKind = isUsed ? "info" : "help";
       palette.append(button);
     }
     this._updateCourseDialogColorHighlight();
@@ -3161,6 +3139,7 @@ class PlanningApp {
       fill.style.backgroundColor = color;
       button.append(fill);
       button.title = isUsed ? "Farbe bereits vergeben" : color;
+      button.dataset.appTooltipKind = isUsed ? "info" : "help";
       palette.append(button);
     }
     this._updateCourseColorDialogHighlight();
@@ -6454,6 +6433,9 @@ class PlanningApp {
         this.setThemePreference(input.value);
       });
     });
+    this.refs.showExplanatoryTooltips?.addEventListener("change", (event) => {
+      writeExplanatoryTooltipsEnabled(event.target.checked);
+    });
 
     if (this.refs.backupAutoEnabled) {
       this.refs.backupAutoEnabled.addEventListener("change", () => {
@@ -7600,27 +7582,6 @@ class PlanningApp {
     selection.addRange(range);
   }
 
-  _insertInlineWeekBlockTopicLineBreak(input) {
-    if (!input || typeof window.getSelection !== "function") {
-      return;
-    }
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    if (!input.contains(range.commonAncestorContainer)) {
-      return;
-    }
-    range.deleteContents();
-    const newline = document.createTextNode("\n");
-    range.insertNode(newline);
-    range.setStartAfter(newline);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
-
   _moveCaretToInlineWeekBlockTopicEnd(input) {
     if (!input || typeof document.createRange !== "function" || typeof window.getSelection !== "function") {
       return;
@@ -8103,6 +8064,7 @@ class PlanningApp {
     button.disabled = this.archiveExportInProgress
       || !databaseConnected
       || (isGradesArchiveContext && (!hasYear || this.locked || gradesEncryptedLocked));
+    button.dataset.appTooltipKind = "info";
     if (!databaseConnected) {
       button.title = "Archivieren erst nach Auswahl einer Datenbankdatei verfügbar";
     } else if (this.locked && isGradesArchiveContext) {
@@ -8113,6 +8075,7 @@ class PlanningApp {
       button.title = "PDF-Export wird erstellt";
     } else {
       button.title = "PDF-Export des gesamten Schuljahres";
+      button.dataset.appTooltipKind = "help";
     }
   }
 
@@ -9267,11 +9230,18 @@ class PlanningApp {
     this.refs.themePreferenceInputs.forEach((input) => {
       input.checked = input.value === this.themePreference;
     });
+    this.syncExplanatoryTooltipsToggle();
     if (this.refs.appVersion) {
       this.refs.appVersion.textContent = this.appVersion || "unbekannt";
     }
     this.syncAllNumberSteppers();
     this.updateSettingsActionButtons();
+  }
+
+  syncExplanatoryTooltipsToggle() {
+    if (this.refs.showExplanatoryTooltips) {
+      this.refs.showExplanatoryTooltips.checked = this.explanatoryTooltipsEnabled;
+    }
   }
 
   setThemePreference(value) {
@@ -9738,7 +9708,7 @@ class PlanningApp {
     }
 
     const topicOverflows = () => topicContent.scrollHeight > topicZone.clientHeight;
-    for (let percent = 95; percent >= 70 && topicOverflows(); percent -= 5) {
+    for (let percent = 95; percent >= 45 && topicOverflows(); percent -= 5) {
       block.style.setProperty("--week-topic-font-scale", (percent / 100).toFixed(2));
     }
   }
@@ -9817,6 +9787,7 @@ class PlanningApp {
     chip.dataset.lessonCourseId = String(block.courseId);
     chip.dataset.noLesson = block.isNoLesson ? "1" : "0";
     chip.title = block.selectable ? "Linksklick: Thema bearbeiten\nRechtsklick: Weitere Aktionen" : "Nicht bearbeitbar";
+    chip.dataset.appTooltipKind = block.selectable ? "help" : "info";
     chip.style.setProperty("--course-color", block.courseColor);
     chip.style.gridRow = `${block.startHour} / span ${block.endHour - block.startHour + 1}`;
     const laneWidth = 100 / Math.max(1, Number(block.laneCount) || 1);
@@ -9846,6 +9817,7 @@ class PlanningApp {
       trigger.setAttribute("tabindex", "0");
       trigger.setAttribute("aria-label", seatplanNavigationState?.ariaLabel || SEATPLAN_TRIGGER_LABEL);
       trigger.title = seatplanNavigationState?.title || SEATPLAN_TRIGGER_LABEL;
+      trigger.dataset.appTooltipKind = seatplanNavigationState?.status === "locked" ? "info" : "help";
       if (seatplanNavigationState?.statusClass) trigger.classList.add(seatplanNavigationState.statusClass);
       renderStatusIcon(trigger, "seat", seatplanNavigationState?.symbol);
       trigger.addEventListener("keydown", (event) => {
@@ -9883,6 +9855,7 @@ class PlanningApp {
       trigger.setAttribute("tabindex", "0");
       trigger.setAttribute("aria-label", performanceNavigationState.ariaLabel);
       trigger.title = performanceNavigationState.title;
+      trigger.dataset.appTooltipKind = performanceNavigationState.status === "locked" ? "info" : "help";
       trigger.classList.add(performanceNavigationState.statusClass);
       renderStatusIcon(trigger, "dice", performanceNavigationState.symbol);
       trigger.addEventListener("keydown", (event) => {
@@ -9898,7 +9871,7 @@ class PlanningApp {
     if (block.courseId > 0) {
       title.classList.add("course-link");
       title.dataset.courseId = String(block.courseId);
-      title.title = "Kursansicht öffnen";
+      title.title = block.courseName ? `${block.courseName}\nKursansicht öffnen` : "Kursansicht öffnen";
     }
     const lines = String(block.displayText || "").split("\n").map((item) => String(item || "").trim()).filter(Boolean);
     title.textContent = block.courseName || lines[0] || "\u00a0";
@@ -10118,494 +10091,6 @@ class PlanningApp {
     this.refs.weekTable.append(thead, tbody);
     if (weekNumberHadFocus) this.refs.kwLabel.focus({ preventScroll: true });
     this.syncWeekCourseHighlight();
-    this.scheduleWeekLayoutScale();
-  }
-
-  renderLegacyWeekTable() {
-    const year = this.activeSchoolYear;
-    this.refs.weekTable.innerHTML = "";
-    if (!year) {
-      this.refs.weekTable.style.removeProperty("--week-row-height");
-      this.refs.weekTable.style.setProperty("--week-block-font-scale", "1");
-      return;
-    }
-
-    this.store.ensureLessonsForYear(year.id);
-    const hoursPerDay = this.store.getHoursPerDay();
-    this.refs.weekTable.style.setProperty("--hours-per-day", String(Math.max(1, hoursPerDay)));
-    const days = [0, 1, 2, 3, 4].map((offset) => addDays(this.weekStartIso, offset));
-    const highlightedSlot = this.getWeekHighlightSlot(days[0], days[4]);
-    const lessons = this.store.listLessonsForWeek(year.id, days[0], days[4]);
-    const performanceLookup = this.buildWeekPerformanceLookup(lessons);
-    const lessonsByDayHour = new Map();
-    for (const lesson of lessons) {
-      const key = `${lesson.lessonDate}|${lesson.hour}`;
-      if (!lessonsByDayHour.has(key)) {
-        lessonsByDayHour.set(key, []);
-      }
-      lessonsByDayHour.get(key).push(lesson);
-    }
-
-    const ranges = this.store.listFreeRanges(year.id);
-    const specialByDate = new Map(this.store.listSpecialDays().map((item) => [item.dayDate, item.name]));
-    const dayOffByIso = new Map();
-    for (const dayIso of days) {
-      let dayOff = null;
-      for (const range of ranges) {
-        if (isoInDateRange(dayIso, range.startDate, range.endDate)) {
-          dayOff = {
-            label: String(range.label || "Unterrichtsfrei"),
-            kind: "holiday"
-          };
-          break;
-        }
-      }
-      if (!dayOff) {
-        const specialLabel = specialByDate.get(dayIso);
-        if (specialLabel) {
-          dayOff = {
-            label: String(specialLabel || "Unterrichtsfrei"),
-            kind: "special"
-          };
-        }
-      }
-      if (dayOff) {
-        dayOffByIso.set(dayIso, dayOff);
-      }
-    }
-
-    const buildBlockMeta = (blockLessons) => {
-      const topLesson = blockLessons[0];
-      const allCanceled = blockLessons.every((entry) => entry.canceled);
-      const anyCanceled = blockLessons.some((entry) => entry.canceled);
-      const partialCanceled = anyCanceled && !allCanceled;
-      const isNoLesson = Boolean(topLesson.noLesson);
-      const isNoGrades = Boolean(topLesson.noGrades);
-      const isEntfall = blockLessons.some((entry) => entry.isEntfall);
-      const isWritten = blockLessons.some((entry) => entry.isWrittenExam);
-      const topics = new Set(
-        blockLessons
-          .map((entry) => String(entry.topic || "").trim())
-          .filter(Boolean)
-      );
-      const hasNotes = blockLessons.some((entry) => Boolean(String(entry.notes || "").trim()));
-
-      let displayTopic = "";
-      let rawTopic = "";
-      if (allCanceled && topLesson.cancelLabel) {
-        displayTopic = topLesson.cancelLabel;
-      } else if (topics.size === 1) {
-        rawTopic = [...topics][0];
-        displayTopic = rawTopic;
-      } else if (topics.size > 1) {
-        displayTopic = "Mehrere Themen";
-      }
-
-      if (!allCanceled && (isEntfall || isWritten)) {
-        displayTopic = overrideTopicForFlags(displayTopic, isEntfall, isWritten);
-        rawTopic = displayTopic;
-      }
-
-      let background = "rgba(34, 41, 54, 0.84)";
-      let foreground = "#0f1216";
-      if (allCanceled) {
-        background = "rgba(28, 34, 44, 1)";
-        foreground = "#8b96a8";
-      } else if (isNoLesson) {
-        background = "rgba(120, 120, 120, 1)";
-        foreground = "#0f1216";
-      } else {
-        const courseColor = normalizeCourseColor(topLesson.color, false);
-        const tinted = lightenHex(courseColor, 0.1);
-        background = colorToRgba(tinted, 1);
-        foreground = readableTextColor(tinted);
-        if (isEntfall) {
-          foreground = "#000000";
-        } else if (isWritten) {
-          foreground = "#b91c1c";
-        }
-      }
-
-      return {
-        topLesson,
-        courseId: Number(topLesson.courseId || 0),
-        courseName: String(topLesson.courseName || ""),
-        allCanceled,
-        partialCanceled,
-        isNoLesson,
-        isNoGrades,
-        isEntfall,
-        isWritten,
-        hasNotes,
-        rawTopic,
-        displayText: allCanceled
-          ? (topLesson.cancelLabel || "Unterrichtsfrei")
-          : formatPartialDisplay(displayTopic, partialCanceled),
-        background,
-        foreground,
-        selectable: !allCanceled
-      };
-    };
-
-    const dayBlockMap = new Map();
-    for (const dayIso of days) {
-      if (dayOffByIso.has(dayIso)) {
-        continue;
-      }
-      const blocks = new Map();
-      let hour = 1;
-      while (hour <= hoursPerDay) {
-        const rows = lessonsByDayHour.get(`${dayIso}|${hour}`) || [];
-        if (rows.length === 0) {
-          hour += 1;
-          continue;
-        }
-        if (rows.length > 1) {
-          const meta = buildBlockMeta(rows);
-          blocks.set(hour, {
-            ...meta,
-            lessons: rows,
-            firstLessonId: rows[0].id,
-            rowSpan: 1
-          });
-          hour += 1;
-          continue;
-        }
-        const startLesson = rows[0];
-        const merged = [startLesson];
-        let cursor = hour + 1;
-        while (cursor <= hoursPerDay) {
-          const nextRows = lessonsByDayHour.get(`${dayIso}|${cursor}`) || [];
-          if (nextRows.length !== 1) {
-            break;
-          }
-          const nextLesson = nextRows[0];
-          if (Number(nextLesson.slotId) !== Number(startLesson.slotId)) {
-            break;
-          }
-          merged.push(nextLesson);
-          cursor += 1;
-        }
-        const meta = buildBlockMeta(merged);
-        blocks.set(hour, {
-          ...meta,
-          lessons: merged,
-          firstLessonId: merged[0].id,
-          rowSpan: merged.length
-        });
-        hour = cursor;
-      }
-      dayBlockMap.set(dayIso, blocks);
-    }
-
-    const thead = document.createElement("thead");
-    const headerRow = document.createElement("tr");
-    const hourHead = document.createElement("th");
-    hourHead.textContent = "";
-    headerRow.append(hourHead);
-    const todayIso = toIsoDate(new Date());
-
-    days.forEach((dayIso, index) => {
-      const th = document.createElement("th");
-      th.className = "day-head";
-      if (dayIso === todayIso) {
-        th.classList.add("today");
-      }
-      const dayOff = dayOffByIso.get(dayIso);
-      if (dayOff) {
-        th.classList.add("day-off-head");
-        th.classList.add(dayOff.kind === "holiday" ? "holiday" : "special");
-      }
-      th.replaceChildren((() => {
-        const fragment = document.createDocumentFragment();
-        fragment.append("\n");
-        const dayName12 = document.createElement("span");
-        dayName12.className = "day-name";
-        dayName12.textContent = String(DAYS_SHORT[index]);
-        fragment.append(dayName12);
-        fragment.append("\n");
-        const dayDate13 = document.createElement("span");
-        dayDate13.className = "day-date";
-        dayDate13.textContent = String(formatDate(dayIso).slice(0, 5));
-        fragment.append(dayDate13);
-        fragment.append("\n");
-        return fragment;
-      })());
-      headerRow.append(th);
-    });
-    thead.append(headerRow);
-
-    const tbody = document.createElement("tbody");
-    const skipByDay = [0, 0, 0, 0, 0];
-    for (let hour = 1; hour <= hoursPerDay; hour += 1) {
-      const tr = document.createElement("tr");
-      const hourCell = document.createElement("td");
-      hourCell.className = "hour";
-      hourCell.textContent = String(hour);
-      tr.append(hourCell);
-
-      for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
-        const dayIso = days[dayIndex];
-        const dayOff = dayOffByIso.get(dayIso);
-        if (dayOff) {
-          if (hour === 1) {
-            const td = document.createElement("td");
-            td.className = "day-off-column";
-            td.classList.add(dayOff.kind === "holiday" ? "holiday" : "special");
-            td.rowSpan = hoursPerDay;
-            const label = document.createElement("div");
-            label.className = "day-off-label";
-            label.textContent = dayOff.label;
-            td.append(label);
-            tr.append(td);
-          }
-          continue;
-        }
-
-        if (skipByDay[dayIndex] > 0) {
-          skipByDay[dayIndex] -= 1;
-          continue;
-        }
-
-        const block = (dayBlockMap.get(dayIso) || new Map()).get(hour);
-        if (block) {
-          const td = document.createElement("td");
-          td.className = "day-cell week-block-cell";
-          const highlightLessonIdInBlock = highlightedSlot && highlightedSlot.dayIso === dayIso
-            ? Number(highlightedSlot.lessonId || 0)
-            : null;
-          const blockContainsHighlightedHour = Boolean(
-            highlightLessonIdInBlock
-            && block.lessons.some((entry) => Number(entry.id) === highlightLessonIdInBlock)
-          );
-          if (block.rowSpan > 1) {
-            td.rowSpan = block.rowSpan;
-            skipByDay[dayIndex] = block.rowSpan - 1;
-          }
-          const isInlineEditing = Number(this.inlineTopicLessonId || 0) === Number(block.firstLessonId || 0);
-          const chip = document.createElement(isInlineEditing ? "div" : "button");
-          if (chip instanceof HTMLButtonElement) {
-            chip.type = "button";
-          }
-          chip.className = "lesson-block";
-          if (blockContainsHighlightedHour) {
-            chip.classList.add("highlighted-slot");
-          }
-          chip.dataset.lessonId = String(block.firstLessonId);
-          if (block.selectable) {
-            chip.title = "Linksklick: Thema bearbeiten\nRechtsklick: Weitere Aktionen";
-          } else {
-            chip.title = "Nicht bearbeitbar";
-          }
-          chip.style.background = block.background;
-          chip.style.color = "#000000";
-          if (block.allCanceled) {
-            chip.classList.add("canceled");
-          }
-          if (block.isNoLesson) {
-            chip.classList.add("no-lesson");
-          }
-          if (block.isEntfall) {
-            chip.classList.add("entfall");
-          }
-          if (block.isWritten) {
-            chip.classList.add("written");
-          }
-          if (block.partialCanceled) {
-            chip.classList.add("partial");
-          }
-          if (block.lessons.some((entry) => entry.id === this.selectedLessonId)) {
-            chip.classList.add("selected");
-          }
-          chip.dataset.noLesson = block.isNoLesson ? "1" : "0";
-          if (!block.selectable) {
-            chip.classList.add("not-selectable");
-          }
-          if (block.allCanceled && chip instanceof HTMLButtonElement) {
-            chip.disabled = true;
-          }
-          const seatplanTriggerVisible = Boolean(
-            block.selectable
-            && !block.isNoLesson
-            && !block.isNoGrades
-            && Number(block.courseId || 0) > 0
-          );
-          if (seatplanTriggerVisible) {
-            chip.classList.add("has-seatplan-trigger");
-            const seatplanTrigger = document.createElement("span");
-            seatplanTrigger.className = "lesson-block-seatplan-trigger";
-            seatplanTrigger.dataset.seatplanLessonId = String(block.firstLessonId);
-            seatplanTrigger.setAttribute("role", "button");
-            seatplanTrigger.setAttribute("tabindex", "0");
-            seatplanTrigger.setAttribute("aria-label", "Kurs-Sitzplan öffnen");
-            seatplanTrigger.title = "Kurs-Sitzplan öffnen";
-            seatplanTrigger.textContent = "🪑";
-            seatplanTrigger.addEventListener("keydown", (keyEvent) => {
-              if (keyEvent.key !== "Enter" && keyEvent.key !== " ") {
-                return;
-              }
-              keyEvent.preventDefault();
-              keyEvent.stopPropagation();
-              void this.requestSeatplanNavigation(block.firstLessonId);
-            });
-            chip.append(seatplanTrigger);
-          }
-          if (block.hasNotes && block.selectable) {
-            const detailsTrigger = document.createElement("span");
-            detailsTrigger.className = "lesson-block-details-trigger";
-            detailsTrigger.dataset.detailPlanningLessonId = String(block.firstLessonId);
-            detailsTrigger.setAttribute("role", "button");
-            detailsTrigger.setAttribute("tabindex", "0");
-            detailsTrigger.setAttribute("aria-label", "Detailplanung öffnen");
-            detailsTrigger.title = "Detailplanung öffnen";
-            detailsTrigger.textContent = "🔎";
-            detailsTrigger.addEventListener("keydown", (keyEvent) => {
-              if (keyEvent.key === "Enter" || keyEvent.key === " ") {
-                keyEvent.preventDefault(); keyEvent.stopPropagation(); this.openTopicDialog(block.firstLessonId);
-              }
-            });
-            chip.append(detailsTrigger);
-          }
-          const performanceNavigationState = !block.isNoLesson && !block.isNoGrades
-            ? this.getPerformanceNavigationStateForLesson(block.topLesson, performanceLookup)
-            : null;
-          if (performanceNavigationState) {
-            chip.classList.add("has-performance-entry-trigger");
-            if (performanceNavigationState.assessmentResolved && performanceNavigationState.hasExistingAssessment) {
-              chip.classList.add("has-existing-performance-assessment");
-            }
-            const performanceEntryTrigger = document.createElement("span");
-            performanceEntryTrigger.className = "lesson-block-performance-entry";
-            if (!performanceNavigationState.assessmentResolved) {
-              performanceEntryTrigger.classList.add("is-unresolved");
-            } else if (performanceNavigationState.hasExistingAssessment) {
-              performanceEntryTrigger.classList.add("has-existing-assessment");
-            } else {
-              performanceEntryTrigger.classList.add("is-missing-assessment");
-            }
-            performanceEntryTrigger.dataset.performanceEntryLessonId = String(block.firstLessonId);
-            performanceEntryTrigger.dataset.performanceEntryMode = performanceNavigationState.triggerMode;
-            performanceEntryTrigger.setAttribute("role", "button");
-            performanceEntryTrigger.setAttribute("tabindex", "0");
-            performanceEntryTrigger.setAttribute("aria-label", performanceNavigationState.ariaLabel);
-            performanceEntryTrigger.title = performanceNavigationState.title;
-            performanceEntryTrigger.textContent = performanceNavigationState.assessmentResolved
-              ? (performanceNavigationState.hasExistingAssessment ? "✓" : "?")
-              : "";
-            performanceEntryTrigger.addEventListener("keydown", (keyEvent) => {
-              if (keyEvent.key !== "Enter" && keyEvent.key !== " ") {
-                return;
-              }
-              keyEvent.preventDefault();
-              keyEvent.stopPropagation();
-              void this.requestPerformanceNavigation(block.firstLessonId, performanceNavigationState.triggerMode);
-            });
-            chip.append(performanceEntryTrigger);
-          }
-          const courseName = String(block.courseName || "").trim();
-          const lines = String(block.displayText || "")
-            .split("\n")
-            .map((item) => String(item || "").trim())
-            .filter(Boolean);
-          const title = document.createElement("span");
-          title.className = "title";
-          if (block.courseId > 0) {
-            title.classList.add("course-link");
-            title.dataset.courseId = String(block.courseId);
-            title.title = "Kursansicht öffnen";
-          }
-          title.textContent = courseName || lines[0] || "\u00a0";
-          chip.append(title);
-          const topicText = courseName
-            ? lines.join(" ")
-            : lines.slice(1).join(" ");
-          const shouldShowTopicLine = Boolean(topicText) && !(
-            courseName
-            && false
-          );
-          if (isInlineEditing) {
-            chip.classList.add("inline-editing");
-          }
-          const topicZone = document.createElement("div");
-          topicZone.className = "topic-zone";
-          if (isInlineEditing) {
-            const input = document.createElement("div");
-            input.className = "week-inline-topic-input";
-            input.dataset.lessonId = String(block.firstLessonId);
-            input.setAttribute("contenteditable", "true");
-            input.setAttribute("role", "textbox");
-            input.setAttribute("aria-label", "Thema bearbeiten");
-            input.setAttribute("spellcheck", "true");
-            input.textContent = String(this.inlineTopicDraft || "");
-            input.addEventListener("click", (event) => {
-              event.stopPropagation();
-            });
-            input.addEventListener("input", () => {
-              this.inlineTopicDraft = this._limitInlineWeekBlockTopicLength(input);
-              this.syncInlineWeekBlockTopicInputSize(input);
-              this.syncWeekLessonBlockTopicScale(chip);
-            });
-            input.addEventListener("keyup", (event) => {
-              event.stopPropagation();
-            });
-            input.addEventListener("keydown", (event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                this.finishInlineWeekBlockTopicEdit(false);
-                return;
-              }
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                this.finishInlineWeekBlockTopicEdit(true);
-                return;
-              }
-              if (event.key === "Tab") {
-                event.preventDefault();
-                this.finishInlineWeekBlockTopicEdit(true);
-                return;
-              }
-              if (event.key === "Enter" && event.shiftKey) {
-                event.preventDefault();
-                this._insertInlineWeekBlockTopicLineBreak(input);
-                this.inlineTopicDraft = this._limitInlineWeekBlockTopicLength(input);
-                this.syncInlineWeekBlockTopicInputSize(input);
-              }
-            });
-            input.addEventListener("blur", () => {
-              if (Number(this.inlineTopicLessonId || 0) !== Number(block.firstLessonId || 0)) {
-                return;
-              }
-              this.finishInlineWeekBlockTopicEdit(true);
-            });
-            topicZone.append(input);
-          } else if (shouldShowTopicLine) {
-            const line = document.createElement("span");
-            line.className = "line";
-            line.textContent = topicText;
-            topicZone.append(line);
-          }
-          chip.append(topicZone);
-          td.append(chip);
-          tr.append(td);
-          continue;
-        }
-
-        const td = document.createElement("td");
-        td.className = "day-cell empty";
-        if (highlightedSlot && highlightedSlot.dayIso === dayIso && Number(highlightedSlot.hour) === hour) {
-          td.classList.add("highlighted-slot");
-        }
-        td.dataset.day = String(dayIndex + 1);
-        td.dataset.hour = String(hour);
-        td.title = "Doppelklick: Unterrichtsstunde anlegen";
-        tr.append(td);
-      }
-
-      tbody.append(tr);
-    }
-
-    this.refs.weekTable.append(thead, tbody);
     this.scheduleWeekLayoutScale();
   }
 
@@ -10917,6 +10402,7 @@ class PlanningApp {
         performanceButton.dataset.performanceEntryMode = performanceNavigationState.triggerMode;
         performanceButton.setAttribute("aria-label", performanceNavigationState.ariaLabel);
         performanceButton.title = performanceNavigationState.title;
+        performanceButton.dataset.appTooltipKind = performanceNavigationState.status === "locked" ? "info" : "help";
         renderStatusIcon(performanceButton, "dice", performanceNavigationState.symbol);
         performanceCell.append(performanceButton);
       }

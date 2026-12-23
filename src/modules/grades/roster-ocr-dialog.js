@@ -1,5 +1,6 @@
 import { createOcrPdfSession } from "./roster-ocr-pdf.js";
 import { assertFileSizeAtMost, assertImageFilePixelsAtMost, FILE_LIMITS, FILE_TIMEOUTS, withTimeout } from "../../shared/file-guards.js";
+import { createIcon } from "../../shared/icons.js";
 import { recognizeLocalNames } from "../../shared/ocr-vendor.js";
 import { boundCrop, changeCrop, cropPixels, enhanceOcrPixels, importableOcrNames, ocrLinesFromTsv, ocrOutputSize, parseOcrLayout, parseOcrNames } from "./roster-ocr-data.js";
 import { GRADE_STUDENT_CLASS_FLAIRS, normalizeGradeClassFlair } from "../../shared/school-data/grades.js";
@@ -209,7 +210,7 @@ export function createRosterOcrDialog({ dialog, openDialog, closeDialog, onImpor
       const remove = doc.createElement("button");
       remove.type = "button";
       remove.className = "ghost danger-action dialog-icon-button app-action-icon";
-      remove.textContent = "🗑️";
+      remove.append(createIcon("trash", doc));
       remove.setAttribute("aria-label", `Eintrag ${index + 1} entfernen`);
       remove.addEventListener("click", () => {
         rows = rows.filter((candidate) => candidate !== row);

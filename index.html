@@ -60,6 +60,7 @@
   <link rel="modulepreload" href="./src/shared/error-reporting.js" />
   <link rel="modulepreload" href="./src/shared/messages.js" />
   <link rel="modulepreload" href="./src/shared/app-tooltips.js" />
+  <link rel="modulepreload" href="./src/shared/tooltip-preference.js" />
   <link rel="modulepreload" href="./src/shared/theme.js" />
   <link rel="modulepreload" href="./src/shared/module-frame-bridge.js" />
   <link rel="modulepreload" href="./src/shared/file-io.js" />
@@ -157,7 +158,7 @@
           <button id="tab-seatplan" class="tab-button" type="button" data-tab-target="seatplan"
             aria-selected="false">Sitzplan</button>
           <button id="tab-name-learning" class="tab-button" type="button" data-tab-target="name-learning"
-            aria-selected="false" hidden>Namen lernen<span class="tab-due-count" data-name-learning-due-count
+            aria-selected="false" hidden>Namen<span class="tab-due-count" data-name-learning-due-count
               hidden></span></button>
           <button id="tab-groups" class="tab-button" type="button" data-tab-target="groups"
             aria-selected="false">Gruppen</button>
@@ -181,7 +182,7 @@
               </button>
               <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="name-learning"
                 hidden>
-                Namen lernen<span class="tab-due-count" data-name-learning-due-count hidden></span> <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
+                Namen<span class="tab-due-count" data-name-learning-due-count hidden></span> <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
               </button>
               <button type="button" role="menuitemradio" aria-checked="false" data-more-tools-target="groups" hidden>
                 Gruppen <span class="app-icon more-tools-menu-check" data-icon="check" aria-hidden="true"></span>
@@ -321,16 +322,16 @@
               <button id="random-picker-spin-duration-decrease" class="number-stepper-btn minus" type="button"
                 aria-label="Drehzeit verringern"><span class="app-icon" data-icon="minus" aria-hidden="true"></span></button>
               <input id="random-picker-spin-duration" class="group-size-input" type="number" min="1" max="10"
-                step="0.5" value="3">
+                step="0.5" value="1">
               <button id="random-picker-spin-duration-increase" class="number-stepper-btn plus" type="button"
                 aria-label="Drehzeit erhöhen"><span class="app-icon" data-icon="plus" aria-hidden="true"></span></button>
             </div>
           </li>
           <li class="tool-start-step random-picker-sidebar-action-label">
-            <strong>Starte Aktion</strong>
+            <strong>Rad drehen</strong>
           </li>
           <li class="tool-start-step groups-sidebar-action-label">
-            <strong>Starte Aktion</strong>
+            <strong>Gruppen erzeugen</strong>
           </li>
         </ol>
       </div>
@@ -766,7 +767,7 @@
     <section id="grades-shell" class="grades-shell" aria-label="Noten">
       <div id="grades-host" class="grades-host" aria-live="polite"></div>
     </section>
-    <section id="name-learning-shell" class="name-learning-shell" hidden aria-label="Namen lernen">
+    <section id="name-learning-shell" class="name-learning-shell" hidden aria-label="Namen">
       <div id="name-learning-host" class="name-learning-host" aria-live="polite"></div>
     </section>
     <section id="monitor-shell" class="monitor-shell" hidden aria-label="Lautstärkeampel">

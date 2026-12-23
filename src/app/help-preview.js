@@ -20,7 +20,7 @@ export const HELP_PREVIEW_CONFIGS = Object.freeze({
   'grades-protection': preview('grades', ['Noten verschlüsseln', 'Automatisch sperren', 'Datenschutzmodus']),
   'grades-structure': preview('grades', ['Notenstruktur festlegen', 'Prozentgrenzen festlegen', 'Struktur für neue Kurse']),
   'grades-reports': preview('grades', ['Notenübersicht lesen', 'Übersicht drucken', 'Schuljahr archivieren']),
-  'grades-roster-transfer': preview('grades', ['Teilnehmende verwalten', 'Kurs anlegen', 'Fotos und Namen lernen']),
+  'grades-roster-transfer': preview('grades', ['Teilnehmende verwalten', 'Kurs anlegen', 'Fotos und Modul „Namen“']),
   'grades-scales-expectations': preview('grades', ['Prozentgrenzen festlegen', 'Erwartungshorizont erstellen', 'Vorlagen hinterlegen']),
 
   'planning-week': preview('planning', ['Wochenraster', 'Woche wechseln', 'Thema direkt eintragen']),
@@ -77,8 +77,8 @@ export const HELP_PREVIEW_CONFIGS = Object.freeze({
   'database-open-problems': preview('planning', ['Einstellungen öffnen', 'Datenbank', 'Backup']),
 
   'grades-roster-scan': preview('grades', ['Kurs per Rechtsklick verwalten', 'Teilnehmende verwalten', 'Notenübersicht lesen']),
-  'grades-photos-group': preview('grades', ['Teilnehmende verwalten', 'Fotos und Namen lernen', 'Notenübersicht lesen']),
-  'grades-photos-reuse': preview('grades', ['Kurs per Rechtsklick verwalten', 'Teilnehmende verwalten', 'Fotos und Namen lernen']),
+  'grades-photos-group': preview('grades', ['Teilnehmende verwalten', 'Fotos und Modul „Namen“', 'Notenübersicht lesen']),
+  'grades-photos-reuse': preview('grades', ['Kurs per Rechtsklick verwalten', 'Teilnehmende verwalten', 'Fotos und Modul „Namen“']),
   'grades-iserv-group': preview('grades', ['Kurs per Rechtsklick verwalten', 'Teilnehmende verwalten', 'Namen sortieren']),
   'grades-entry-modes': preview('grades', ['Modus wählen', 'Leistung einordnen', 'Ergebnisse erfassen']),
   'grades-tasks': preview('grades', ['Modus wählen', 'Ergebnisse erfassen', 'Verteilung prüfen']),

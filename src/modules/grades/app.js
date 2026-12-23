@@ -58,6 +58,11 @@ import {
   THEME_PREFERENCE_CHANGE_EVENT,
   writeThemePreference,
 } from "../../shared/theme.js";
+import {
+  readExplanatoryTooltipsEnabled,
+  subscribeToExplanatoryTooltips,
+  writeExplanatoryTooltipsEnabled
+} from "../../shared/tooltip-preference.js";
 import { installTutorialEntryHint } from "../../shared/tutorial-entry-hint.js";
 import { createIcon, createSidebarRowLabel, setIcon } from "../../shared/icons.js";
 import { installTouchLongPress } from "../../shared/touch-long-press.js";
@@ -175,6 +180,7 @@ const DEFAULT_COURSE_COLOR = "#E6194B";
 const NO_LESSON_COLOR = "#787878";
 const BACKUP_ENABLED_DEFAULT = true;
 const BACKUP_INTERVAL_DEFAULT_DAYS = 7;
+const GRADE_DEFICIT_SHARE_WARNING_PERCENT_DEFAULT = 30;
 const SHOW_HIDDEN_SIDEBAR_COURSES_DEFAULT = false;
 const SHOW_GRADE_STUDENT_PORTRAITS_DEFAULT = false;
 const SHOW_NAME_LEARNING_MODULE_DEFAULT = false;
@@ -248,6 +254,7 @@ const GRADE_ACCOMMODATION_TEXT_MAX_LENGTH = 500;
 const GRADE_EXPECTATION_HORIZON_COMMENT_MAX_LENGTH = 500;
 const GRADE_VAULT_PASSWORD_MIN_LENGTH = 12;
 const GRADE_VAULT_DIALOG_FOCUS_MAX_FRAMES = 8;
+const GRADES_ENTRY_OPTIONS_FLOATING_QUERY = "(max-width: 1240px)";
 const GRADE_VAULT_AUTO_LOCK_ACTIVITY_EVENTS = ["pointerdown", "keydown", "input", "wheel", "touchstart"];
 const EXPECTATION_HORIZON_TEMPLATE_STORAGE_KEY = "expectation-horizon-template";
 const COMPETENCE_EXPECTATIONS_TEMPLATE_STORAGE_KEY = "competence-expectations-template";
@@ -2215,6 +2222,13 @@ function parseGradeInputForSystem(raw, displaySystem = GRADE_DISPLAY_SYSTEM_DEFA
     : { valid: false, value: null };
 }
 
+function normalizeGradeDeficitShareWarningPercent(value) {
+  const percent = Number.parseFloat(value);
+  return Number.isFinite(percent)
+    ? clamp(Math.round(percent), 0, 100)
+    : GRADE_DEFICIT_SHARE_WARNING_PERCENT_DEFAULT;
+}
+
 function formatGradeDeficitShare(value) {
   return value === null || value === undefined ? "—" : `${Math.round(Number(value) || 0)}%`;
 }
@@ -2926,6 +2940,8 @@ class GradesApp {
       sidebarGradeExpectationSection: document.querySelector("#sidebar-grade-expectation-section"),
       sidebarGradeCompetenceExpectationsSection: document.querySelector("#sidebar-grade-competence-expectations-section"),
       sidebarGradeDeficitFollowUpSection: document.querySelector("#sidebar-grade-deficit-followup-section"),
+      sidebarGradeDistributionSection: document.querySelector("#sidebar-grade-distribution-section"),
+      sidebarGradeAfbCheckSection: document.querySelector("#sidebar-grade-afb-check-section"),
       sidebarGradeSimulationSection: document.querySelector("#sidebar-grade-simulation-section"),
       sidebarGradeAccommodationSection: document.querySelector("#sidebar-grade-accommodation-section"),
       sidebarGradePrivacyToggle: document.querySelector("#sidebar-grade-privacy-toggle"),
@@ -2952,6 +2968,10 @@ class GradesApp {
       sidebarGradeExpectationBtn: document.querySelector("#sidebar-grade-expectation-btn"),
       sidebarGradeCompetenceExpectationsBtn: document.querySelector("#sidebar-grade-competence-expectations-btn"),
       sidebarGradeDeficitFollowUpBtn: document.querySelector("#sidebar-grade-deficit-followup-btn"),
+      sidebarGradeDistributionBtn: document.querySelector("#sidebar-grade-distribution-btn"),
+      sidebarGradeAfbCheckBtn: document.querySelector("#sidebar-grade-afb-check-btn"),
+      sidebarGradeDistributionWarning: document.querySelector("#sidebar-grade-distribution-warning"),
+      sidebarGradeAfbCheckWarning: document.querySelector("#sidebar-grade-afb-check-warning"),
       sidebarGradeSimulationBtn: document.querySelector("#sidebar-grade-simulation-btn"),
       sidebarGradeAccommodationBtn: document.querySelector("#sidebar-grade-accommodation-btn"),
       sidebarArchiveSection: document.querySelector("#sidebar-archive-section"),
@@ -2972,6 +2992,7 @@ class GradesApp {
       settingsCancelAll: document.querySelector("#settings-cancel-all"),
       settingsActionsRow: document.querySelector(".settings-actions-row"),
       themePreferenceInputs: [...document.querySelectorAll("[data-theme-preference]")],
+      showExplanatoryTooltips: document.querySelector("#show-explanatory-tooltips"),
       gradeTestScaleSettingsContent: document.querySelector("#grade-test-scale-settings-content"),
       settingsGradeStructurePeriods: document.querySelector("#settings-grade-structure-periods"),
       settingsGradeStructureLists: [...document.querySelectorAll("[data-default-grade-structure-list]")],
@@ -2979,6 +3000,7 @@ class GradesApp {
       settingsGradeOccurrenceSuggestions: document.querySelector("#settings-grade-occurrence-suggestions"),
       settingsGradeOccurrencesAdd: document.querySelector("#settings-grade-occurrences-add"),
       showHiddenSidebarCourses: document.querySelector("#show-hidden-sidebar-courses"),
+      gradeDeficitShareWarningPercent: document.querySelector("#grade-deficit-share-warning-percent"),
       showGradeStudentPortraits: document.querySelector("#show-grade-student-portraits"),
       showNameLearningModule: document.querySelector("#show-name-learning-module"),
 
@@ -3155,6 +3177,14 @@ class GradesApp {
       gradeDeficitFollowUpDialogClose: document.querySelector("#grade-deficit-followup-dialog-close"),
       gradeDeficitFollowUpSummary: document.querySelector("#grade-deficit-followup-summary"),
       gradeDeficitFollowUpList: document.querySelector("#grade-deficit-followup-list"),
+      gradeDistributionDialog: document.querySelector("#grade-distribution-dialog"),
+      gradeDistributionDialogForm: document.querySelector("#grade-distribution-dialog-form"),
+      gradeDistributionDialogClose: document.querySelector("#grade-distribution-dialog-close"),
+      gradeDistributionContent: document.querySelector("#grade-distribution-content"),
+      gradeAfbCheckDialog: document.querySelector("#grade-afb-check-dialog"),
+      gradeAfbCheckDialogForm: document.querySelector("#grade-afb-check-dialog-form"),
+      gradeAfbCheckDialogClose: document.querySelector("#grade-afb-check-dialog-close"),
+      gradeAfbCheckContent: document.querySelector("#grade-afb-check-content"),
       gradeTaskCompetenceDialog: document.querySelector("#grade-task-competence-dialog"),
       gradeTaskCompetenceDialogTitle: document.querySelector("#grade-task-competence-dialog-title"),
       gradeTaskCompetenceDialogForm: document.querySelector("#grade-task-competence-dialog-form"),
@@ -3256,6 +3286,12 @@ class GradesApp {
       this.themePreference = normalizeThemePreference(event.detail?.preference);
       this.renderDisplaySection();
     });
+    this.explanatoryTooltipsEnabled = readExplanatoryTooltipsEnabled();
+    this.syncExplanatoryTooltipsToggle();
+    subscribeToExplanatoryTooltips((enabled) => {
+      this.explanatoryTooltipsEnabled = enabled;
+      this.syncExplanatoryTooltipsToggle();
+    });
     if (
       this.refs.contextMenu
       && typeof document !== "undefined"
@@ -3317,7 +3353,7 @@ class GradesApp {
     this.gradesShowClassFlairs = false;
     this.gradesEntryNameOrder = "first";
     this.gradesEntryDistributionView = "points";
-    this.gradesEntryDistributionOverlayOpen = false;
+    this.gradesEntryOptionsOpen = { docked: true, floating: false };
     this.segmentControlSlidePositions = new Map();
     this.segmentControlSlideTimers = new Map();
     this.pendingSegmentControlInteractionUntil = 0;
@@ -3622,6 +3658,7 @@ class GradesApp {
     this.hideGradePicker();
     this.hideGradePrivacyOverlay();
     this.hideContextMenu();
+    this.closeGradesEntryAnalysisDialogs();
     this.discardGradesEntryEditSession();
     this.courseDialogDraft = null;
     this.gradeAccommodationDialogDraft = null;
@@ -4081,7 +4118,8 @@ class GradesApp {
             ? { ...this.gradesEntryDraft, entries: { ...(this.gradesEntryDraft.entries || {}) } }
             : null,
           gradesEntryDraftDirty: this.gradesEntryDraftDirty,
-          gradesEntryEditSnapshot: this.gradesEntryEditSnapshot
+          gradesEntryEditSnapshot: this.gradesEntryEditSnapshot,
+          gradesEntryOptionsOpen: { ...this.gradesEntryOptionsOpen }
         },
         dialogs: new Set()
       };
@@ -4132,6 +4170,7 @@ class GradesApp {
     this.gradesEntryDraft = snapshot.gradesEntryDraft;
     this.gradesEntryDraftDirty = snapshot.gradesEntryDraftDirty;
     this.gradesEntryEditSnapshot = snapshot.gradesEntryEditSnapshot;
+    this.gradesEntryOptionsOpen = snapshot.gradesEntryOptionsOpen;
     this.renderAll();
   }
 
@@ -4191,7 +4230,10 @@ class GradesApp {
       return;
     }
     this.currentView = "grades";
-    this.gradesSubView = surface === "gradesEntry" || surface === "gradesEntryBe" ? "entry" : "overview";
+    this.gradesSubView = ["gradesEntry", "gradesEntryOptions", "gradesEntryBe"].includes(surface) ? "entry" : "overview";
+    if (this.gradesSubView === "entry") {
+      this.gradesEntryOptionsOpen = { docked: true, floating: surface === "gradesEntryOptions" };
+    }
     if (surface === "gradesEntryBe") {
       const courseId = Number(this.selectedCourseId || this.tutorialDemoCourseId || 0);
       if (courseId) {
@@ -4251,6 +4293,10 @@ class GradesApp {
         '[data-tutorial-anchor="grades-entry-editor"]',
         "#grades-entry-content .grades-empty-state"
       ],
+      gradesEntryOptions: [
+        '[data-tutorial-anchor="grades-entry-config"]',
+        "#grades-entry-content .grades-empty-state"
+      ],
       gradesEntryBe: ['[data-tutorial-anchor="grades-expectation"]'],
       gradesCourseMenu: ['[data-tutorial-anchor="grades-course-menu"]'],
       gradesStudents: ['[data-tutorial-anchor="grades-students-dialog"]'],
@@ -4267,8 +4313,16 @@ class GradesApp {
     return year;
   }
 
+  getGradeDeficitShareWarningPercent() {
+    return normalizeGradeDeficitShareWarningPercent(this.store.getSetting(
+      "gradeDeficitShareWarningPercent",
+      GRADE_DEFICIT_SHARE_WARNING_PERCENT_DEFAULT
+    ));
+  }
+
   buildSettingsDraftFromStore() {
     return {
+      gradeDeficitShareWarningPercent: this.getGradeDeficitShareWarningPercent(),
       gradesPrivacyGraphThreshold: this.store.getGradesPrivacyGraphThreshold(),
       showHiddenSidebarCourses: Boolean(
         this.store.getSetting("showHiddenSidebarCourses", SHOW_HIDDEN_SIDEBAR_COURSES_DEFAULT)
@@ -4609,8 +4663,7 @@ class GradesApp {
       this.gradeCourseLoadUiGeneration = token;
       this.hideGradePicker();
       this.hideGradesTitleDatePicker();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.removeGradesEntryDistributionOverlay();
+      this.closeGradesEntryAnalysisDialogs();
     } else if (Number(this.gradeCourseLoadUiGeneration || 0) !== token) {
       return;
     } else {
@@ -5626,14 +5679,14 @@ class GradesApp {
       const minus = document.createElement("button");
       minus.type = "button";
       minus.className = "number-stepper-btn minus";
-      minus.textContent = "-";
+      setIcon(minus, "minus");
       minus.setAttribute("tabindex", "-1");
       minus.setAttribute("aria-label", "Wert verringern");
 
       const plus = document.createElement("button");
       plus.type = "button";
       plus.className = "number-stepper-btn plus";
-      plus.textContent = "+";
+      setIcon(plus, "plus");
       plus.setAttribute("tabindex", "-1");
       plus.setAttribute("aria-label", "Wert erhöhen");
 
@@ -5923,6 +5976,7 @@ class GradesApp {
         && Boolean(this.gradeVaultAutoLockOnBackgroundDraft) !== Boolean(this.store.getGradeVaultAutoLockOnBackground()))
       || (this.gradeVaultAutoSaveBeforeLockDraft != null
         && Boolean(this.gradeVaultAutoSaveBeforeLockDraft) !== this.store.getGradeVaultAutoSaveBeforeLock())
+      || normalizeGradeDeficitShareWarningPercent(draft.gradeDeficitShareWarningPercent) !== this.getGradeDeficitShareWarningPercent()
       || Number(draft.gradesPrivacyGraphThreshold) !== Number(this.store.getGradesPrivacyGraphThreshold())
       || Boolean(draft.showHiddenSidebarCourses) !== Boolean(
         this.store.getSetting("showHiddenSidebarCourses", SHOW_HIDDEN_SIDEBAR_COURSES_DEFAULT)
@@ -5961,6 +6015,9 @@ class GradesApp {
       draft.showHiddenSidebarCourses = Boolean(this.refs.showHiddenSidebarCourses?.checked);
       draft.showGradeStudentPortraits = Boolean(this.refs.showGradeStudentPortraits?.checked);
       draft.showNameLearningModule = Boolean(this.refs.showNameLearningModule?.checked);
+      draft.gradeDeficitShareWarningPercent = normalizeGradeDeficitShareWarningPercent(
+        this.refs.gradeDeficitShareWarningPercent?.value
+      );
     }
     if (this.activeSettingsTab === "occurrences") draft.gradeOccurrenceCategories = this.readGradeOccurrenceCategoriesFromDom();
     const gradeScaleValidation = this.validateGradeTestScaleSettingsDraft(draft.gradeTestScaleSettings);
@@ -6047,6 +6104,7 @@ class GradesApp {
       this.settingsDraft.showHiddenSidebarCourses = SHOW_HIDDEN_SIDEBAR_COURSES_DEFAULT;
       this.settingsDraft.showGradeStudentPortraits = SHOW_GRADE_STUDENT_PORTRAITS_DEFAULT;
       this.settingsDraft.showNameLearningModule = SHOW_NAME_LEARNING_MODULE_DEFAULT;
+      this.settingsDraft.gradeDeficitShareWarningPercent = GRADE_DEFICIT_SHARE_WARNING_PERCENT_DEFAULT;
     } else if (tab === "database") {
       this.settingsDraft.backupEnabled = BACKUP_ENABLED_DEFAULT;
       this.settingsDraft.backupIntervalDays = BACKUP_INTERVAL_DEFAULT_DAYS;
@@ -6514,6 +6572,7 @@ class GradesApp {
     setIcon(button, "check");
     button.setAttribute("aria-label", "Namen in die Zwischenablage kopiert");
     button.title = "Namen in die Zwischenablage kopiert";
+    button.dataset.appTooltipKind = "info";
   }
 
   async submitGroupPopulateDialog() {
@@ -6721,6 +6780,7 @@ class GradesApp {
     setIcon(button, "check");
     button.setAttribute("aria-label", "Noten in die Zwischenablage kopiert");
     button.title = "Noten in die Zwischenablage kopiert";
+    button.dataset.appTooltipKind = "info";
   }
 
   getGradeTransferCourse() {
@@ -6876,6 +6936,7 @@ class GradesApp {
       fill.style.backgroundColor = color;
       button.append(fill);
       button.title = isUsed ? "Farbe bereits vergeben" : color;
+      button.dataset.appTooltipKind = isUsed ? "info" : "help";
       palette.append(button);
     }
     this._updateCourseDialogColorHighlight();
@@ -6935,6 +6996,7 @@ class GradesApp {
       fill.style.backgroundColor = color;
       button.append(fill);
       button.title = isUsed ? "Farbe bereits vergeben" : color;
+      button.dataset.appTooltipKind = isUsed ? "info" : "help";
       palette.append(button);
     }
     this._updateCourseColorDialogHighlight();
@@ -9976,6 +10038,7 @@ class GradesApp {
       this.handleGradesSurfaceGradeInputPointerActivation(event);
     }, true);
     root.addEventListener("click", async (event) => {
+      if (this.handleGradesEntryOptionsClick(event)) return;
       if (this.handleGradeStudentPortraitPreview(event)) return;
       await this.handleGradesSurfaceClick(event);
     });
@@ -10192,6 +10255,7 @@ class GradesApp {
       ".grades-entry-config input:not(:disabled)",
       ".grades-entry-config select:not(:disabled)",
       ".grades-entry-config textarea:not(:disabled)",
+      ".grades-entry-toolbar button:not(:disabled)",
       "button[data-grades-entry-course-toggle='1']"
     ].join(", "));
     if (entryControl) {
@@ -10481,7 +10545,7 @@ class GradesApp {
     }
     if (!String(sessionDraft.title || "").trim()) {
       await this.showInfoMessage("Der Leistungsname darf nicht leer sein.", "Hinweis", { variant: "warn" });
-      this.refs.gradesEntryContent?.querySelector("input[data-grades-entry-title]")?.focus();
+      this.focusGradesEntryTitle();
       return false;
     }
     if (!this.isGradeAssessmentAssignmentValid(
@@ -10632,47 +10696,6 @@ class GradesApp {
           this.focusGradeTextInputForEditing(clickedGradeInput, { preventScroll: true });
         });
       }, 0);
-    }
-    const distributionCloseTarget = event.target.closest("[data-grades-entry-distribution-close='1']");
-    const distributionBackdropTarget = event.target.dataset?.gradesEntryDistributionBackdrop === "1";
-    if (distributionCloseTarget || distributionBackdropTarget) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      return;
-    }
-    const distributionOpenTarget = event.target.closest("[data-grades-entry-distribution-open='1']");
-    if (distributionOpenTarget) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = true;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        document
-          .querySelector("[data-grades-entry-distribution-close='1']")
-          ?.focus({ preventScroll: true });
-      });
-      return;
-    }
-    const distributionViewOption = event.target.closest(".grades-entry-distribution-option");
-    if (distributionViewOption) {
-      event.preventDefault();
-      event.stopPropagation();
-      const input = distributionViewOption.querySelector("input[data-grades-entry-distribution-view='1']");
-      if (input) {
-        const nextView = input.value === "levels" ? "levels" : "points";
-        if (this.gradesEntryDistributionView === nextView) {
-          return;
-        }
-        input.checked = true;
-        this.handleSegmentControlSlideChange({ target: input });
-        this.gradesEntryDistributionView = input.value === "levels" ? "levels" : "points";
-        this.runAfterSegmentControlSlide({ target: input }, () => {
-          this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-        });
-      }
-      return;
     }
     const expectationHorizonCommentTrigger = event.target instanceof Element
       ? event.target.closest("[data-grade-expectation-horizon-comment]")
@@ -11022,83 +11045,6 @@ class GradesApp {
     }
   }
 
-  handleGradesEntryDistributionOverlayDocumentClick(event) {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target) {
-      return false;
-    }
-    const overlay = target.closest(".grades-entry-distribution-overlay");
-    if (!overlay) {
-      return false;
-    }
-    const distributionViewOption = target.closest(".grades-entry-distribution-option");
-    if (distributionViewOption) {
-      event.preventDefault();
-      event.stopPropagation();
-      const input = distributionViewOption.querySelector("input[data-grades-entry-distribution-view='1']");
-      if (input) {
-        const nextView = input.value === "levels" ? "levels" : "points";
-        if (this.gradesEntryDistributionView === nextView) {
-          return true;
-        }
-        input.checked = true;
-        this.handleSegmentControlSlideChange({ target: input });
-        this.gradesEntryDistributionView = input.value === "levels" ? "levels" : "points";
-        this.runAfterSegmentControlSlide({ target: input }, () => {
-          this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-        });
-      }
-      return true;
-    }
-    const closeTarget = target.closest("[data-grades-entry-distribution-close='1']");
-    if (closeTarget || target === overlay) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        this.refs.gradesEntryContent
-          ?.querySelector("[data-grades-entry-distribution-open='1']")
-          ?.focus({ preventScroll: true });
-      });
-      return true;
-    }
-    return false;
-  }
-
-  handleGradesEntryDistributionOverlayDocumentKeyDown(event) {
-    if (!this.gradesEntryDistributionOverlayOpen) {
-      return false;
-    }
-    const target = event.target instanceof Element ? event.target : null;
-    const closeTarget = target?.closest("[data-grades-entry-distribution-close='1']");
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        this.refs.gradesEntryContent
-          ?.querySelector("[data-grades-entry-distribution-open='1']")
-          ?.focus({ preventScroll: true });
-      });
-      return true;
-    }
-    if ((event.key === "Enter" || event.key === " " || event.key === "Spacebar") && closeTarget) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        this.refs.gradesEntryContent
-          ?.querySelector("[data-grades-entry-distribution-open='1']")
-          ?.focus({ preventScroll: true });
-      });
-      return true;
-    }
-    return false;
-  }
-
   async handleGradesSurfaceChange(event) {
     if (this.isGradeCourseNavigationEventBlocked(event)) {
       event.preventDefault?.();
@@ -11116,17 +11062,6 @@ class GradesApp {
     }
     const courseId = Number(this.selectedCourseId || 0);
     if (!courseId) {
-      return;
-    }
-    const distributionViewInput = event.target.closest("input[data-grades-entry-distribution-view='1']");
-    if (distributionViewInput) {
-      this.gradesEntryDistributionView = distributionViewInput.value === "levels" ? "levels" : "points";
-      this.runAfterSegmentControlSlide(event, () => {
-        if (!this.commitVisibleGradeInputs()) {
-          return;
-        }
-        this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      });
       return;
     }
     const activeAssessment = this.selectedGradesEntryAssessmentId
@@ -12131,6 +12066,12 @@ class GradesApp {
         this.handleGradeDeficitFollowUpOpenRequest(event);
       });
     }
+    this.refs.sidebarGradeDistributionBtn?.addEventListener("click", () => {
+      this.openGradesEntryAnalysisDialog("distribution");
+    });
+    this.refs.sidebarGradeAfbCheckBtn?.addEventListener("click", () => {
+      this.openGradesEntryAnalysisDialog("afb");
+    });
     if (this.refs.sidebarGradeSimulationBtn) {
       this.refs.sidebarGradeSimulationBtn?.addEventListener("click", (event) => {
         this.handleGradeSimulationOpenRequest(event);
@@ -12210,6 +12151,25 @@ class GradesApp {
     });
     this.bindDialogBackdropClose(this.refs.gradeDeficitFollowUpDialog, () => {
       this.closeGradeDeficitFollowUpDialog();
+    });
+    this.refs.gradeDistributionDialog?.addEventListener("change", (event) => {
+      this.handleGradeDistributionViewChange(event);
+    });
+    [
+      [this.refs.gradeDistributionDialog, this.refs.gradeDistributionDialogForm, this.refs.gradeDistributionDialogClose],
+      [this.refs.gradeAfbCheckDialog, this.refs.gradeAfbCheckDialogForm, this.refs.gradeAfbCheckDialogClose]
+    ].forEach(([dialog, form, closeButton]) => {
+      const close = () => this.closeGradesEntryAnalysisDialogs();
+      closeButton?.addEventListener("click", close);
+      form?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        close();
+      });
+      dialog?.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        close();
+      });
+      this.bindDialogBackdropClose(dialog, close);
     });
     this.refs.gradeSimulationValue?.addEventListener("change", () => {
       this.handleGradeSimulationControlChange();
@@ -12853,6 +12813,17 @@ class GradesApp {
       }
       this.refreshSettingsDirtyState();
     });
+    this.refs.gradeDeficitShareWarningPercent?.addEventListener("input", (event) => {
+      this.settingsDraft = this.settingsDraft || this.buildSettingsDraftFromStore();
+      this.settingsDraft.gradeDeficitShareWarningPercent = normalizeGradeDeficitShareWarningPercent(event.target.value);
+      this.refreshSettingsDirtyState();
+    });
+    this.refs.gradeDeficitShareWarningPercent?.addEventListener("change", (event) => {
+      this.settingsDraft = this.settingsDraft || this.buildSettingsDraftFromStore();
+      this.settingsDraft.gradeDeficitShareWarningPercent = normalizeGradeDeficitShareWarningPercent(event.target.value);
+      event.target.value = String(this.settingsDraft.gradeDeficitShareWarningPercent);
+      this.refreshSettingsDirtyState();
+    });
     this.refs.showNameLearningModule?.addEventListener("change", () => {
       this.settingsDraft = this.settingsDraft || this.buildSettingsDraftFromStore();
       this.settingsDraft.showNameLearningModule = Boolean(this.refs.showNameLearningModule.checked);
@@ -12864,6 +12835,9 @@ class GradesApp {
         if (!input.checked) return;
         this.setThemePreference(input.value);
       });
+    });
+    this.refs.showExplanatoryTooltips?.addEventListener("change", (event) => {
+      writeExplanatoryTooltipsEnabled(event.target.checked);
     });
 
     if (this.refs.settingsResetAll) {
@@ -13213,9 +13187,6 @@ class GradesApp {
     }, true);
 
     document.addEventListener("click", (event) => {
-      if (this.handleGradesEntryDistributionOverlayDocumentClick(event)) {
-        return;
-      }
       this.handleGradePrivacyOutsideTableDocumentClick(event);
       if (!this.refs.contextMenu || this.refs.contextMenu.hidden) {
         this.hideGradePicker(event);
@@ -13301,6 +13272,7 @@ class GradesApp {
       this.positionGradePrivacyNavigationOverlay();
       this.updateGradesTableStickyScrollbar();
       this.positionGradesOverviewStickyHeader();
+      this.syncGradesEntryOptionsState();
       this.updateGradesEntryTableStickyScrollbar();
     });
 
@@ -13323,9 +13295,6 @@ class GradesApp {
       this.handleGradePrivacyOverlayPointerUp(event);
     });
     window.addEventListener("keydown", (event) => {
-      if (this.handleGradesEntryDistributionOverlayDocumentKeyDown(event)) {
-        return;
-      }
       if (this.handleGradePrivacyDocumentArrowKeyDown(event)) {
         return;
       }
@@ -13343,6 +13312,14 @@ class GradesApp {
         event.preventDefault();
       }
       this.hideContextMenu();
+      if (
+        !event.defaultPrevented
+        && this.isGradesEntryOptionsFloating()
+        && this.gradesEntryOptionsOpen.floating
+        && !document.querySelector("dialog[open]")
+      ) {
+        this.setGradesEntryOptionsOpen(false);
+      }
     });
 
     window.addEventListener("beforeunload", (event) => {
@@ -14297,8 +14274,7 @@ class GradesApp {
     if (!this.refs.gradesEntryContent) {
       return;
     }
-    this.gradesEntryDistributionOverlayOpen = false;
-    this.removeGradesEntryDistributionOverlay();
+    this.closeGradesEntryAnalysisDialogs();
     const primaryAction = String(options.primaryAction || "");
     const showPrimaryButton = primaryAction === "createCourse" || primaryAction === "manageStudents";
     const showUnlockButton = Boolean(options.showUnlockButton);
@@ -14690,398 +14666,231 @@ class GradesApp {
       .filter((value) => value !== null && value !== undefined && value !== "");
   }
 
-  buildGradesEntryDistributionPanel(course, students, assessment = null, draft = null, options = {}) {
-    const mode = normalizeGradeAssessmentMode(assessment?.mode || draft?.mode);
-    if (mode !== "grade" && mode !== "test") {
+  getGradesEntryDeficitThreshold(mode, testScale) {
+    const defaultThreshold = getGradeDeficitThresholdDefaultForScale(
+      mode === "test" ? testScale : GRADE_TEST_SCALE_DEFAULT
+    );
+    return this.gradeDeficitThresholdUserEdited
+      ? normalizeGradeDeficitThreshold(this.gradeDeficitThreshold, defaultThreshold)
+      : defaultThreshold;
+  }
+
+  getGradesEntryDeficitShare(context) {
+    if (!context?.ready) {
       return null;
     }
-    const overlayOnly = Boolean(options.overlayOnly);
-    const values = this.getGradesEntryDistributionValues(course, students, assessment, draft);
-    const state = this.buildGradesEntryDistributionState(values);
-    const distributionView = this.gradesEntryDistributionView === "levels" ? "levels" : "points";
-    const isLevelView = distributionView === "levels";
-    const deficitThresholdDefault = getGradeDeficitThresholdDefaultForScale(
-      mode === "test" ? (assessment?.testScale || draft?.testScale) : GRADE_TEST_SCALE_DEFAULT
+    const source = context.assessment || context.draft || {};
+    return calculateGradeDeficitShare(
+      this.getGradesEntryDistributionValues(context.course, context.students, context.assessment, context.draft),
+      this.getGradesEntryDeficitThreshold(context.mode, source.testScale)
     );
-    const deficitThreshold = this.gradeDeficitThresholdUserEdited
-      ? normalizeGradeDeficitThreshold(this.gradeDeficitThreshold, deficitThresholdDefault)
-      : deficitThresholdDefault;
+  }
+
+  buildGradesEntryDistributionChart(context) {
+    const source = context.assessment || context.draft || {};
+    const values = this.getGradesEntryDistributionValues(context.course, context.students, context.assessment, context.draft);
+    const state = this.buildGradesEntryDistributionState(values);
+    const isLevelView = this.gradesEntryDistributionView === "levels";
+    const deficitThreshold = this.getGradesEntryDeficitThreshold(context.mode, source.testScale);
     const deficitShare = calculateGradeDeficitShare(values, deficitThreshold);
-    const afbShareState = mode === "test"
-      ? calculateGradeTestAfbShares(
-        assessment?.testTasks || draft?.testTasks,
-        assessment?.courseLevel ?? draft?.courseLevel
-      )
-      : null;
     const rows = isLevelView
       ? state.groups.map((group) => ({
         label: group.label,
-        count: group.count || 0,
-        height: Math.round(((group.count || 0) / state.groupMaxCount) * 100),
+        count: group.count,
+        height: Math.round((group.count / state.groupMaxCount) * 100),
         isDeficitRange: group.grades.some((grade) => isGradeValueBelowThreshold(grade, deficitThreshold))
       }))
-      : state.grades.map((grade) => {
-        const count = state.counts[grade] || 0;
-        return {
-          label: formatGradeInteger(grade),
-          count,
-          height: Math.round((count / state.maxCount) * 100),
-          isDeficitRange: isGradeValueBelowThreshold(grade, deficitThreshold)
-        };
-      });
-    const showDeficitRange = deficitShare !== null && rows.some((row) => row.isDeficitRange);
-    const firstDeficitIndex = rows.findIndex((row) => row.isDeficitRange);
-    const lastDeficitIndex = rows.reduce((result, row, index) => (row.isDeficitRange ? index : result), -1);
-    const deficitLeftPercent = showDeficitRange && rows.length
-      ? ((firstDeficitIndex / rows.length) * 100).toFixed(4)
-      : "0";
-    const deficitRightPercent = showDeficitRange && rows.length
-      ? (((rows.length - lastDeficitIndex - 1) / rows.length) * 100).toFixed(4)
-      : "0";
-    const tableCaption = isLevelView ? "Notenstufen" : "Notenpunkte";
-    const applyDistributionChartStyles = (root) => {
-      root.querySelectorAll(".grades-entry-distribution-chart").forEach((chart) => {
-        chart.style.setProperty("--grade-distribution-column-count", String(rows.length));
-        if (showDeficitRange) {
-          chart.style.setProperty("--grade-deficit-left", `calc(0.52rem + ${deficitLeftPercent}%)`);
-          chart.style.setProperty("--grade-deficit-right", `calc(0.52rem + ${deficitRightPercent}%)`);
-        } else {
-          chart.style.removeProperty("--grade-deficit-left");
-          chart.style.removeProperty("--grade-deficit-right");
-        }
-      });
-      root.querySelectorAll("[data-grade-distribution-bar-height]").forEach((bar) => {
-        bar.style.setProperty("--grade-distribution-bar-height", `${bar.dataset.gradeDistributionBarHeight}%`);
-      });
-    };
-    const createDistributionToggle = (inputName) => (() => {
-      const fragment = document.createDocumentFragment();
-      fragment.append("\n");
-      const gradesEntryDistributionToggle204 = document.createElement("div");
-      gradesEntryDistributionToggle204.className = "grades-entry-distribution-toggle segment-control";
-      gradesEntryDistributionToggle204.setAttribute("role", "radiogroup");
-      gradesEntryDistributionToggle204.setAttribute("aria-label", "Verteilungsanzeige");
-      gradesEntryDistributionToggle204.append("\n");
-      const gradesEntryDistributionOption205 = document.createElement("label");
-      gradesEntryDistributionOption205.className = "segment-control__option";
-      gradesEntryDistributionOption205.append("\n");
-      const input206 = document.createElement("input");
-      input206.setAttribute("type", "radio");
-      input206.setAttribute("name", String(inputName));
-      input206.dataset.gradesEntryDistributionView = "1";
-      input206.setAttribute("value", "points");
-      input206.value = "points";
-      if (isLevelView) {
-
-      } else {
-        input206.checked = true;
-        input206.defaultChecked = true;
-      }
-      gradesEntryDistributionOption205.append(input206);
-      gradesEntryDistributionOption205.append("\n");
-      const span207 = document.createElement("span");
-      span207.textContent = "Notenpunkte";
-      gradesEntryDistributionOption205.append(span207);
-      gradesEntryDistributionOption205.append("\n");
-      gradesEntryDistributionToggle204.append(gradesEntryDistributionOption205);
-      gradesEntryDistributionToggle204.append("\n");
-      const gradesEntryDistributionOption208 = document.createElement("label");
-      gradesEntryDistributionOption208.className = "segment-control__option";
-      gradesEntryDistributionOption208.append("\n");
-      const input209 = document.createElement("input");
-      input209.setAttribute("type", "radio");
-      input209.setAttribute("name", String(inputName));
-      input209.dataset.gradesEntryDistributionView = "1";
-      input209.setAttribute("value", "levels");
-      input209.value = "levels";
-      if (isLevelView) {
-        input209.checked = true;
-        input209.defaultChecked = true;
-      }
-      gradesEntryDistributionOption208.append(input209);
-      gradesEntryDistributionOption208.append("\n");
-      const span210 = document.createElement("span");
-      span210.textContent = "Notenstufen";
-      gradesEntryDistributionOption208.append(span210);
-      gradesEntryDistributionOption208.append("\n");
-      gradesEntryDistributionToggle204.append(gradesEntryDistributionOption208);
-      gradesEntryDistributionToggle204.append("\n");
-      fragment.append(gradesEntryDistributionToggle204);
-      fragment.append("\n");
-      return fragment;
-    })();
-    const createDistributionChart = (options = {}) => {
-      const isOverlay = Boolean(options.overlay);
-      const chartClass = `grades-entry-distribution-chart${isLevelView ? " is-level-view" : ""}${showDeficitRange ? " has-deficit-range" : ""}${isOverlay ? " is-overlay-chart" : ""}`;
-      return (() => {
-        const fragment = document.createDocumentFragment();
-        fragment.append("\n");
-        const div211 = document.createElement("div");
-        div211.className = String(chartClass);
-        if (isOverlay) {
-          div211.setAttribute("role", "button");
-          div211.setAttribute("tabindex", "0");
-          div211.dataset.gradesEntryDistributionClose = "1";
-          div211.setAttribute("aria-label", "Verteilung verkleinern");
-          div211.setAttribute("title", "Verteilung verkleinern");
-        } else {
-          div211.setAttribute("role", "button");
-          div211.setAttribute("tabindex", "0");
-          div211.dataset.gradesEntryDistributionOpen = "1";
-          div211.setAttribute("aria-label", "Verteilung vergrößern");
-          div211.setAttribute("title", "Verteilung vergrößern");
-        }
-        div211.setAttribute("aria-description", "Säulendiagramm " + String(tableCaption) + "; Defizitanteil " + String(formatGradeDeficitShare(deficitShare)));
-        div211.append("\n");
-        div211.append(...rows.map((row, index) => {
-        const deficitClass = showDeficitRange && row.isDeficitRange
-          ? ` is-deficit-range${index === firstDeficitIndex ? " is-deficit-start" : ""}${index === lastDeficitIndex ? " is-deficit-end" : ""}`
-          : "";
-        return (() => {
-            const fragment = document.createDocumentFragment();
-            fragment.append("\n");
-            const gradesEntryDistributionChartItem212 = document.createElement("div");
-            gradesEntryDistributionChartItem212.className = "grades-entry-distribution-chart-item" + String(deficitClass);
-            gradesEntryDistributionChartItem212.append("\n");
-            const strong213 = document.createElement("strong");
-            strong213.textContent = String(row.count);
-            gradesEntryDistributionChartItem212.append(strong213);
-            gradesEntryDistributionChartItem212.append("\n");
-            const gradesEntryDistributionBarWrap214 = document.createElement("div");
-            gradesEntryDistributionBarWrap214.className = "grades-entry-distribution-bar-wrap";
-            gradesEntryDistributionBarWrap214.setAttribute("aria-hidden", "true");
-            gradesEntryDistributionBarWrap214.append("\n");
-            const gradesEntryDistributionBar215 = document.createElement("div");
-            gradesEntryDistributionBar215.className = "grades-entry-distribution-bar" + String(row.count ? "" : " is-empty");
-            gradesEntryDistributionBar215.dataset.gradeDistributionBarHeight = String(row.height);
-            gradesEntryDistributionBarWrap214.append(gradesEntryDistributionBar215);
-            gradesEntryDistributionBarWrap214.append("\n");
-            gradesEntryDistributionChartItem212.append(gradesEntryDistributionBarWrap214);
-            gradesEntryDistributionChartItem212.append("\n");
-            const span216 = document.createElement("span");
-            span216.textContent = String(row.label);
-            gradesEntryDistributionChartItem212.append(span216);
-            gradesEntryDistributionChartItem212.append("\n");
-            fragment.append(gradesEntryDistributionChartItem212);
-            fragment.append("\n");
-            return fragment;
-          })();
+      : state.grades.map((grade) => ({
+        label: formatGradeInteger(grade),
+        count: state.counts[grade],
+        height: Math.round((state.counts[grade] / state.maxCount) * 100),
+        isDeficitRange: isGradeValueBelowThreshold(grade, deficitThreshold)
       }));
-        div211.append("\n");
-        if (showDeficitRange) {
-          const gradesEntryDistributionDeficitBracket217 = document.createElement("div");
-          gradesEntryDistributionDeficitBracket217.className = "grades-entry-distribution-deficit-bracket";
-          gradesEntryDistributionDeficitBracket217.setAttribute("aria-hidden", "true");
-          div211.append(gradesEntryDistributionDeficitBracket217);
-        }
-        div211.append("\n");
-        const gradesEntryDistributionDeficitLabel218 = document.createElement("div");
-        gradesEntryDistributionDeficitLabel218.className = "grades-entry-distribution-deficit-label" + String(showDeficitRange ? "" : " is-empty");
-        gradesEntryDistributionDeficitLabel218.textContent = "Defizit: " + String(formatGradeDeficitShare(deficitShare));
-        div211.append(gradesEntryDistributionDeficitLabel218);
-        div211.append("\n");
-        fragment.append(div211);
-        fragment.append("\n");
-        return fragment;
-      })();
-    };
-    const createAfbCheck = () => {
-      if (!afbShareState) {
-        return "";
+    const firstDeficitIndex = rows.findIndex((row) => row.isDeficitRange);
+    const lastDeficitIndex = rows.findLastIndex((row) => row.isDeficitRange);
+    const showDeficitRange = deficitShare !== null && firstDeficitIndex >= 0;
+    const chart = document.createElement("div");
+    chart.className = "grades-entry-distribution-chart";
+    chart.classList.toggle("is-level-view", isLevelView);
+    chart.setAttribute("role", "group");
+    chart.setAttribute("aria-label", `Säulendiagramm ${isLevelView ? "Notenstufen" : "Notenpunkte"}`);
+    chart.style.setProperty("--grade-distribution-column-count", String(rows.length));
+    rows.forEach((row) => {
+      const item = document.createElement("div");
+      item.className = "grades-entry-distribution-chart-item";
+      const count = document.createElement("strong");
+      count.textContent = String(row.count);
+      const barWrap = document.createElement("div");
+      barWrap.className = "grades-entry-distribution-bar-wrap";
+      barWrap.setAttribute("aria-hidden", "true");
+      const bar = document.createElement("div");
+      bar.className = "grades-entry-distribution-bar";
+      bar.classList.toggle("is-empty", row.count === 0);
+      bar.style.setProperty("--grade-distribution-bar-height", `${row.height}%`);
+      barWrap.append(bar);
+      const label = document.createElement("span");
+      label.textContent = row.label;
+      item.append(count, barWrap, label);
+      chart.append(item);
+    });
+    if (showDeficitRange) {
+      const leftPercent = (firstDeficitIndex / rows.length) * 100;
+      const rightPercent = ((rows.length - lastDeficitIndex - 1) / rows.length) * 100;
+      chart.style.setProperty("--grade-deficit-left", `calc(0.52rem + ${leftPercent.toFixed(4)}%)`);
+      chart.style.setProperty("--grade-deficit-right", `calc(0.52rem + ${rightPercent.toFixed(4)}%)`);
+      const bracket = document.createElement("div");
+      bracket.className = "grades-entry-distribution-deficit-bracket";
+      bracket.setAttribute("aria-hidden", "true");
+      chart.append(bracket);
+    }
+    const deficitLabel = document.createElement("div");
+    deficitLabel.className = "grades-entry-distribution-deficit-label";
+    deficitLabel.classList.toggle("is-empty", !showDeficitRange);
+    deficitLabel.textContent = `Defizit: ${formatGradeDeficitShare(deficitShare)}`;
+    chart.append(deficitLabel);
+    return chart;
+  }
+
+  getGradesEntryAfbShareState(context) {
+    if (!context?.ready || context.mode !== "test") {
+      return null;
+    }
+    const source = context.assessment || context.draft || {};
+    return calculateGradeTestAfbShares(source.testTasks, source.courseLevel);
+  }
+
+  buildGradesEntryAfbCheck(shareState) {
+    const root = document.createElement("div");
+    root.className = `grades-entry-afb-check ${shareState.ok ? "is-ok" : "has-warning"}`;
+    const status = document.createElement("p");
+    status.className = "grades-entry-afb-check-status";
+    status.textContent = shareState.ok ? "erfüllt" : "nicht erfüllt";
+    const grid = document.createElement("div");
+    grid.className = "grades-entry-afb-check-grid";
+    grid.append(...shareState.rows.map((row) => {
+      const item = document.createElement("div");
+      item.className = `grades-entry-afb-check-item ${row.ok ? "is-ok" : "has-warning"}`;
+      const label = document.createElement("span");
+      label.textContent = `AFB ${row.afb}`;
+      const share = document.createElement("strong");
+      share.textContent = formatGradeTestPercentDisplay({ percent: row.percent });
+      item.append(label, share);
+      return item;
+    }));
+    const rules = document.createElement("ul");
+    rules.className = "grades-entry-afb-check-rules";
+    rules.append(...shareState.rules.map((rule) => {
+      const item = document.createElement("li");
+      item.className = rule.ok ? "is-ok" : "has-warning";
+      item.textContent = rule.label;
+      return item;
+    }));
+    root.append(status, grid, rules);
+    return root;
+  }
+
+  updateSidebarGradesEntryAnalysisButtonState(context, afbShareState) {
+    const actions = this.refs.sidebarGradePrivacyActions;
+    if (!actions) {
+      return;
+    }
+    const disabled = this.locked || this.syncSidebarGradeActionsAccessState(actions);
+    const deficitShare = this.getGradesEntryDeficitShare(context);
+    const isDeficitWarning = deficitShare !== null && deficitShare > this.getGradeDeficitShareWarningPercent();
+    const isAfbWarning = Boolean(afbShareState && !afbShareState.ok && afbShareState.totalBe > 0);
+    [
+      [
+        this.refs.sidebarGradeDistributionSection,
+        this.refs.sidebarGradeDistributionBtn,
+        context.ready,
+        isDeficitWarning
+          ? `Verteilung anzeigen: Defizitanteil ${formatGradeDeficitShare(deficitShare)}`
+          : "Verteilung anzeigen",
+        isDeficitWarning
+      ],
+      [
+        this.refs.sidebarGradeAfbCheckSection,
+        this.refs.sidebarGradeAfbCheckBtn,
+        Boolean(afbShareState),
+        isAfbWarning ? "AFB-Vorgaben anzeigen: nicht erfüllt" : "AFB-Vorgaben anzeigen",
+        isAfbWarning
+      ]
+    ].forEach(([section, button, available, label, hasWarning]) => {
+      if (section) {
+        section.hidden = !available;
       }
-      return (() => {
-        const fragment = document.createDocumentFragment();
-        fragment.append("\n");
-        const gradesEntryAfbCheck230 = document.createElement("div");
-        gradesEntryAfbCheck230.className = "grades-entry-afb-check" + String(afbShareState.ok ? " is-ok" : " has-warning");
-        gradesEntryAfbCheck230.setAttribute("aria-label", "AFB-Pruefung");
-        gradesEntryAfbCheck230.append("\n");
-        const gradesEntryAfbCheckHead231 = document.createElement("div");
-        gradesEntryAfbCheckHead231.className = "grades-entry-afb-check-head";
-        gradesEntryAfbCheckHead231.append("\n");
-        const h4232 = document.createElement("h4");
-        h4232.textContent = "Kerncurriculare AFB-Vorgaben";
-        gradesEntryAfbCheckHead231.append(h4232);
-        gradesEntryAfbCheckHead231.append("\n");
-        const span233 = document.createElement("span");
-        span233.textContent = String(afbShareState.ok ? "erfüllt" : "nicht erfüllt");
-        gradesEntryAfbCheckHead231.append(span233);
-        gradesEntryAfbCheckHead231.append("\n");
-        gradesEntryAfbCheck230.append(gradesEntryAfbCheckHead231);
-        gradesEntryAfbCheck230.append("\n");
-        const gradesEntryAfbCheckGrid234 = document.createElement("div");
-        gradesEntryAfbCheckGrid234.className = "grades-entry-afb-check-grid";
-        gradesEntryAfbCheckGrid234.append("\n");
-        gradesEntryAfbCheckGrid234.append(...afbShareState.rows.map((row) => (() => {
-          const fragment = document.createDocumentFragment();
-          fragment.append("\n");
-          const gradesEntryAfbCheckItem235 = document.createElement("div");
-          gradesEntryAfbCheckItem235.className = "grades-entry-afb-check-item" + String(row.ok ? " is-ok" : " has-warning");
-          gradesEntryAfbCheckItem235.append("\n");
-          const span236 = document.createElement("span");
-          span236.textContent = "AFB " + String(row.afb);
-          gradesEntryAfbCheckItem235.append(span236);
-          gradesEntryAfbCheckItem235.append("\n");
-          const strong237 = document.createElement("strong");
-          strong237.textContent = String(formatGradeTestPercentDisplay({ percent: row.percent }));
-          gradesEntryAfbCheckItem235.append(strong237);
-          gradesEntryAfbCheckItem235.append("\n");
-          fragment.append(gradesEntryAfbCheckItem235);
-          fragment.append("\n");
-          return fragment;
-        })()));
-        gradesEntryAfbCheckGrid234.append("\n");
-        gradesEntryAfbCheck230.append(gradesEntryAfbCheckGrid234);
-        gradesEntryAfbCheck230.append("\n");
-        const gradesEntryAfbCheckRules238 = document.createElement("ul");
-        gradesEntryAfbCheckRules238.className = "grades-entry-afb-check-rules";
-        gradesEntryAfbCheckRules238.append("\n");
-        gradesEntryAfbCheckRules238.append(...afbShareState.rules.map((rule) => (() => {
-          const fragment = document.createDocumentFragment();
-          fragment.append("\n");
-          const li239 = document.createElement("li");
-          li239.className = String(rule.ok ? "is-ok" : "has-warning");
-          li239.textContent = String(rule.label);
-          fragment.append(li239);
-          fragment.append("\n");
-          return fragment;
-        })()));
-        gradesEntryAfbCheckRules238.append("\n");
-        gradesEntryAfbCheck230.append(gradesEntryAfbCheckRules238);
-        gradesEntryAfbCheck230.append("\n");
-        fragment.append(gradesEntryAfbCheck230);
-        fragment.append("\n");
-        return fragment;
-      })();
-    };
-    if (overlayOnly) {
-      const overlay = document.createElement("div");
-      overlay.className = "grades-entry-distribution-overlay";
-      overlay.dataset.gradesEntryDistributionBackdrop = "1";
-      overlay.setAttribute("role", "presentation");
-      overlay.replaceChildren((() => {
-        const fragment = document.createDocumentFragment();
-        fragment.append("\n");
-        const gradesEntryDistributionOverlayCard14 = document.createElement("div");
-        gradesEntryDistributionOverlayCard14.className = "grades-entry-distribution-overlay-card";
-        gradesEntryDistributionOverlayCard14.setAttribute("role", "dialog");
-        gradesEntryDistributionOverlayCard14.setAttribute("aria-modal", "true");
-        gradesEntryDistributionOverlayCard14.setAttribute("aria-label", "Verteilung");
-        gradesEntryDistributionOverlayCard14.append("\n");
-        const gradesEntryDistributionHead15 = document.createElement("div");
-        gradesEntryDistributionHead15.className = "grades-entry-distribution-head";
-        gradesEntryDistributionHead15.append("\n");
-        const h316 = document.createElement("h3");
-        h316.textContent = "Verteilung";
-        gradesEntryDistributionHead15.append(h316);
-        gradesEntryDistributionHead15.append("\n");
-        gradesEntryDistributionHead15.append(createDistributionToggle("grades-entry-distribution-overlay-view"));
-        gradesEntryDistributionHead15.append("\n");
-        gradesEntryDistributionOverlayCard14.append(gradesEntryDistributionHead15);
-        gradesEntryDistributionOverlayCard14.append("\n");
-        gradesEntryDistributionOverlayCard14.append(createDistributionChart({ overlay: true }));
-        gradesEntryDistributionOverlayCard14.append("\n");
-        fragment.append(gradesEntryDistributionOverlayCard14);
-        fragment.append("\n");
-        return fragment;
-      })());
-      applyDistributionChartStyles(overlay);
-      return overlay;
+      if (button) {
+        button.disabled = disabled || !available;
+        button.setAttribute("aria-label", label);
+        button.title = this.locked ? GRADE_SIDEBAR_LOCKED_TOOLTIP : label;
+        button.dataset.appTooltipKind = this.locked || hasWarning ? "info" : "help";
+      }
+    });
+    if (this.refs.sidebarGradeDistributionWarning) {
+      this.refs.sidebarGradeDistributionWarning.hidden = !isDeficitWarning;
     }
-    const panelGroup = document.createElement("aside");
-    panelGroup.className = "grades-entry-analysis-panels";
-    panelGroup.dataset.tutorialAnchor = "grades-entry-distribution";
-    panelGroup.setAttribute("aria-label", "Auswertung");
-    const distributionPanel = document.createElement("section");
-    distributionPanel.className = "table-panel grades-entry-distribution";
-    distributionPanel.setAttribute("aria-label", "Notenverteilung");
-    distributionPanel.replaceChildren((() => {
-      const fragment = document.createDocumentFragment();
-      fragment.append("\n");
-      const gradesEntryDistributionHead17 = document.createElement("div");
-      gradesEntryDistributionHead17.className = "grades-entry-distribution-head";
-      gradesEntryDistributionHead17.append("\n");
-      const h318 = document.createElement("h3");
-      h318.textContent = "Verteilung";
-      gradesEntryDistributionHead17.append(h318);
-      gradesEntryDistributionHead17.append("\n");
-      gradesEntryDistributionHead17.append(createDistributionToggle("grades-entry-distribution-view"));
-      gradesEntryDistributionHead17.append("\n");
-      fragment.append(gradesEntryDistributionHead17);
-      fragment.append("\n");
-      fragment.append(createDistributionChart());
-      fragment.append("\n");
-      return fragment;
-    })());
-    applyDistributionChartStyles(distributionPanel);
-    panelGroup.append(distributionPanel);
-    if (afbShareState) {
-      const afbPanel = document.createElement("section");
-      afbPanel.className = "table-panel grades-entry-afb-check-panel";
-      afbPanel.setAttribute("aria-label", "Kerncurriculare AFB-Vorgaben");
-      afbPanel.replaceChildren(createAfbCheck());
-      panelGroup.append(afbPanel);
+    if (this.refs.sidebarGradeAfbCheckWarning) {
+      this.refs.sidebarGradeAfbCheckWarning.hidden = !isAfbWarning;
     }
-    return panelGroup;
   }
 
-  removeGradesEntryDistributionOverlay() {
-    document.querySelector(".grades-entry-distribution-overlay")?.remove();
+  refreshVisibleGradesEntryDistribution() {
+    if (!this.refs.sidebarGradeDistributionBtn) {
+      return;
+    }
+    const context = this.getGradesEntryPrintContext({ includeEditorValues: false });
+    const afbShareState = this.getGradesEntryAfbShareState(context);
+    this.updateSidebarGradesEntryAnalysisButtonState(context, afbShareState);
+    const { gradeDistributionDialog, gradeDistributionContent, gradeAfbCheckDialog, gradeAfbCheckContent } = this.refs;
+    if ((gradeDistributionDialog?.open && !context.ready) || (gradeAfbCheckDialog?.open && !afbShareState)) {
+      this.closeGradesEntryAnalysisDialogs();
+      return;
+    }
+    if (gradeDistributionDialog?.open) {
+      gradeDistributionContent.replaceChildren(this.buildGradesEntryDistributionChart(context));
+    }
+    if (gradeAfbCheckDialog?.open) {
+      gradeAfbCheckContent.replaceChildren(this.buildGradesEntryAfbCheck(afbShareState));
+    }
   }
 
-  renderGradesEntryDistributionOverlay(course, students, assessment = null, draft = null) {
-    this.removeGradesEntryDistributionOverlay();
-    if (!this.gradesEntryDistributionOverlayOpen) {
+  openGradesEntryAnalysisDialog(kind) {
+    if (this.locked || !this.commitVisibleGradeInputs()) {
       return;
     }
-    const overlay = this.buildGradesEntryDistributionPanel(course, students, assessment, draft, { overlayOnly: true });
-    if (!overlay) {
-      this.gradesEntryDistributionOverlayOpen = false;
+    const context = this.getGradesEntryPrintContext({ includeEditorValues: false });
+    if (!context.ready || (kind === "afb" && context.mode !== "test")) {
+      this.refreshVisibleGradesEntryDistribution();
       return;
     }
-    document.body.append(overlay);
-    this.syncSegmentControlSlideStates(overlay, { animateFromPrevious: true });
+    const dialog = kind === "afb" ? this.refs.gradeAfbCheckDialog : this.refs.gradeDistributionDialog;
+    dialog?.querySelectorAll("[data-grades-entry-distribution-view]").forEach((input) => {
+      input.checked = input.value === this.gradesEntryDistributionView;
+    });
+    this.openDialog(dialog);
+    this.refreshVisibleGradesEntryDistribution();
+    this.syncSegmentControlSlideStates(dialog);
+    requestAnimationFrame(() => {
+      document.__teachhelperAppTooltipsController?.hide?.();
+    });
   }
 
-  refreshVisibleGradesEntryDistribution(assessmentId = null) {
-    const root = this.refs.gradesEntryContent;
-    const currentPanel = root?.querySelector(".grades-entry-analysis-panels, .grades-entry-distribution");
-    if (!root || !currentPanel) {
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.removeGradesEntryDistributionOverlay();
+  closeGradesEntryAnalysisDialogs() {
+    this.closeDialog(this.refs.gradeDistributionDialog);
+    this.closeDialog(this.refs.gradeAfbCheckDialog);
+    this.refs.gradeDistributionContent?.replaceChildren();
+    this.refs.gradeAfbCheckContent?.replaceChildren();
+  }
+
+  handleGradeDistributionViewChange(event) {
+    const input = event.target.closest?.("[data-grades-entry-distribution-view]");
+    if (!input) {
       return;
     }
-    const courseId = Number(this.selectedCourseId || 0);
-    const year = this.activeSchoolYear;
-    const course = year
-      ? this.store.listCourses(year.id).find((item) => Number(item.id) === courseId && this.courseAllowsGrades(item))
-      : null;
-    if (!course) {
-      return;
-    }
-    const students = this.store.listGradeStudents(course.id);
-    const assessment = assessmentId
-      ? this.store.getGradeAssessment(assessmentId)
-      : null;
-    const draft = assessment
-      ? this.getGradesEntryAssessmentDraft(assessment)
-      : this.getGradesEntryDraft(course.id);
-    const previewAssessment = assessment
-      ? this.buildGradesEntryAssessmentPreview(assessment, draft)
-      : null;
-    const nextPanel = this.buildGradesEntryDistributionPanel(course, students, previewAssessment, assessment ? null : draft);
-    const layout = currentPanel.closest(".grades-entry-layout");
-    if (!nextPanel) {
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.removeGradesEntryDistributionOverlay();
-      currentPanel.remove();
-      layout?.classList.remove("has-grade-distribution");
-      return;
-    }
-    currentPanel.replaceWith(nextPanel);
-    layout?.classList.add("has-grade-distribution");
-    this.renderGradesEntryDistributionOverlay(course, students, previewAssessment, assessment ? null : draft);
-    this.syncSegmentControlSlideStates(nextPanel, { animateFromPrevious: true });
+    this.gradesEntryDistributionView = input.value === "levels" ? "levels" : "points";
+    this.runAfterSegmentControlSlide(event, () => {
+      this.refreshVisibleGradesEntryDistribution();
+    });
   }
 
   async confirmGradesEntryAssessmentDestructiveChanges(assessment, editorValues) {
@@ -15138,7 +14947,7 @@ class GradesApp {
     const title = String(editorValues?.title || "").trim();
     if (!title) {
       await this.showInfoMessage("Der Leistungsname darf nicht leer sein.", "Hinweis", { variant: "warn" });
-      this.refs.gradesEntryContent?.querySelector("input[data-grades-entry-title]")?.focus();
+      this.focusGradesEntryTitle();
       return false;
     }
     if (!this.isGradeAssessmentAssignmentValid(
@@ -15206,6 +15015,7 @@ class GradesApp {
     this.refs.gradesOverviewPanel?.classList.remove("is-offset-empty-state");
     this.refs.gradesEntryContent.classList.remove("is-empty-state");
     this.refs.gradesEntryContent.classList.remove("has-offset-empty-state");
+    const previousScroll = this.captureGradesEntryScroll();
     this.refs.gradesEntryContent.innerHTML = "";
     const year = this.activeSchoolYear;
     const availableCourses = year
@@ -15422,15 +15232,19 @@ class GradesApp {
       const gradesEntryLayout19 = document.createElement("div");
       gradesEntryLayout19.className = "grades-entry-layout";
       gradesEntryLayout19.append("\n");
-      const tablePanel20 = document.createElement("div");
-      tablePanel20.className = "table-panel grades-entry-config";
+      const toolbar = document.createElement("div");
+      toolbar.className = "grades-entry-toolbar";
+      const tablePanel20 = document.createElement("aside");
+      tablePanel20.id = "grades-entry-options";
+      tablePanel20.className = "grades-entry-config";
+      tablePanel20.setAttribute("aria-label", "Optionen der Leistung");
       tablePanel20.dataset.tutorialAnchor = "grades-entry-config";
       tablePanel20.append("\n");
       const gradesEntryForm21 = document.createElement("div");
       gradesEntryForm21.className = "grades-entry-form";
       gradesEntryForm21.append("\n");
       const gradesEntryField22 = document.createElement("label");
-      gradesEntryField22.className = "grades-entry-field grades-entry-course-field";
+      gradesEntryField22.className = "grades-entry-field grades-entry-course-field is-wide";
       gradesEntryField22.append("\n");
       const span23 = document.createElement("span");
       span23.textContent = "Kurs";
@@ -15472,6 +15286,7 @@ class GradesApp {
       ghost28.dataset.courseId = String(course.id);
       ghost28.setAttribute("aria-label", "Leistung löschen");
       ghost28.dataset.tooltip = String(selectedAssessment ? "Leistung löschen" : "Neue Leistung noch nicht gespeichert");
+      ghost28.dataset.appTooltipKind = selectedAssessment ? "help" : "info";
       if (selectedAssessment) {
 
       } else {
@@ -15505,8 +15320,6 @@ class GradesApp {
       gradesEntryActionsMain29.append("\n");
       gradesEntryActions26.append(gradesEntryActionsMain29);
       gradesEntryActions26.append("\n");
-      gradesEntryForm21.append(gradesEntryActions26);
-      gradesEntryForm21.append("\n");
       const gradesEntryField32 = document.createElement("label");
       gradesEntryField32.className = "grades-entry-field is-wide";
       gradesEntryField32.dataset.tutorialAnchor = "grades-entry-title";
@@ -15526,6 +15339,15 @@ class GradesApp {
       gradesEntryField32.append("\n");
       gradesEntryForm21.append(gradesEntryField32);
       gradesEntryForm21.append("\n");
+      const optionsToggle = document.createElement("button");
+      optionsToggle.type = "button";
+      optionsToggle.className = "ghost dialog-icon-button app-action-icon grades-entry-options-toggle";
+      optionsToggle.dataset.gradesEntryOptionsToggle = "1";
+      optionsToggle.dataset.tooltip = "Optionen";
+      optionsToggle.setAttribute("aria-label", "Optionen");
+      optionsToggle.setAttribute("aria-controls", tablePanel20.id);
+      setIcon(optionsToggle, "sidebar-right");
+      toolbar.append(gradesEntryActions26, optionsToggle);
       const gradesEntryField35 = document.createElement("fieldset");
       gradesEntryField35.className = "grades-entry-field grades-entry-mode-field is-wide";
       gradesEntryField35.dataset.tutorialAnchor = "grades-entry-mode";
@@ -16164,7 +15986,7 @@ class GradesApp {
       tablePanel20.append("\n");
       gradesEntryLayout19.append(tablePanel20);
       gradesEntryLayout19.append("\n");
-      fragment.append(gradesEntryLayout19);
+      fragment.append(toolbar, gradesEntryLayout19);
       fragment.append("\n");
       return fragment;
     })());
@@ -16176,27 +15998,104 @@ class GradesApp {
       this.activeGradeStudentId = null;
     }
     const tableWrap = document.createElement("div");
-    tableWrap.className = "table-panel grades-entry-table-wrap";
+    tableWrap.className = "grades-entry-table-wrap";
+    tableWrap.dataset.gradesEntryViewKey = `${course.id}:${selectedAssessment?.id || "draft"}`;
     const tableAssessment = selectedAssessment
       ? this.buildGradesEntryAssessmentPreview(selectedAssessment, editorState)
       : null;
-    const distributionPanel = this.buildGradesEntryDistributionPanel(course, students, tableAssessment, selectedAssessment ? null : draft);
-    if (distributionPanel) {
-      editor.querySelector(".grades-entry-layout")?.classList.add("has-grade-distribution");
-      editor.querySelector(".grades-entry-layout")?.append(distributionPanel);
-      this.renderGradesEntryDistributionOverlay(course, students, tableAssessment, selectedAssessment ? null : draft);
-    } else {
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.removeGradesEntryDistributionOverlay();
-    }
     tableWrap.append(this.buildGradesEntryTable(course, students, tableAssessment));
-    editor.querySelector(".grades-entry-layout")?.append(tableWrap);
+    editor.querySelector(".grades-entry-layout")?.prepend(tableWrap);
     this.refs.gradesEntryContent.append(editor);
+    this.syncGradesEntryOptionsState();
+    this.restoreGradesEntryScroll(previousScroll);
     this.bindGradesEntryTableScrollSync();
     this.updateGradesEntryTableStickyScrollbar();
     requestAnimationFrame(() => {
       this.updateGradesEntryTableStickyScrollbar();
     });
+  }
+
+  isGradesEntryOptionsFloating() {
+    return window.matchMedia(GRADES_ENTRY_OPTIONS_FLOATING_QUERY).matches;
+  }
+
+  setGradesEntryOptionsOpen(open) {
+    this.gradesEntryOptionsOpen[this.isGradesEntryOptionsFloating() ? "floating" : "docked"] = Boolean(open);
+    this.syncGradesEntryOptionsState();
+    this.updateGradesEntryTableStickyScrollbar();
+  }
+
+  focusGradesEntryTitle({ select = false } = {}) {
+    const titleInput = this.refs.gradesEntryContent?.querySelector("input[data-grades-entry-title]");
+    if (!titleInput) {
+      return;
+    }
+    this.setGradesEntryOptionsOpen(true);
+    titleInput.focus();
+    if (select) {
+      titleInput.select();
+    }
+  }
+
+  syncGradesEntryOptionsState() {
+    const content = this.refs.gradesEntryContent;
+    const options = content?.querySelector(".grades-entry-config");
+    const toggle = content?.querySelector("button[data-grades-entry-options-toggle]");
+    if (!options || !toggle) {
+      return;
+    }
+    const floating = this.isGradesEntryOptionsFloating();
+    const open = this.gradesEntryOptionsOpen[floating ? "floating" : "docked"];
+    if (!open && options.contains(document.activeElement)) {
+      toggle.focus({ preventScroll: true });
+    }
+    options.hidden = !open;
+    options.classList.toggle("is-floating", floating);
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+
+  handleGradesEntryOptionsClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const toggle = target?.closest("button[data-grades-entry-options-toggle]");
+    if (toggle) {
+      this.setGradesEntryOptionsOpen(toggle.getAttribute("aria-expanded") !== "true");
+      return true;
+    }
+    if (
+      target?.closest(".grades-entry-table-wrap")
+      && !target.closest("button[data-grades-entry-course-toggle]")
+      && this.isGradesEntryOptionsFloating()
+      && this.gradesEntryOptionsOpen.floating
+    ) {
+      this.setGradesEntryOptionsOpen(false);
+    }
+    return false;
+  }
+
+  captureGradesEntryScroll() {
+    const table = this.refs.gradesEntryContent?.querySelector(".grades-entry-table-wrap");
+    if (!table) {
+      return null;
+    }
+    return {
+      viewKey: table.dataset.gradesEntryViewKey,
+      top: table.scrollTop,
+      left: table.scrollLeft,
+      optionsTop: this.refs.gradesEntryContent.querySelector(".grades-entry-config")?.scrollTop || 0
+    };
+  }
+
+  restoreGradesEntryScroll(snapshot) {
+    const table = this.refs.gradesEntryContent?.querySelector(".grades-entry-table-wrap");
+    if (!snapshot || !table || table.dataset.gradesEntryViewKey !== snapshot.viewKey) {
+      return;
+    }
+    table.scrollTop = snapshot.top;
+    table.scrollLeft = snapshot.left;
+    const options = this.refs.gradesEntryContent.querySelector(".grades-entry-config");
+    if (options) {
+      options.scrollTop = snapshot.optionsTop;
+    }
   }
 
   renderGradesViewWithEntryModeFade() {
@@ -16257,6 +16156,7 @@ class GradesApp {
       this.updateSidebarExpectationHorizonButtonState();
       this.updateSidebarCompetenceExpectationsButtonState();
       this.updateSidebarGradeDeficitFollowUpButtonState();
+      this.refreshVisibleGradesEntryDistribution();
       this.updateSidebarGradeSimulationButtonState();
       this.updateSidebarGradeAccommodationButtonState();
       this.updateSidebarGradeTestExpansionState();
@@ -16327,14 +16227,14 @@ class GradesApp {
         this.updateSidebarExpectationHorizonButtonState();
         this.updateSidebarCompetenceExpectationsButtonState();
         this.updateSidebarGradeDeficitFollowUpButtonState();
+        this.refreshVisibleGradesEntryDistribution();
         this.updateSidebarGradeSimulationButtonState();
         this.updateSidebarGradeAccommodationButtonState();
         return;
       }
       this.renderGradesEntryView(course, students, groupedAssessments);
     } else {
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.removeGradesEntryDistributionOverlay();
+      this.closeGradesEntryAnalysisDialogs();
       this.updateGradesEntryTableStickyScrollbar();
       this.hideGradesTitleDatePicker();
       if (course && canAccessVault && !courseLoaded) {
@@ -16353,6 +16253,7 @@ class GradesApp {
         this.updateSidebarExpectationHorizonButtonState();
         this.updateSidebarCompetenceExpectationsButtonState();
         this.updateSidebarGradeDeficitFollowUpButtonState();
+        this.refreshVisibleGradesEntryDistribution();
         this.updateSidebarGradeSimulationButtonState();
         this.updateSidebarGradeAccommodationButtonState();
         this.updateSidebarGradeTestExpansionState();
@@ -16372,6 +16273,7 @@ class GradesApp {
     this.updateSidebarExpectationHorizonButtonState();
     this.updateSidebarCompetenceExpectationsButtonState();
     this.updateSidebarGradeDeficitFollowUpButtonState();
+    this.refreshVisibleGradesEntryDistribution();
     this.updateSidebarGradeSimulationButtonState();
     this.updateSidebarGradeAccommodationButtonState();
     this.updateSidebarGradeTestExpansionState();
@@ -17424,6 +17326,7 @@ class GradesApp {
     button.disabled = this.archiveExportInProgress
       || !databaseConnected
       || (isGradesArchiveContext && (!hasYear || this.locked || gradesEncryptedLocked));
+    button.dataset.appTooltipKind = "info";
     if (!databaseConnected) {
       button.title = "Archivieren erst nach Auswahl einer Datenbankdatei verfügbar";
     } else if (this.locked && isGradesArchiveContext) {
@@ -17434,6 +17337,7 @@ class GradesApp {
       button.title = "PDF-Export wird erstellt";
     } else {
       button.title = "PDF-Export des gesamten Schuljahres";
+      button.dataset.appTooltipKind = "help";
     }
   }
 
@@ -17965,6 +17869,7 @@ class GradesApp {
       section.hidden = !isGradesOverview;
     }
     button.disabled = vaultInaccessible || !context.ready;
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -18048,6 +17953,7 @@ class GradesApp {
       section.hidden = !isAvailable;
     }
     button.disabled = this.locked || vaultInaccessible || !context.ready;
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -18153,6 +18059,7 @@ class GradesApp {
     const canAdd = usedStudentIds.size < draft.students.length && !hasEmptyStudentCard;
     addButton.disabled = !canAdd;
     addButton.dataset.tooltip = canAdd ? "Kachel hinzufügen" : "Für alle verfügbaren Namen gibt es bereits eine Kachel";
+    addButton.dataset.appTooltipKind = canAdd ? "help" : "info";
   }
 
   renderGradeAccommodationDialog() {
@@ -18878,6 +18785,7 @@ class GradesApp {
     }
     button.disabled = vaultInaccessible || !context.ready;
     button.setAttribute("aria-label", "Erwartungshorizont erzeugen");
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -18918,6 +18826,7 @@ class GradesApp {
     }
     button.disabled = vaultInaccessible || !context.ready;
     button.setAttribute("aria-label", "Kompetenzerwartung erzeugen");
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -18958,6 +18867,7 @@ class GradesApp {
     }
     button.disabled = vaultInaccessible || !context.ready;
     button.setAttribute("aria-label", "Nachbereitungen anzeigen");
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -22605,6 +22515,7 @@ class GradesApp {
     section.hidden = !isGradesOverview;
     toggle.disabled = !canToggle;
     toggle.checked = isActive;
+    section.dataset.appTooltipKind = isActive || canToggle ? "help" : "info";
     section.title = isActive
       ? "Datenschutzmodus aktiv"
       : (
@@ -22749,6 +22660,7 @@ class GradesApp {
     }
     button.disabled = this.locked || vaultInaccessible || !(hasPrintableOverview || hasPrintableEntry);
     button.setAttribute("aria-label", isGradesEntry ? "Noteneingabe drucken" : "Kursnoten drucken");
+    button.dataset.appTooltipKind = this.locked || button.disabled ? "info" : "help";
     button.title = this.locked
       ? GRADE_SIDEBAR_LOCKED_TOOLTIP
       : (
@@ -23709,7 +23621,8 @@ class GradesApp {
   }
 
   getGradesEntryTableScroll() {
-    return this.refs.gradesEntryContent || null;
+    const content = this.refs.gradesEntryContent;
+    return content?.querySelector(".grades-entry-table-wrap") || content || null;
   }
 
   updateGradesEntryTableStickyScrollbar() {
@@ -23729,9 +23642,10 @@ class GradesApp {
       Number(tableScroll.scrollWidth || 0),
       Number(tableScroll.clientWidth || 0)
     );
-    const hasHorizontalOverflow = scrollWidth - Number(tableScroll.clientWidth || 0) > 1;
+    const horizontalOverflow = scrollWidth - Number(tableScroll.clientWidth || 0);
+    const hasHorizontalOverflow = horizontalOverflow > 1;
     scrollbar.hidden = !hasHorizontalOverflow;
-    spacer.style.width = `${scrollWidth}px`;
+    spacer.style.width = `${horizontalOverflow + Number(scrollbar.clientWidth || 0)}px`;
     if (!hasHorizontalOverflow) {
       scrollbar.scrollLeft = 0;
       return;
@@ -23911,7 +23825,7 @@ class GradesApp {
     const year = this.activeSchoolYear;
     const pickerInput = this.gradesTitleDatePickerState.input;
     const editor = pickerInput instanceof Element
-      ? pickerInput.closest(".grades-entry-form")
+      ? pickerInput.closest(".grades-entry-editor")
       : null;
     const courseSelect = editor?.querySelector("select[data-grades-entry-course]");
     const selectedCourseId = Number(courseSelect?.value || this.selectedCourseId || 0);
@@ -24066,6 +23980,7 @@ class GradesApp {
           titleParts.push("Letzter Unterrichtstag dieses Kurses");
         }
         button.title = titleParts.join(" • ");
+        button.dataset.appTooltipKind = "info";
         button.addEventListener("mousedown", (event) => {
           event.preventDefault();
         });
@@ -24689,6 +24604,7 @@ class GradesApp {
         gradeCellDisplayButton265.setAttribute("aria-label", "Bewertungseinheiten " + String(assessment.title) + " bearbeiten");
         if (isDeficit) {
           gradeCellDisplayButton265.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+          gradeCellDisplayButton265.dataset.appTooltipKind = "info";
         }
         gradeCellDisplayButton265.textContent = String(displayValue);
         fragment.append(gradeCellDisplayButton265);
@@ -24752,6 +24668,7 @@ class GradesApp {
         gradeCellInput266.setAttribute("aria-label", "Note für " + String(studentName));
         if (isDeficit) {
           gradeCellInput266.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+          gradeCellInput266.dataset.appTooltipKind = "info";
         }
         if (disabled) {
           gradeCellInput266.disabled = true;
@@ -24788,6 +24705,7 @@ class GradesApp {
       gradeCellDisplayButton267.setAttribute("aria-label", "Note für " + String(studentName) + " in " + String(assessment.title) + " bearbeiten");
       if (isDeficit) {
         gradeCellDisplayButton267.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+        gradeCellDisplayButton267.dataset.appTooltipKind = "info";
       }
       gradeCellDisplayButton267.textContent = String(displayValue);
       fragment.append(gradeCellDisplayButton267);
@@ -24923,6 +24841,7 @@ class GradesApp {
           gradeCellInput117.setAttribute("aria-label", "Einzelnote für " + String(studentName));
           if (isDraftDeficit) {
             gradeCellInput117.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+            gradeCellInput117.dataset.appTooltipKind = "info";
           }
           fragment.append(gradeCellInput117);
           return fragment;
@@ -24957,6 +24876,7 @@ class GradesApp {
         }
         if (isAverageDeficit) {
           gradeTotalValue118.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+          gradeTotalValue118.dataset.appTooltipKind = "info";
         }
         gradeTotalValue118.textContent = String(averageValue === null || averageValue === undefined ? "—" : formatGradeDisplayForSystem(averageValue, displaySystem, { predicateSuffixes: this.getCurrentGradeOverviewPredicateSuffixes() }));
         fragment.append(gradeTotalValue118);
@@ -25664,6 +25584,7 @@ class GradesApp {
       if (!button) return;
       button.disabled = true;
       button.title = tooltip;
+      button.dataset.appTooltipKind = "info";
       button.setAttribute("aria-label", `${button.getAttribute("aria-label")} (${tooltip})`);
     });
   }
@@ -25821,17 +25742,19 @@ class GradesApp {
         const maxSum = scoringTasks.reduce((sum, child) => sum + Number(child.maxBe || 0), 0);
         const max = cell.querySelector("[data-grade-test-group-max]");
         max.title = maxIncomplete ? `BE1 der ${description} noch unvollständig` : `Summe der BE1 aller ${description}`;
-        max.replaceChildren("BE1: ");
+        max.dataset.appTooltipKind = maxIncomplete ? "info" : "help";
+        const label = document.createElement("span");
+        label.className = "grade-test-group-max-label";
+        label.textContent = "BE1: ";
+        const value = document.createElement("span");
+        value.className = "grade-test-group-max-value";
+        value.textContent = maxIncomplete ? "?" : formatGradeBeValue(maxSum);
         if (maxIncomplete) {
-          const question = document.createElement("span");
-          question.className = "grade-test-group-max-unknown";
-          question.setAttribute("role", "img");
-          question.setAttribute("aria-label", max.title);
-          question.textContent = "?";
-          max.append(question);
-        } else {
-          max.append(formatGradeBeValue(maxSum));
+          value.classList.add("grade-test-group-max-unknown");
+          value.setAttribute("role", "img");
+          value.setAttribute("aria-label", max.title);
         }
+        max.replaceChildren(label, value);
         return;
       }
       if (cell.dataset.gradeTestGroupAverage) {
@@ -25840,6 +25763,7 @@ class GradesApp {
         cell.classList.toggle("is-invalid-score", summary.invalid);
         cell.setAttribute("aria-invalid", String(summary.invalid));
         cell.title = summary.invalid ? `Ungültige BE2 in einem der ${description}` : "Durchschnitt der BE2-Summen";
+        cell.dataset.appTooltipKind = summary.invalid ? "info" : "help";
         return;
       }
       if (!cell.dataset.gradeTestGroupStudent) return;
@@ -25854,6 +25778,7 @@ class GradesApp {
       const requiresFollowUp = task.inheritedDeficitFollowUp !== true && isGradeTaskGroupDeficitFollowUpScore(task, scores);
       cell.classList.toggle("is-deficit-followup-low", requiresFollowUp);
       if (requiresFollowUp) cell.title += " · Nachbereitung erforderlich";
+      cell.dataset.appTooltipKind = summary.invalid || summary.incomplete || requiresFollowUp ? "info" : "help";
     });
   }
 
@@ -26060,6 +25985,7 @@ class GradesApp {
         }
         node.disabled = Boolean(locked);
         node.title = locked ? "BE1 zuerst eintragen" : "";
+        node.dataset.appTooltipKind = "info";
       }
     });
   }
@@ -26102,6 +26028,7 @@ class GradesApp {
     if (isFollowUpLow) {
       input.dataset.gradeDeficitFollowupTooltip = "1";
       input.title = GRADE_DEFICIT_FOLLOWUP_TOOLTIP;
+      input.dataset.appTooltipKind = "info";
     } else if (input.dataset.gradeDeficitFollowupTooltip === "1") {
       delete input.dataset.gradeDeficitFollowupTooltip;
       if (input.title === GRADE_DEFICIT_FOLLOWUP_TOOLTIP) {
@@ -26350,6 +26277,7 @@ class GradesApp {
           itemTitle.tabIndex = 0;
           itemTitle.textContent = task.title;
           itemTitle.dataset.tooltip = task.title;
+          itemTitle.dataset.appTooltipKind = "info";
           itemText.append(itemTitle);
           gradeTestTaskHead119.append(itemText);
         }
@@ -26506,6 +26434,7 @@ class GradesApp {
         }
         if (isResultDeficit) {
           gradeTotalValue130.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+          gradeTotalValue130.dataset.appTooltipKind = "info";
         }
         gradeTotalValue130.textContent = String(formatGradeDisplayForSystem(resultValue, displaySystem, { predicateSuffixes: displayPredicateSuffixes }));
         fragment.append(gradeTotalValue130);
@@ -26584,12 +26513,14 @@ class GradesApp {
             if (isDeficitFollowUpLow) {
               gradeCellInput132.dataset.gradeDeficitFollowupTooltip = "1";
               gradeCellInput132.setAttribute("title", String(GRADE_DEFICIT_FOLLOWUP_TOOLTIP));
+              gradeCellInput132.dataset.appTooltipKind = "info";
             }
             if (hasTaskMaxBe) {
 
             } else {
               gradeCellInput132.disabled = true;
               gradeCellInput132.setAttribute("title", "BE1 zuerst eintragen");
+              gradeCellInput132.dataset.appTooltipKind = "info";
             }
             fragment.append(gradeCellInput132);
             fragment.append("\n");
@@ -26629,6 +26560,7 @@ class GradesApp {
       }
       if (isAverageResultDeficit) {
         gradeTotalValue133.setAttribute("title", String(GRADE_DEFICIT_TOOLTIP));
+        gradeTotalValue133.dataset.appTooltipKind = "info";
       }
       gradeTotalValue133.textContent = String(formatGradeDisplayForSystem(averageState.gradeValue, displaySystem, { predicateSuffixes: displayPredicateSuffixes }));
       fragment.append(gradeTotalValue133);
@@ -26698,6 +26630,7 @@ class GradesApp {
     if (!(select instanceof HTMLSelectElement)) {
       return;
     }
+    this.setGradesEntryOptionsOpen(true);
     this.hideGradesTitleDatePicker();
     try {
       select.focus({ preventScroll: true });
@@ -27933,6 +27866,7 @@ class GradesApp {
       const occurrenceCategoryName = this.getGradeOccurrenceCategoryName(cell.occurrenceCategoryId);
       th.setAttribute("aria-label", occurrenceCategoryName);
       th.title = occurrenceCategoryName;
+      th.dataset.appTooltipKind = "info";
       return th;
     }
 
@@ -29091,12 +29025,7 @@ class GradesApp {
     const source = context.assessment || context.draft || {};
     const values = this.getGradesEntryDistributionValues(context.course, context.students, context.assessment, context.draft);
     const state = this.buildGradesEntryDistributionState(values);
-    const deficitThresholdDefault = getGradeDeficitThresholdDefaultForScale(
-      context.mode === "test" ? source.testScale : GRADE_TEST_SCALE_DEFAULT
-    );
-    const deficitThreshold = this.gradeDeficitThresholdUserEdited
-      ? normalizeGradeDeficitThreshold(this.gradeDeficitThreshold, deficitThresholdDefault)
-      : deficitThresholdDefault;
+    const deficitThreshold = this.getGradesEntryDeficitThreshold(context.mode, source.testScale);
     const deficitShare = calculateGradeDeficitShare(values, deficitThreshold);
     const rows = state.groups.map((group) => ({
       label: group.label,
@@ -29616,9 +29545,7 @@ class GradesApp {
       if (this.gradesEntryDraft !== renderedDraft || Number(this.selectedCourseId || 0) !== courseId) {
         return;
       }
-      const titleInput = this.refs.gradesEntryContent?.querySelector("input[data-grades-entry-title]");
-      titleInput?.focus();
-      titleInput?.select();
+      this.focusGradesEntryTitle({ select: true });
     });
     return true;
   }
@@ -29734,6 +29661,7 @@ class GradesApp {
     }
     if (isDeficit) {
       node.setAttribute("title", GRADE_DEFICIT_TOOLTIP);
+      node.setAttribute("data-app-tooltip-kind", "info");
     } else if (node.getAttribute("title") === GRADE_DEFICIT_TOOLTIP) {
       node.removeAttribute("title");
     }
@@ -29899,39 +29827,6 @@ class GradesApp {
     if (this.isGradeCourseNavigationEventBlocked(event)) {
       event.preventDefault?.();
       event.stopPropagation?.();
-      return;
-    }
-    const distributionOpenTarget = event.target.closest?.("[data-grades-entry-distribution-open='1']");
-    const distributionCloseTarget = event.target.closest?.("[data-grades-entry-distribution-close='1']");
-    if (this.gradesEntryDistributionOverlayOpen && event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      return;
-    }
-    if ((event.key === "Enter" || event.key === " " || event.key === "Spacebar") && distributionOpenTarget) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = true;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        document
-          .querySelector("[data-grades-entry-distribution-close='1']")
-          ?.focus({ preventScroll: true });
-      });
-      return;
-    }
-    if ((event.key === "Enter" || event.key === " " || event.key === "Spacebar") && distributionCloseTarget) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.gradesEntryDistributionOverlayOpen = false;
-      this.refreshVisibleGradesEntryDistribution(this.selectedGradesEntryAssessmentId || null);
-      requestAnimationFrame(() => {
-        this.refs.gradesEntryContent
-          ?.querySelector("[data-grades-entry-distribution-open='1']")
-          ?.focus({ preventScroll: true });
-      });
       return;
     }
     const expectationHorizonCommentTrigger = event.target instanceof Element
@@ -30424,7 +30319,7 @@ class GradesApp {
       }
     });
     this.refreshGradeTestTaskGroupSummaries(averageState);
-    this.refreshVisibleGradesEntryDistribution(assessmentId);
+    this.refreshVisibleGradesEntryDistribution();
   }
 
   refreshVisibleGradeEntryAverage(assessmentId = null) {
@@ -30464,7 +30359,7 @@ class GradesApp {
       averageNode.classList.toggle("is-grade-low", isDeficit);
       this.syncGradeDeficitTooltip(averageNode, isDeficit);
     }
-    this.refreshVisibleGradesEntryDistribution(assessmentId);
+    this.refreshVisibleGradesEntryDistribution();
   }
 
   refreshImmediateGradeInputRevisionTokens(courseId) {
@@ -31055,10 +30950,11 @@ class GradesApp {
     if (!(input instanceof HTMLInputElement) || !document.body.contains(input)) {
       return false;
     }
-    const root = this.getGradeInputRoot(input);
-    if (root !== this.refs.gradesEntryContent) {
+    if (this.getGradeInputRoot(input) !== this.refs.gradesEntryContent) {
       return false;
     }
+    const root = this.getGradesEntryTableScroll();
+    const floatingOptions = this.refs.gradesEntryContent.querySelector(".grades-entry-config.is-floating:not([hidden])");
     const row = input.closest("tr") || input;
     const cell = input.closest("td, th") || input;
     const rootRect = root.getBoundingClientRect();
@@ -31089,7 +30985,10 @@ class GradesApp {
         cellRect.left,
         cellRect.right,
         Math.max(rootRect.left, stickyStudentRight) + scrollMargin,
-        rootRect.left + root.clientWidth - scrollMargin
+        Math.min(
+          rootRect.left + root.clientWidth,
+          floatingOptions?.getBoundingClientRect().left ?? Infinity
+        ) - scrollMargin
       )
       : 0;
     if (!verticalDelta && !horizontalDelta) {
@@ -34470,6 +34369,7 @@ class GradesApp {
     this.updateSidebarExpectationHorizonButtonState();
     this.updateSidebarCompetenceExpectationsButtonState();
     this.updateSidebarGradeDeficitFollowUpButtonState();
+    this.refreshVisibleGradesEntryDistribution();
     this.updateSidebarGradeSimulationButtonState();
     this.updateSidebarGradeAccommodationButtonState();
     this.updateSidebarGradeTestExpansionState();
@@ -34674,6 +34574,7 @@ class GradesApp {
       requiresGradeVaultSetup ? "Vor Kursanlage Passwort für Notenmodul einrichten" : "Neuen Kurs anlegen"
     );
     addButton.append(createIcon("plus"), createSidebarRowLabel("Kurs hinzufügen"));
+    addButton.dataset.appTooltipKind = requiresGradeVaultSetup ? "info" : "help";
     addButton.title = requiresGradeVaultSetup
       ? "Vor dem Anlegen eines Kurses im Notenmodul zuerst ein Passwort einrichten"
       : "Neuen Kurs anlegen";
@@ -35176,6 +35077,7 @@ class GradesApp {
       button.disabled = used;
       button.setAttribute("aria-label", used ? `${label} bereits verwendet` : `${label} hinzufügen`);
       button.title = used ? "Bereits verwendet" : "Kategorie hinzufügen";
+      button.dataset.appTooltipKind = used ? "info" : "help";
       const emoji = document.createElement("span");
       emoji.setAttribute("aria-hidden", "true");
       emoji.textContent = suggestion.emoji;
@@ -35254,6 +35156,7 @@ class GradesApp {
       removeButton.dataset.gradeOccurrenceCategoryRemove = String(index);
       removeButton.setAttribute("aria-label", "Vorkommniskategorie löschen");
       removeButton.title = categories.length > 1 ? "Vorkommniskategorie löschen" : "Mindestens eine Vorkommniskategorie muss bestehen bleiben";
+      removeButton.dataset.appTooltipKind = categories.length > 1 ? "help" : "info";
       removeButton.disabled = categories.length <= 1;
       setIcon(removeButton, "trash");
       row.append(nameField.field, emojiField.field, polarityField, removeButton);
@@ -35347,10 +35250,22 @@ class GradesApp {
       this.refs.showNameLearningModule.checked = Boolean(draft.showNameLearningModule);
       this.refs.showNameLearningModule.disabled = !Boolean(draft.showGradeStudentPortraits);
     }
+    if (this.refs.gradeDeficitShareWarningPercent) {
+      this.refs.gradeDeficitShareWarningPercent.value = String(
+        normalizeGradeDeficitShareWarningPercent(draft.gradeDeficitShareWarningPercent)
+      );
+    }
     this.refs.themePreferenceInputs.forEach((input) => {
       input.checked = input.value === this.themePreference;
     });
+    this.syncExplanatoryTooltipsToggle();
     this.updateSettingsActionButtons();
+  }
+
+  syncExplanatoryTooltipsToggle() {
+    if (this.refs.showExplanatoryTooltips) {
+      this.refs.showExplanatoryTooltips.checked = this.explanatoryTooltipsEnabled;
+    }
   }
 
   setThemePreference(value) {

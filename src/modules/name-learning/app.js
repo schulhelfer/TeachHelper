@@ -27,7 +27,7 @@ const refs = {
   root: document.querySelector('.app'), side: document.querySelector('.side'),
   main: document.querySelector('.main'),
   status: document.getElementById('status'), setup: document.getElementById('setup'), courses: document.getElementById('courses'),
-  startDue: document.getElementById('start-due'), startDueLabel: document.getElementById('start-due-label'), startRandom: document.getElementById('start-random'),
+  startDue: document.getElementById('start-due'), startDueCount: document.getElementById('start-due-count'), startRandom: document.getElementById('start-random'),
   practice: document.getElementById('practice'), portrait: document.getElementById('portrait'), portraitReverse: document.getElementById('portrait-reverse'),
   flashcard: document.getElementById('flashcard'), flashcardInner: document.querySelector('.flashcard-inner'), flipCard: document.getElementById('flip-card'), flashcardBack: document.getElementById('flashcard-back'),
   answer: document.getElementById('answer'), course: document.getElementById('course'), known: document.getElementById('known'), unknown: document.getElementById('unknown'),
@@ -194,7 +194,7 @@ function openCourseContextMenu(courseId, clientX, clientY) {
   if (!course) return;
   contextMenuCourseId = id;
   const visibilityButton = refs.courseContextMenu.querySelector('[data-course-context-action="hide"]');
-  if (visibilityButton) visibilityButton.textContent = course.hidden ? 'In „Namen lernen“ einblenden' : 'Aus „Namen lernen“ ausblenden';
+  if (visibilityButton) visibilityButton.textContent = course.hidden ? 'In „Namen“ einblenden' : 'Aus „Namen“ ausblenden';
   refs.courseContextMenu.style.left = `${Math.round(Number(clientX) || 0)}px`;
   refs.courseContextMenu.style.top = `${Math.round(Number(clientY) || 0)}px`;
   refs.courseContextMenu.hidden = false;
@@ -318,21 +318,24 @@ function renderCourses() {
   const visibleCourses = courses.filter((course) => !course.hidden);
   const appendCourse = (course, hidden = false) => {
     const id = Number(course.id);
+    const item = document.createElement('li');
+    item.dataset.courseId = String(id);
+    item.dataset.hiddenInSidebar = hidden ? '1' : '0';
     const label = document.createElement('label');
     label.className = 'sidebar-row sidebar-course';
-    label.classList.toggle('is-hidden-course', hidden);
+    label.classList.toggle('active', !hidden && selectedCourses.has(id));
     label.style.setProperty('--course-color', course.color || '#787878');
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !hidden && selectedCourses.has(id); input.disabled = hidden;
     input.addEventListener('change', () => { if (input.checked) selectedCourses.add(id); else selectedCourses.delete(id); renderSetup(); });
     label.addEventListener('contextmenu', (event) => openCourseContextMenu(id, event.clientX, event.clientY));
     const name = document.createElement('span'); name.className = 'course-name'; name.textContent = course.name;
-    label.append(input, name); refs.courses.append(label);
+    label.append(input, name); item.append(label); refs.courses.append(item);
   };
   visibleCourses.forEach((course) => appendCourse(course));
   const hiddenCourses = courses.filter((course) => course.hidden);
   if (showHiddenCourses && hiddenCourses.length) {
-    const separator = document.createElement('div');
-    separator.className = 'course-list-separator';
+    const separator = document.createElement('li');
+    separator.dataset.courseId = 'separator';
     separator.setAttribute('aria-hidden', 'true');
     refs.courses.append(separator);
     hiddenCourses.forEach((course) => appendCourse(course, true));
@@ -350,8 +353,9 @@ function renderSetup() {
 function renderModeControls() {
   const dueCount = buildDueQueue(cards, selected()).length;
   refs.startDue.disabled = dueCount === 0 || selectedCourses.size === 0;
-  refs.startDueLabel.textContent = `Fällige Karten (${dueCount}) abfragen`;
-  refs.startDue.setAttribute('aria-label', refs.startDueLabel.textContent);
+  refs.startDueCount.textContent = String(dueCount);
+  refs.startDueCount.hidden = dueCount === 0;
+  refs.startDue.setAttribute('aria-label', `Fällige Karten (${dueCount}) abfragen`);
   refs.startRandom.disabled = cardsForSelection().length === 0;
   refs.startDue.setAttribute('aria-pressed', String(mode === 'due'));
   refs.startRandom.setAttribute('aria-pressed', String(mode === 'random'));
@@ -692,7 +696,7 @@ document.addEventListener('pointerdown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') hideCourseContextMenu();
 }, true);
-installTutorialEntryHint(refs.tutorialButton, 'name-learning', 'Namen lernen');
+installTutorialEntryHint(refs.tutorialButton, 'name-learning', 'Namen');
 window.addEventListener('beforeunload', () => { revokePortrait(); clearReviewFeedbackTimer(); clearNextCardTransitionTimer(); });
 window.addEventListener('message', (event) => {
   if (!parentMessageLink.accepts(event)) return;

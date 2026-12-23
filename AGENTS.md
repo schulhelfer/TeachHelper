@@ -64,6 +64,7 @@
 - Ladereihenfolge: `controls.css` → `icons.css` → weitere gemeinsame Bausteine → Modul-CSS → `theme.css`.
 - Dropdowns: `<select>` ohne eigene Pfeile, `appearance` oder `option`-Farben verwenden; Feld und Liste gestaltet `controls.css` (`base-select`, sonst Systemliste). Eigene Listen nutzen `.dropdown-list`/`.dropdown-option`; Textfelder mit Vorschlägen `data-suggestions="<datalist-id>"` aus `src/shared/suggestion-input.js` statt `list`.
 - Symbole: `<span class="app-icon" data-icon="…" aria-hidden="true">` aus `icons.css`; in JavaScript `setIcon`/`createIcon` aus `src/shared/icons.js`. Keine Emojis als Symbole; Knöpfe ohne Text brauchen `aria-label`.
+- Tooltips laufen über `src/shared/app-tooltips.js`. Der Schalter aus `src/shared/tooltip-preference.js` blendet erklärende Tooltips (Funktionen, Knopfnamen) aus. Tooltips mit Daten, Zuständen oder Sperrgründen brauchen `data-app-tooltip-kind="info"`; `data-app-tooltip` und `data-grade-tooltip` gelten immer als informativ.
 - Blau kennzeichnet Primäraktion, Fokus und Auswahl; Orange und Rot nur Warnen und Löschen. Kursfarben setzt JavaScript nur als `--course-color`, die Tönung entsteht im CSS.
 - Echte Unschärfe nur auf schwebenden Ebenen. Die Seitenleiste liegt in allen Modulen bündig an den Fensterrändern.
 

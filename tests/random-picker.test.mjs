@@ -23,7 +23,7 @@ test('random picker weight normalization preserves the existing boundaries', () 
   assert.equal(RANDOM_PICKER_DEFAULT_WEIGHT, 1);
   assert.equal(RANDOM_PICKER_MAX_WEIGHT, 4);
   assert.equal(RANDOM_PICKER_CERTAIN_WEIGHT, 4);
-  assert.equal(RANDOM_PICKER_SPIN_DURATION_MS, 3000);
+  assert.equal(RANDOM_PICKER_SPIN_DURATION_MS, 1000);
   assert.equal(normalizeRandomPickerWeight(-3), 0);
   assert.equal(normalizeRandomPickerWeight(0), 0);
   assert.equal(normalizeRandomPickerWeight(1), 1);

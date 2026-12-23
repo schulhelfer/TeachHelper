@@ -19,6 +19,7 @@ import { createPwaInstallPrompt } from './pwa-install-prompt.js';
 import {
   isTearOffTab,
   openModuleWindow,
+  readModuleWindowLessonTimes,
   readModuleWindowRequest,
 } from './module-window.js';
 import { createTabTearOff } from './tab-tear-off.js';
@@ -27,6 +28,11 @@ import { reportError } from '../shared/error-reporting.js';
 import { createMessageApi } from '../shared/messages.js';
 import { WORKSPACE_STATE_EVENT } from '../shared/school-data/messages.js';
 import { installAppTooltips } from '../shared/app-tooltips.js';
+import {
+  EXPLANATORY_TOOLTIPS_APPLY_EVENT,
+  readExplanatoryTooltipsEnabled,
+  subscribeToExplanatoryTooltips,
+} from '../shared/tooltip-preference.js';
 import {
   createThemeController,
   THEME_APPLY_EVENT,
@@ -125,6 +131,18 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
     document.querySelectorAll('iframe').forEach((frame) => applyThemeToFrame(frame, detail));
   });
   registerCleanup(unsubscribeThemeFrames);
+  let explanatoryTooltipsEnabled = readExplanatoryTooltipsEnabled();
+  const applyTooltipPreferenceToFrame = (frame) => {
+    if (!frame?.isConnected) return false;
+    return postToModule(frame, {
+      type: EXPLANATORY_TOOLTIPS_APPLY_EVENT,
+      detail: { enabled: explanatoryTooltipsEnabled },
+    });
+  };
+  registerCleanup(subscribeToExplanatoryTooltips((enabled) => {
+    explanatoryTooltipsEnabled = enabled;
+    document.querySelectorAll('iframe').forEach(applyTooltipPreferenceToFrame);
+  }));
   bindRuntime(document, 'load', (event) => {
     const frame = event.target;
     if (frame instanceof HTMLIFrameElement) {
@@ -132,6 +150,7 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
         preference: themeController.getPreference(),
         theme: themeController.getTheme(),
       });
+      applyTooltipPreferenceToFrame(frame);
     }
   }, true);
   const pwaInstallPrompt = createPwaInstallPrompt({
@@ -284,12 +303,19 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
     if (els.sidebarManualSaveBtn) {
       els.sidebarManualSaveBtn.disabled = true;
       els.sidebarManualSaveBtn.title = 'Im eigenen Fenster nicht verfügbar';
+      els.sidebarManualSaveBtn.dataset.appTooltipKind = 'info';
     }
+  }
+
+  function readLessonTimes() {
+    return readModuleWindowRequest(window.location).isModuleWindow
+      ? readModuleWindowLessonTimes(window.location)
+      : getWorkspaceClient(window)?.data.getLessonTimes?.() ?? [];
   }
 
   function tearOffTabToWindow(tabKey, placement) {
     if (!isTearOffTab(tabKey)) return false;
-    return Boolean(openModuleWindow(tabKey, placement));
+    return Boolean(openModuleWindow(tabKey, { ...placement, lessonTimes: readLessonTimes() }));
   }
 
   function bindTabNavigation() {
@@ -714,7 +740,7 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
   if (els.nachschreiberShell && els.nachschreiberSidebar) {
     nachschreiberController = mountNachschreiber(els.nachschreiberShell, {
       sidebar: els.nachschreiberSidebar,
-      getLessonTimes: () => getWorkspaceClient(window)?.data.getLessonTimes?.() ?? [],
+      getLessonTimes: readLessonTimes,
       getWorkspace: () => getWorkspaceClient(window),
     });
     registerCleanup(() => nachschreiberController?.dispose?.());

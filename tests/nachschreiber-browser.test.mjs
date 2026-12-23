@@ -563,12 +563,13 @@ test('Nachschreiber sucht einen gemeinsamen Termin und passt alle Nachrichten an
     assert.match(single, /eine versäumte schriftliche Arbeit.*\n.*die Arbeit nachschreibt/);
     assert.match(initial.text, /\nTest-Vorname$/);
   }
+  assert.match(teacher.initial.text, /dass Prüfperson Alpha, Prüfperson Beta und \[Prüflingsname 3\] zum vorgeschlagenen Termin ihre Arbeiten nachschreiben\./);
   assert.match(student.initial.text, /^Hallo Prüfperson Alpha, hallo Prüfperson Beta, hallo \[Prüflingsname 3\],\n\nhoffentlich geht es Euch bald wieder besser!/);
   assert.match(student.pair, /Für das Nachschreiben Eurer versäumten schriftlichen Arbeiten habe ich Euch für einen Termin angemeldet/);
   assert.match(student.pair, /Ihr erhaltet dort Eure Arbeiten und schreibt sie unter der Aufsicht der Lehrkraft nach\./);
-  assert.match(student.pair, /Die Lehrkräfte, bei denen Ihr zu diesem Zeitpunkt regulär Unterricht hättet.*Euch bitten, Eure jeweiligen Lehrkräfte auch selbst über Euren Nachschreibtermin/);
+  assert.match(student.pair, /Die Lehrkräfte, bei denen Ihr zu diesem Zeitpunkt regulär Unterricht hättet, habe ich bereits informiert\.\n\nEuer Nachschreibtermin/);
   assert.match(student.pair, /\n\nEuer Nachschreibtermin:\n\n- Datum:/);
-  assert.match(student.pair, /Bitte denkt daran, dass Ihr .* vorlegen müsst, um nachschreiben zu können\./);
+  assert.match(student.pair, /Bitte denkt daran, dass man für die Fehlzeit .* vorlegen muss, um nachschreiben zu können\./);
   assert.match(student.single, /hoffentlich geht es Dir bald wieder besser!/);
   assert.match(student.single, /Dein Nachschreibtermin/);
   assert.match(student.initial.text, /\nTest-Vorname Test-Nachname$/);
@@ -1237,10 +1238,10 @@ test('Nachschreiber kombiniert synthetische PDF-Wochenraster und CSV-Dateien', {
   ]);
   assert.deepEqual(observed.threeLessons.map((row) => row[3]), ['SYN7', 'SYN8', 'TEST-E']);
   assert.match(observed.request, /^Hallo \[Lehrkraftname\],/);
-  assert.match(observed.request, /mit Deinem Kurs „9b-TEST-A“, für den Du/);
+  assert.match(observed.request, /mit Deiner Lerngruppe „9b-TEST-A“, für die Du/);
   assert.match(observed.notice, /\[Nachname der Lehrkraft\]/);
-  assert.match(observed.requestsByCourse[0], /mit Deinem Kurs „SYN7“, für den Du/);
-  assert.match(observed.requestsByCourse[1], /mit Deinem Kurs „SYN8“, für den Du/);
+  assert.match(observed.requestsByCourse[0], /mit Deiner Lerngruppe „SYN7“, für die Du/);
+  assert.match(observed.requestsByCourse[1], /mit Deiner Lerngruppe „SYN8“, für die Du/);
   assert.deepEqual(observed.noRasterRows, []);
   assert.match(observed.noRasterHint, /passende Unterrichtszeiten/);
   assert.deepEqual(observed.restored, observed.twoLessons);
@@ -1667,7 +1668,7 @@ test('Nachschreiber verwaltet Freistunden und bietet die zum Termin passenden Ko
   assert.equal(result.initialNotice, [
     'Hallo [Lehrkraftname],',
     `am ${result.expectedNoticeDate.replace(', ', ', den ')}, würde ich gerne Lernperson A (9b) in der 2. Stunde eine versäumte schriftliche Arbeit nachschreiben lassen.`,
-    'Da der Nachschreibtermin in Deinen Unterricht fällt, möchte ich Dich fragen, ob Du damit einverstanden wärst, dass Lernperson A in dieser Stunde die Arbeit nachschreibt.',
+    'Da der Nachschreibtermin in Deinen Unterricht fällt, möchte ich Dich fragen, ob Du damit einverstanden wärst, dass Lernperson A dann die Arbeit nachschreibt.',
     'Viele Grüße',
     '[Vorname]',
   ].join('\n'));
@@ -1687,10 +1688,10 @@ test('Nachschreiber verwaltet Freistunden und bietet die zum Termin passenden Ko
     'hoffentlich geht es Dir bald wieder besser!',
     `Für das Nachschreiben Deiner versäumten schriftlichen Arbeit habe ich Dich für einen Termin angemeldet, an dem die Lehrkraft ${lastName} bereits eine schriftliche Arbeit in einer anderen Lerngruppe durchführt. Du erhältst dort Deine Arbeit und schreibst diese unter der Aufsicht der Lehrkraft nach.`,
     ...(includesTeacherNotice ? [
-      'Die Lehrkraft, bei der Du zu diesem Zeitpunkt regulär Unterricht hättest, habe ich bereits informiert. Dennoch würde ich Dich bitten, sie auch selbst über Deinen Nachschreibtermin in Kenntnis zu setzen.',
+      'Die Lehrkraft, bei der Du zu diesem Zeitpunkt regulär Unterricht hättest, habe ich bereits informiert.',
     ] : []),
     `Dein Nachschreibtermin:\n\n- Datum: ${date}\n- Raum: [XXX]\n- Zeit: ${lesson}`,
-    'Bitte denk daran, dass Du in der Sekundarstufe I (Jahrgänge 5–10) eine schriftliche Entschuldigung bzw. in der Sekundarstufe II (Jahrgänge 11–13) eine ärztliche Bescheinigung vorlegen musst, um nachschreiben zu können.',
+    'Bitte denk daran, dass man für die Fehlzeit in der Sekundarstufe I (Jahrgänge 5–10) beim Klassenleitungsteam eine schriftliche Entschuldigung bzw. in der Sekundarstufe II (Jahrgänge 11–13) eine ärztliche Bescheinigung vorlegen muss, um nachschreiben zu können.',
     'Viele Grüße\n[Absender]',
   ].join('\n\n');
   assert.equal(result.studentNoticeTitle, 'Prüfling informieren');
@@ -1828,4 +1829,29 @@ test('das Nachschreiber-Tutorial zeigt Beispieldaten und stellt den eigenen Vorg
   assert.equal(result.storedDuring, result.storedAtStart);
   assert.equal(result.storedAfter, result.storedAtStart);
   assert.deepEqual(result.after, result.before);
+});
+
+test('Nachschreiber warnt ohne Datenbank vor dem Verlust vorhandener Eingaben', { timeout: 60000 }, async (t) => {
+  const evaluate = await openNachschreiber(t, true);
+  const result = await evaluate(async () => {
+    const deadline = performance.now() + 5000;
+    while (!document.getElementById('app').classList.contains('app-js-ready')) {
+      if (performance.now() > deadline) throw new Error('Die App wurde zu spät bereit.');
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    document.getElementById('tab-nachschreiber').click();
+    const warnsBeforeLeaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const enterName = (value) => {
+      const field = document.querySelector('#nachschreiber-student-list .nachschreiber-student-name');
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const empty = warnsBeforeLeaving();
+    enterName('Testperson');
+    const filled = warnsBeforeLeaving();
+    enterName('');
+    const emptied = warnsBeforeLeaving();
+    return { empty, filled, emptied };
+  });
+  assert.deepEqual(result, { empty: false, filled: true, emptied: false });
 });

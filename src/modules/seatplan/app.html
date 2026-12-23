@@ -135,7 +135,7 @@
               </div>
             </li>
             <li class="tool-start-step">
-              <strong>Starte Aktion</strong>
+              <strong>Sitzplan erzeugen</strong>
             </li>
           </ol>
         </div>
@@ -187,8 +187,8 @@
             <span class="course-grade-bar-mode-label">Einzelnote</span>
             <span class="app-icon course-grade-bar-chevron" data-icon="chevron-down" aria-hidden="true"></span>
           </button>
-          <span id="course-grade-room" class="course-grade-bar-room" hidden></span>
-          <span id="course-grade-progress" class="course-grade-bar-progress" role="status" aria-live="polite"></span>
+          <span id="course-grade-room" data-app-tooltip-kind="info" class="course-grade-bar-room" hidden></span>
+          <span id="course-grade-progress" data-app-tooltip-kind="info" class="course-grade-bar-progress" role="status" aria-live="polite"></span>
           <button type="button" id="course-grade-overlay-reset"
             class="ghost dialog-icon-button app-action-icon course-grade-bar-reset"
             aria-label="Kursbindung lösen" data-tooltip="Kursbindung lösen">
@@ -332,7 +332,7 @@
               <small id="preferences-gender-mixing-help">Die Zwischenstufen fördern eine Durchmischung von niedrig bis sehr hoch.</small>
             </label>
             <div class="dialog-actions">
-              <span id="preferences-guess-hint" class="dialog-inline-hint" aria-live="polite"></span>
+              <span id="preferences-guess-hint" data-app-tooltip-kind="info" class="dialog-inline-hint" aria-live="polite"></span>
               <button type="button" id="preferences-guess-gender" class="ghost">Geschlecht vermuten</button>
             </div>
           </section>

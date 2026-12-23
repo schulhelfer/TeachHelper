@@ -275,7 +275,7 @@ test('file actions resolve late controllers and preserve picker confirmation, re
   assert.equal(await actions.importPlanFromFile(file, handle), true);
   assert.equal(classroom.csvName, 'Import');
   assert.equal(autoDisableSelected, true);
-  assert.equal(spinDurationMs, 3000);
+  assert.equal(spinDurationMs, 1000);
   assert.deepEqual(calls, [
     ['confirm'], ['clear'],
     ['groups', { '1-1': ['01'] }, { restoreSeatAssignments: true }],

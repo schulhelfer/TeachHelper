@@ -12,7 +12,7 @@ const ARCHIVE_DIALOG_MARKUP = `
       <p class="archive-dialog-copy">PDF-Export des gesamten Schuljahres</p>
       <section class="archive-dialog-section">
         <label class="checkbox-line archive-dialog-toggle">
-          <input id="archive-export-grades" type="checkbox">
+          <input id="archive-export-grades" type="checkbox" data-app-tooltip-kind="info">
           <span class="archive-dialog-toggle-text">Noten exportieren
             <span id="archive-grades-locked-hint" class="archive-dialog-info" role="note" hidden>
               Notenexport erst nach Entsperren des Notenmoduls.

@@ -70,7 +70,7 @@ function expectedSerializedPlan() {
     students: roster.students,
     performanceFlairCount: groups.performanceFlairCount,
     randomPickerAutoDisableSelected: true,
-    randomPickerSpinDurationMs: 3000,
+    randomPickerSpinDurationMs: 1000,
     headers: roster.headers,
     delim: roster.delimiter,
     csvName: roster.csvName,
@@ -85,7 +85,7 @@ test('picker duration survives a JSON roundtrip and defaults or normalizes impor
   const serialized = serializePlan(snapshot);
   assert.equal(JSON.parse(serialized).randomPickerSpinDurationMs, 6500);
   assert.equal(deserializePlan(serialized).randomPicker.spinDurationMs, 6500);
-  assert.equal(deserializePlan('{}').randomPicker.spinDurationMs, 3000);
+  assert.equal(deserializePlan('{}').randomPicker.spinDurationMs, 1000);
   assert.equal(deserializePlan('{"randomPickerSpinDurationMs": 3250}').randomPicker.spinDurationMs, 3500);
   assert.equal(deserializePlan('{"randomPickerSpinDurationMs": 20000}').randomPicker.spinDurationMs, 10000);
 });
@@ -97,7 +97,7 @@ test('createPlanSnapshot builds the complete versioned internal plan structure',
     generatedAt,
     roster,
     groups,
-    randomPicker: { autoDisableSelected: true, spinDurationMs: 3000 },
+    randomPicker: { autoDisableSelected: true, spinDurationMs: 1000 },
     workPhase,
   });
   assert.equal(createPlanSnapshot({ generatedAt, roster, groups: null }), null);
@@ -150,7 +150,7 @@ test('deserializePlan applies the existing defaults for missing optional fields'
     delimiter: ',',
     csvName: '',
   });
-  assert.deepEqual(plan.randomPicker, { autoDisableSelected: undefined, spinDurationMs: 3000 });
+  assert.deepEqual(plan.randomPicker, { autoDisableSelected: undefined, spinDurationMs: 1000 });
   assert.deepEqual(plan.workPhase, {
     workOrder: '',
     workOrderDurationMinutes: null,

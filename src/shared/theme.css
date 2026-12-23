@@ -35,7 +35,7 @@
   --text-holiday: #a9c1ee;
   --text-special-day: #e6c48f;
   --accent-solid: #3f6fd1;
-  --accent-solid-hover: #4a7ae0;
+  --accent-solid-hover: #3863be;
   --danger-solid: #b8413f;
   --danger-solid-hover: #c94d4b;
   --warn-solid: #e0a15c;
@@ -51,6 +51,30 @@
   --backdrop: rgb(8 9 12 / 0.5);
   --help-mark-bg: rgb(232 190 90 / 0.3);
   --segment-active-fill: rgb(255 255 255 / 0.14);
+
+  --signal-yellow-ch: 250 204 21;
+  --signal-orange-ch: 251 146 60;
+  --signal-red-ch: 239 68 68;
+  --signal-green-ch: 34 197 94;
+  --signal-glow-ch: 255 255 255;
+  --signal-shade-ch: 0 0 0;
+  --signal-housing: #1d1e23;
+  --signal-yellow-highlight: #fef08a;
+  --signal-red-highlight: #fca5a5;
+  --signal-green-highlight: #bbf7d0;
+  --signal-yellow-solid: #eab308;
+  --signal-red-solid: #e5484d;
+  --signal-banner-yellow-bg: linear-gradient(135deg, rgb(250 204 21 / 0.98), rgb(253 224 71 / 0.96));
+  --signal-banner-yellow-fg: #1f2937;
+  --signal-banner-yellow-border: rgb(255 255 255 / 0.55);
+  --signal-banner-orange-bg: linear-gradient(135deg, rgb(249 115 22 / 0.98), rgb(251 146 60 / 0.96));
+  --signal-banner-orange-fg: #1f2937;
+  --signal-banner-orange-border: rgb(255 237 213 / 0.45);
+  --signal-banner-red-bg: linear-gradient(135deg, #b91c1c, #d02828);
+  --signal-banner-red-fg: #fff1f2;
+  --signal-banner-red-border: rgb(254 226 226 / 0.5);
+  --signal-banner-shadow: 0 18px 42px rgb(15 23 42 / 0.28);
+  --text-on-control-knob: #0f172a;
 
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   --radius-s: 8px;

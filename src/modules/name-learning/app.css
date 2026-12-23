@@ -20,7 +20,7 @@ img {
 }
 
 .app {
-  --module-sidebar-width: 360px;
+  --module-sidebar-width: 220px;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, min(var(--module-sidebar-width), 50vw)) minmax(0, 1fr);
@@ -34,7 +34,7 @@ img {
   transition: none;
 }
 
-.app.is-grade-vault-locked :is(.tool-sidebar-panel, .main) {
+.app.is-grade-vault-locked :is(.sidebar-section, .main) {
   visibility: hidden;
   pointer-events: none;
 }
@@ -47,31 +47,40 @@ img {
   height: var(--sidebar-resize-height, 0px);
 }
 
-.tool-sidebar-panel {
-  display: grid;
-  gap: 18px;
+.sidebar-header + .sidebar-section {
+  margin-top: 0;
 }
 
-.course-list,
+.side .sidebar-heading {
+  line-height: normal;
+}
+
 .mode-actions {
   display: grid;
   gap: 2px;
 }
 
-.course-list label {
+.due-count {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-row.active .due-count {
+  color: var(--text-secondary);
+}
+
+.sidebar-course {
   cursor: pointer;
 }
 
-.course-list label:has(input:checked),
-.course-list label:has(input:checked):hover {
-  background: color-mix(in srgb, var(--course-accent) var(--course-tint), var(--course-base));
-}
-
-.course-list label:has(input:focus-visible) {
+.sidebar-course:has(input:focus-visible) {
   box-shadow: var(--focus-ring);
 }
 
-.course-list input {
+.sidebar-course input {
   order: 1;
   width: 16px;
   min-width: 16px;
@@ -79,25 +88,16 @@ img {
   min-height: 16px;
 }
 
-.course-list input:focus-visible {
+.sidebar-course input:focus-visible {
   box-shadow: none;
 }
 
-.course-list-separator {
-  height: 1px;
-  margin: 6px 10px;
-  background: var(--hairline);
-}
-
-.course-list label.is-hidden-course {
-  opacity: 0.6;
-}
-
-.course-list label.is-hidden-course input {
+.sidebar-list li[data-hidden-in-sidebar="1"] input {
   pointer-events: none;
 }
 
 .sidebar-status {
+  margin-top: 16px;
   padding: 0 10px;
   color: var(--text-muted);
   font-size: 0.86rem;

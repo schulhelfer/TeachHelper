@@ -20,6 +20,7 @@ export const SHOW_GRADE_STUDENT_PORTRAITS_DEFAULT = false;
 export const SHOW_NAME_LEARNING_MODULE_DEFAULT = false;
 export const SHOW_HIDDEN_NAME_LEARNING_COURSES_DEFAULT = false;
 export const GRADES_PRIVACY_GRAPH_THRESHOLD_DEFAULT = 5;
+export const GRADE_DEFICIT_SHARE_WARNING_PERCENT_DEFAULT = 30;
 export const GRADE_DISPLAY_SYSTEM_DEFAULT = "points15";
 export const GRADE_TEST_AFB_OPTIONS = Object.freeze(["I", "I/II", "II", "II/III", "III"]);
 export const GRADE_STUDENT_PERFORMANCE_FLAIRS = Object.freeze(["P1", "P2", "P3", "P4", "P5"]);

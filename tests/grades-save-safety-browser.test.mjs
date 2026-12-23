@@ -114,7 +114,7 @@ test('BE saving uses one verified write and keeps drafts on errors and conflicts
       notifyParentToast: (message) => { toasts.push(message); },
       showGradeDeficitFollowUpsAfterSave: (id, savedAssessmentId) => { followUps.push([id, savedAssessmentId]); },
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
-      renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {},
+      syncSegmentControlSlideStates() {},
       renderGradesView() {}, refreshOpenExpectationHorizonDialogTemplate() {}, focusGradeAssessmentInput() {},
       openGradesOverviewForCourse: () => true, hideGradePicker() {},
       getGradeTestInputContext(input) {

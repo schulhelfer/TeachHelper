@@ -232,6 +232,7 @@ export function createAppTutorialController({
     const realFrameDisplay = realFrame?.style.display || '';
     const manualSaveWasDisabled = Boolean(els.sidebarManualSaveBtn?.disabled);
     const manualSaveTitle = els.sidebarManualSaveBtn?.title || '';
+    const manualSaveTooltipKind = els.sidebarManualSaveBtn?.dataset.appTooltipKind || 'help';
     planningTutorialDemoActive = true;
     if (realFrame) {
       realFrame.hidden = true;
@@ -240,6 +241,7 @@ export function createAppTutorialController({
     if (els.sidebarManualSaveBtn) {
       els.sidebarManualSaveBtn.disabled = true;
       els.sidebarManualSaveBtn.title = 'Im Demomodus nicht verfügbar';
+      els.sidebarManualSaveBtn.dataset.appTooltipKind = 'info';
     }
     const demoUrl = new URL('../modules/planning/app.html', import.meta.url);
     demoUrl.searchParams.set('tutorial-demo', 'planning');
@@ -276,6 +278,7 @@ export function createAppTutorialController({
       if (els.sidebarManualSaveBtn) {
         els.sidebarManualSaveBtn.disabled = manualSaveWasDisabled;
         els.sidebarManualSaveBtn.title = manualSaveTitle;
+        els.sidebarManualSaveBtn.dataset.appTooltipKind = manualSaveTooltipKind;
       }
     };
     try {
@@ -294,6 +297,7 @@ export function createAppTutorialController({
     const realFrameDisplay = realFrame?.style.display || '';
     const manualSaveWasDisabled = Boolean(els.sidebarManualSaveBtn?.disabled);
     const manualSaveTitle = els.sidebarManualSaveBtn?.title || '';
+    const manualSaveTooltipKind = els.sidebarManualSaveBtn?.dataset.appTooltipKind || 'help';
     gradesTutorialDemoActive = true;
     if (realFrame) {
       realFrame.hidden = true;
@@ -302,6 +306,7 @@ export function createAppTutorialController({
     if (els.sidebarManualSaveBtn) {
       els.sidebarManualSaveBtn.disabled = true;
       els.sidebarManualSaveBtn.title = 'Im Demomodus nicht verfügbar';
+      els.sidebarManualSaveBtn.dataset.appTooltipKind = 'info';
     }
     const demoUrl = new URL('../modules/grades/app.html', import.meta.url);
     demoUrl.searchParams.set('tutorial-demo', 'grades');
@@ -338,6 +343,7 @@ export function createAppTutorialController({
       if (els.sidebarManualSaveBtn) {
         els.sidebarManualSaveBtn.disabled = manualSaveWasDisabled;
         els.sidebarManualSaveBtn.title = manualSaveTitle;
+        els.sidebarManualSaveBtn.dataset.appTooltipKind = manualSaveTooltipKind;
       }
     };
     try {

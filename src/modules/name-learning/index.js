@@ -14,7 +14,7 @@ export function mountNameLearning({ host } = {}) {
     className: 'name-learning-frame',
     loading: 'eager',
     src: NAME_LEARNING_URL,
-    title: 'Namen lernen',
+    title: 'Namen',
     sandbox: ISOLATED_MODULE_SANDBOX,
   });
   let disposed = false;

@@ -196,7 +196,7 @@ test('class flairs round-trip through participant controls and class sorting sta
       lockedIgnored, vaultIgnored, invalidIgnored, options, uncommitted, cancelled, saved, cleared, saves };
   });
   const { zoe, beta, gamma, sam } = result;
-  assert.deepEqual(result.sortControl, ['checkbox', 'switch', 'Nach Klassen']);
+  assert.deepEqual(result.sortControl, ['checkbox', 'switch', 'Nach Klassen sortieren']);
   assert.deepEqual([result.sortInitiallyChecked, result.sortEnabledChecked, result.sortDisabledChecked], [false, true, false]);
   assert.deepEqual(result.nameSorted, [sam, zoe, beta, gamma]);
   assert.deepEqual(result.classSorted, [beta, gamma, zoe, sam]);

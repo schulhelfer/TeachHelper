@@ -1,3 +1,8 @@
+import {
+  readExplanatoryTooltipsEnabled,
+  subscribeToExplanatoryTooltips,
+} from "./tooltip-preference.js";
+
 const TOOLTIP_SELECTOR = "[data-app-tooltip], [data-grade-tooltip], [data-tooltip], [title]";
 const EXCLUDED_SELECTOR = [
   "html",
@@ -48,6 +53,13 @@ function getTooltipTone(element) {
   if (element?.classList?.contains("is-grade-near-better")) return "near-better";
   if (element?.classList?.contains("is-grade-low")) return "deficit";
   return "default";
+}
+
+function isInformationalTooltip(element) {
+  return getAttributeText(element, "data-app-tooltip-kind") === "info"
+    || Boolean(getAttributeText(element, "data-app-tooltip"))
+    || Boolean(getAttributeText(element, "data-grade-tooltip"))
+    || Boolean(getAttributeText(element, "data-app-tooltip-tone"));
 }
 
 function getExplicitPlacements(element) {
@@ -117,6 +129,7 @@ export function installAppTooltips(root = document, options = {}) {
   let hoverSuppressed = false;
   let suppressTitleObserver = false;
   let rafId = 0;
+  let explanatoryTooltipsEnabled = readExplanatoryTooltipsEnabled(doc.defaultView);
 
   const portal = doc.createElement("div");
   portal.id = options.id || "app-tooltip-portal";
@@ -214,7 +227,7 @@ export function installAppTooltips(root = document, options = {}) {
 
   function syncAriaDescription(anchor) {
     if (!anchor) return;
-    activeAriaDescribedBy = anchor.getAttribute("aria-describedby");
+    activeAriaDescribedBy = anchor.getAttribute("aria-describedby") || "";
     const ids = String(activeAriaDescribedBy || "").split(/\s+/).filter(Boolean);
     if (!ids.includes(portal.id)) {
       ids.push(portal.id);
@@ -240,6 +253,34 @@ export function installAppTooltips(root = document, options = {}) {
     });
   }
 
+  function isTooltipSuppressed(anchor) {
+    return !explanatoryTooltipsEnabled
+      && persistentAnchor !== anchor
+      && !isInformationalTooltip(anchor);
+  }
+
+  function concealPortal() {
+    portal.classList.remove("is-visible");
+    portal.setAttribute("aria-hidden", "true");
+    delete portal.dataset.placement;
+    hidePortalLayer();
+  }
+
+  function renderActiveTooltip(text) {
+    if (isTooltipSuppressed(activeAnchor)) {
+      concealPortal();
+      restoreAriaDescription(activeAnchor);
+      return;
+    }
+    portal.textContent = text;
+    portal.dataset.tone = getTooltipTone(activeAnchor);
+    portal.setAttribute("aria-hidden", "false");
+    portal.classList.add("is-visible");
+    showPortalLayer();
+    if (activeAriaDescribedBy === null) syncAriaDescription(activeAnchor);
+    schedulePosition();
+  }
+
   function showTooltip(anchor, { persistUntilInteraction = false, onHide = null } = {}) {
     if (!(anchor instanceof HTMLElementCtor) || !anchor.isConnected) return;
     const isSameAnchor = activeAnchor === anchor;
@@ -259,16 +300,8 @@ export function installAppTooltips(root = document, options = {}) {
       hideTooltip(anchor);
       return;
     }
-    portal.textContent = text;
-    portal.dataset.tone = getTooltipTone(anchor);
-    portal.setAttribute("aria-hidden", "false");
-    portal.classList.add("is-visible");
-    showPortalLayer();
-    if (!isSameAnchor) {
-      suppressNativeTitles(anchor);
-      syncAriaDescription(anchor);
-    }
-    schedulePosition();
+    if (!isSameAnchor) suppressNativeTitles(anchor);
+    renderActiveTooltip(text);
   }
 
   function hideTooltip(anchor = null) {
@@ -278,10 +311,7 @@ export function installAppTooltips(root = document, options = {}) {
     activeAnchor = null;
     persistentAnchor = null;
     activeTooltipOnHide = null;
-    portal.classList.remove("is-visible");
-    portal.setAttribute("aria-hidden", "true");
-    delete portal.dataset.placement;
-    hidePortalLayer();
+    concealPortal();
     restoreAriaDescription(previousAnchor);
     restoreNativeTitles();
     releasePortalHost();
@@ -299,6 +329,7 @@ export function installAppTooltips(root = document, options = {}) {
       hideTooltip();
       return;
     }
+    if (isTooltipSuppressed(anchor)) return;
     const text = getTooltipText(anchor, activeNativeTitle);
     if (!text) {
       hideTooltip(anchor);
@@ -416,9 +447,7 @@ export function installAppTooltips(root = document, options = {}) {
       hideTooltip(activeAnchor);
       return;
     }
-    portal.textContent = text;
-    portal.dataset.tone = getTooltipTone(activeAnchor);
-    schedulePosition();
+    renderActiveTooltip(text);
   }
 
   function handlePointerOver(event) {
@@ -509,7 +538,7 @@ export function installAppTooltips(root = document, options = {}) {
   observer.observe(doc.documentElement, {
     subtree: true,
     attributes: true,
-    attributeFilter: ["title", "data-app-tooltip", "data-grade-tooltip", "data-tooltip", "data-app-tooltip-tone", "class", "open"]
+    attributeFilter: ["title", "data-app-tooltip", "data-grade-tooltip", "data-tooltip", "data-app-tooltip-tone", "data-app-tooltip-kind", "class", "open"]
   });
 
   doc.addEventListener("pointerover", handlePointerOver);
@@ -522,6 +551,11 @@ export function installAppTooltips(root = document, options = {}) {
   doc.defaultView.addEventListener("scroll", schedulePosition, true);
   doc.defaultView.addEventListener("resize", schedulePosition);
 
+  const unsubscribeFromPreference = subscribeToExplanatoryTooltips((enabled) => {
+    explanatoryTooltipsEnabled = enabled;
+    refreshActiveTooltip();
+  }, doc.defaultView);
+
   const controller = {
     show: (anchor, options) => showTooltip(anchor, options),
     hide: () => hideTooltip(),
@@ -530,6 +564,7 @@ export function installAppTooltips(root = document, options = {}) {
     dispose() {
       hideTooltip();
       observer.disconnect();
+      unsubscribeFromPreference();
       doc.removeEventListener("pointerover", handlePointerOver);
       doc.removeEventListener("pointermove", handlePointerMove);
       doc.removeEventListener("pointerout", handlePointerOut);

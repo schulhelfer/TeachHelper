@@ -52,7 +52,7 @@ test('DOM renderers preserve text, attributes, form state and rich-text boundari
       applyGradesOverviewColumnSelection() {},
       isGradesTopTabActive: () => true,
       updateSettingsActionButtons() {}, updateGradesEntryTableStickyScrollbar() {},
-      removeGradesEntryDistributionOverlay() {},
+      closeGradesEntryAnalysisDialogs() {},
       hasGradeVaultUnlockConfig: () => true,
       store: { getGradeEntry: () => ({ value: 5 }), getGradeTestScaleSettings: () => ({}) },
     });

@@ -683,12 +683,6 @@ html[data-shell-collapsed="true"] #view-course .table-panel {
   color: var(--text-special-day);
 }
 
-.week-block-cell {
-  position: relative;
-  padding: calc(0.16rem * var(--week-table-scale, 1));
-  overflow: hidden;
-}
-
 #week-table td.week-day-grid-cell {
   padding: 0;
   vertical-align: top;
@@ -916,24 +910,6 @@ body[data-persistence-setup-pending="true"] #week-table * {
   cursor: not-allowed !important;
 }
 
-.week-block-cell.highlighted-slot::after {
-  content: "";
-  position: absolute;
-  left: calc(0.16rem * var(--week-table-scale, 1));
-  right: calc(0.16rem * var(--week-table-scale, 1));
-  top: var(--highlight-top, 0%);
-  bottom: var(--highlight-bottom, 0%);
-  border-radius: calc(10px * var(--week-table-scale, 1));
-  background: rgb(var(--accent-ch) / 0.14);
-  box-shadow: inset 0 0 0 1px rgb(var(--accent-ch) / 0.5);
-  pointer-events: none;
-}
-
-.week-block-cell > * {
-  position: relative;
-  z-index: 1;
-}
-
 .lesson-block.highlighted-slot,
 .lesson-block.highlighted-slot:is(:hover, :focus-visible):not(:disabled):not(.not-selectable) {
   border-color: rgb(var(--accent-ch));
@@ -1010,12 +986,13 @@ body[data-persistence-setup-pending="true"] #week-table * {
   display: flex;
   grid-column: 1 / -1;
   grid-row: 2;
-  align-items: flex-start;
+  align-items: safe center;
   width: 100%;
   min-width: 0;
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  text-align: center;
 }
 
 .lesson-block .line {
@@ -1023,7 +1000,10 @@ body[data-persistence-setup-pending="true"] #week-table * {
   width: 100%;
   max-width: 100%;
   color: var(--text-primary);
-  font-size: calc(clamp(1rem, 0.6rem + 2.1cqi, 1.15rem) * var(--week-table-scale, 1) * var(--week-topic-font-scale, 1));
+  font-size: max(
+    0.7rem * var(--week-table-scale, 1),
+    clamp(1.15rem, 0.7rem + 4cqi, 1.5rem) * var(--week-table-scale, 1) * var(--week-topic-font-scale, 1)
+  );
   font-weight: 500;
   line-height: 1.22;
 }
@@ -1115,32 +1095,59 @@ body[data-persistence-setup-pending="true"] #week-table * {
   --status-color: var(--text-muted);
 }
 
-@container (max-width: 8.5rem) {
-  .lesson-block > .title {
-    grid-column: 1 / -1;
-  }
-
-  .lesson-block > .lesson-block-actions {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-self: end;
-    margin: calc(-0.2rem * var(--week-table-scale, 1)) calc(-0.45rem * var(--week-table-scale, 1)) calc(-0.24rem * var(--week-table-scale, 1)) 0;
-  }
-}
-
-@container (max-width: 6.5rem) {
+@container (max-width: 16rem) {
   .lesson-block > .lesson-block-actions {
     gap: 0;
   }
 
   .lesson-block .lesson-block-action {
-    width: calc(1.8rem * var(--week-table-scale, 1));
+    width: calc(1.6rem * var(--week-table-scale, 1));
     height: calc(1.8rem * var(--week-table-scale, 1));
     font-size: calc(1.3rem * var(--week-table-scale, 1));
   }
 
   .lesson-block .lesson-block-action.has-status-badge {
-    width: calc(2.2rem * var(--week-table-scale, 1));
+    width: calc(2.1rem * var(--week-table-scale, 1));
+  }
+}
+
+@container (max-width: 13rem) {
+  .lesson-block > .title {
+    display: block;
+    overflow: hidden;
+    font-size: calc(0.84rem * var(--week-table-scale, 1) * var(--week-block-font-scale, 1));
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lesson-block > .title::before {
+    display: inline-block;
+    margin-right: 0.35em;
+  }
+
+  .lesson-block > .lesson-block-actions {
+    margin: calc(-0.1rem * var(--week-table-scale, 1)) calc(-0.4rem * var(--week-table-scale, 1)) 0 0;
+  }
+
+  .lesson-block .lesson-block-action {
+    width: calc(1.1rem * var(--week-table-scale, 1));
+    height: calc(1.4rem * var(--week-table-scale, 1));
+    font-size: calc(1rem * var(--week-table-scale, 1));
+  }
+
+  .lesson-block .lesson-block-action.has-status-badge {
+    width: calc(1.6rem * var(--week-table-scale, 1));
+  }
+}
+
+@container (max-width: 6.5rem) {
+  .lesson-block .lesson-block-action {
+    width: calc(0.9rem * var(--week-table-scale, 1));
+    font-size: calc(0.8rem * var(--week-table-scale, 1));
+  }
+
+  .lesson-block .lesson-block-action.has-status-badge {
+    width: calc(1.3rem * var(--week-table-scale, 1));
   }
 }
 
@@ -1161,7 +1168,10 @@ body[data-persistence-setup-pending="true"] #week-table * {
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  font-size: calc(clamp(1rem, 0.6rem + 2.1cqi, 1.15rem) * var(--week-table-scale, 1) * var(--week-topic-font-scale, 1));
+  font-size: max(
+    0.7rem * var(--week-table-scale, 1),
+    clamp(1.15rem, 0.7rem + 4cqi, 1.5rem) * var(--week-table-scale, 1) * var(--week-topic-font-scale, 1)
+  );
   font-weight: 500;
   line-height: 1.22;
   white-space: pre-wrap;

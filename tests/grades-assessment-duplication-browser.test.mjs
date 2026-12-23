@@ -71,7 +71,7 @@ test('BE header duplication opens an empty draft and persists an independent edi
     Object.assign(app, {
       store: api.data, workspaceClient: api,
       refs: { gradesEntryPanel: document.createElement('div'), gradesEntryContent: content, contextMenu: menu },
-      selectedCourseId: courseId, currentView: 'grades', gradesSubView: 'overview', shellTabContext: 'grades',
+      selectedCourseId: courseId, currentView: 'grades', gradesSubView: 'overview', gradesEntryOptionsOpen: { docked: true, floating: false }, shellTabContext: 'grades',
       skippedGradeEntries: new Set([`${sourceId}:1`]), gradeOverviewDisplaySystem: 'points15',
       gradeOverviewPredicateSuffixes: true,
       getSortedGradeStudentsForNameOrder: (students) => students,
@@ -80,7 +80,7 @@ test('BE header duplication opens an empty draft and persists an independent edi
       hideGradesTitleDatePicker() {}, hideGradePrivacyOverlay() {}, hideGradePicker() {},
       clearGradesOverviewAssessmentSpotlight() {}, clearPrivacyFocusedGradeStudent() {}, clearPendingGradesOverviewAutoScroll() {},
       renderViewState() {}, renderSidebarCourseList() {},
-      renderGradesEntryDistributionOverlay() {}, bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
+      bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
       syncSegmentControlSlideStates() {}, refreshOpenExpectationHorizonDialogTemplate() {}, focusGradeAssessmentInput() {},
       ensureGradeVaultReadyForGradesEntryMutation: () => true,

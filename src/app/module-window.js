@@ -1,5 +1,6 @@
 import {
   TAB_GROUPS,
+  TAB_NACHSCHREIBER,
   TAB_QR,
   TAB_RANDOM_PICKER,
   TAB_WORK_PHASE,
@@ -8,12 +9,15 @@ import {
 const MODULE_WINDOW_TAB_PARAM = 'tab';
 const MODULE_WINDOW_MODE_PARAM = 'window';
 const MODULE_WINDOW_MODE_VALUE = 'module';
+const MODULE_WINDOW_LESSON_TIMES_PARAM = 'lesson-times';
+const LESSON_TIME_ENTRY = /^([1-9]|1[0-2])-((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 export const TEAR_OFF_TABS = new Set([
   TAB_GROUPS,
   TAB_RANDOM_PICKER,
   TAB_WORK_PHASE,
   TAB_QR,
+  TAB_NACHSCHREIBER,
 ]);
 
 const WINDOW_SIZE = { width: 1280, height: 860 };
@@ -37,10 +41,31 @@ export function readModuleWindowRequest(locationLike = null) {
   };
 }
 
-export function buildModuleWindowUrl(tab, baseHref) {
+function parseLessonTimeEntry(entry) {
+  const [, lesson, start, end] = LESSON_TIME_ENTRY.exec(entry) || [];
+  return lesson && start < end ? { lesson: Number(lesson), start, end } : null;
+}
+
+export function readModuleWindowLessonTimes(locationLike = null) {
+  const { tab, isModuleWindow } = readModuleWindowRequest(locationLike);
+  if (!isModuleWindow || tab !== TAB_NACHSCHREIBER) return [];
+  const value = new URLSearchParams(String(locationLike?.search || '')).get(MODULE_WINDOW_LESSON_TIMES_PARAM) || '';
+  const byLesson = new Map();
+  value.split(',').map(parseLessonTimeEntry).filter(Boolean)
+    .forEach((entry) => byLesson.set(entry.lesson, entry));
+  return [...byLesson.values()];
+}
+
+export function buildModuleWindowUrl(tab, baseHref, { lessonTimes = [] } = {}) {
   const url = new URL('./', baseHref);
   url.searchParams.set(MODULE_WINDOW_TAB_PARAM, tab);
   url.searchParams.set(MODULE_WINDOW_MODE_PARAM, MODULE_WINDOW_MODE_VALUE);
+  if (tab === TAB_NACHSCHREIBER) {
+    const entries = lessonTimes
+      .map(({ lesson, start, end }) => `${lesson}-${start}-${end}`)
+      .filter(parseLessonTimeEntry);
+    if (entries.length) url.searchParams.set(MODULE_WINDOW_LESSON_TIMES_PARAM, entries.join(','));
+  }
   return url.href;
 }
 
@@ -71,7 +96,16 @@ export function computeModuleWindowPlacement({
   };
 }
 
-export function openModuleWindow(tab, { screenX = 0, screenY = 0, windowRef = window } = {}) {
+function showsModuleWindow(openedWindow, tab) {
+  try {
+    const request = readModuleWindowRequest(openedWindow.location);
+    return request.isModuleWindow && request.tab === tab;
+  } catch {
+    return false;
+  }
+}
+
+export function openModuleWindow(tab, { screenX = 0, screenY = 0, lessonTimes = [], windowRef = window } = {}) {
   if (!isTearOffTab(tab) || !windowRef) return null;
   const placement = computeModuleWindowPlacement({
     screenX,
@@ -90,11 +124,10 @@ export function openModuleWindow(tab, { screenX = 0, screenY = 0, windowRef = wi
   ].join(',');
   let opened = null;
   try {
-    opened = windowRef.open(
-      buildModuleWindowUrl(tab, windowRef.location.href),
-      getModuleWindowName(tab),
-      features,
-    );
+    opened = windowRef.open('', getModuleWindowName(tab), features);
+    if (opened && !showsModuleWindow(opened, tab)) {
+      opened.location.replace(buildModuleWindowUrl(tab, windowRef.location.href, { lessonTimes }));
+    }
   } catch {
     return null;
   }

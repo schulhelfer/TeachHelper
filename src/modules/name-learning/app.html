@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; child-src 'self'; frame-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'">
   <meta name="theme-color" content="#f0f1f4">
-  <title>Namen lernen</title>
+  <title>Namen</title>
   <script src="../../shared/module-standalone-guard.js" data-module-tab="name-learning"></script>
   <script src="../../shared/theme-preload.js"></script>
   <link rel="stylesheet" href="../../shared/controls.css">
@@ -17,34 +17,33 @@
 </head>
 <body>
   <div class="name-learning-runtime-root">
-    <div class="app" data-sidebar-width-scope="other">
-      <aside class="side sidebar-panel" aria-label="Namen lernen">
+    <div class="app" data-sidebar-width-scope="planning">
+      <aside class="side sidebar-panel" aria-label="Namen">
         <div class="sidebar-resize-handle" aria-hidden="true"></div>
         <div class="sidebar-header">
-          <h1 class="sidebar-title">Namen lernen</h1>
+          <h1 class="sidebar-title">Namen</h1>
           <div class="sidebar-header-actions">
             <button id="tutorialButton" class="settings-nav-btn" type="button" aria-label="Hilfe"
               title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
           </div>
         </div>
-        <section class="tool-sidebar-panel" aria-label="Lerneinstellungen">
-          <section class="sidebar-section" aria-label="Kurse">
-            <h2 class="sidebar-heading">Kurse</h2>
-            <div id="courses" class="course-list"></div>
+        <div class="sidebar-section">
+          <h2 id="course-heading" class="sidebar-heading">Kurse</h2>
+          <ul id="courses" class="sidebar-list" aria-labelledby="course-heading"></ul>
+          <section id="setup" class="sidebar-tools" aria-labelledby="mode-heading" hidden>
+            <h2 id="mode-heading" class="sidebar-heading">Lernmodus</h2>
+            <div class="mode-actions">
+              <button id="start-due" class="sidebar-row" type="button" aria-label="Fällige Karten abfragen" aria-pressed="true"><span class="app-icon" data-icon="clock" aria-hidden="true"></span><span class="sidebar-row-label">Fällige Karten</span><span id="start-due-count" class="due-count" hidden></span></button>
+              <button id="start-random" class="sidebar-row" type="button" aria-label="Zufällig üben" aria-pressed="false"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span><span class="sidebar-row-label">Zufällig üben</span></button>
+            </div>
           </section>
-          <section class="learner-search-sidebar-action" aria-label="Lernendensuche">
+          <section class="sidebar-tools" aria-labelledby="tools-heading">
+            <h2 id="tools-heading" class="sidebar-heading">Werkzeuge</h2>
             <button id="learner-search-btn" class="sidebar-row" type="button"
               aria-haspopup="dialog"><span class="app-icon" data-icon="search" aria-hidden="true"></span><span class="sidebar-row-label">Lernendensuche</span></button>
           </section>
-          <section id="setup" class="sidebar-section sidebar-mode" hidden>
-            <h2 class="sidebar-heading">Lernmodus</h2>
-            <div class="mode-actions">
-              <button id="start-due" class="mode-action sidebar-row" type="button" aria-label="Fällige Karten abfragen" aria-pressed="true"><span class="app-icon" data-icon="clock" aria-hidden="true"></span><span id="start-due-label" class="sidebar-row-label">Fällige Karten (0) abfragen</span></button>
-              <button id="start-random" class="mode-action sidebar-row" type="button" aria-label="Zufällig üben" aria-pressed="false"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span><span class="sidebar-row-label">Zufällig üben</span></button>
-            </div>
-          </section>
           <p id="status" class="sidebar-status" aria-live="polite">Lade Notendaten …</p>
-        </section>
+        </div>
       </aside>
       <main class="main" aria-live="polite">
         <button id="previous-review" class="previous-review-action" type="button" disabled
@@ -87,7 +86,7 @@
     </div>
   </div>
   <div id="course-context-menu" class="app-context-menu" role="menu" aria-label="Kursaktionen" hidden>
-    <button class="context-item" type="button" role="menuitem" data-course-context-action="hide">Aus „Namen lernen“ ausblenden</button>
+    <button class="context-item" type="button" role="menuitem" data-course-context-action="hide">Aus „Namen“ ausblenden</button>
     <button class="context-item" type="button" role="menuitem" data-course-context-action="manage-students">Teilnehmende verwalten</button>
   </div>
   <div id="sidebar-context-menu" class="app-context-menu" role="menu" aria-label="Kurslistenoptionen" hidden>

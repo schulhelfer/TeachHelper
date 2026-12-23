@@ -23,10 +23,18 @@ test('BE edits refresh existing and new assessments without persisting the draft
     let writes = 0;
     const content = document.createElement('div');
     content.id = 'grades-entry-content';
-    document.body.replaceChildren(content);
+    const sidebarGradeDistributionBtn = document.createElement('button');
+    const gradeDistributionDialog = document.createElement('dialog');
+    const gradeDistributionContent = document.createElement('div');
+    gradeDistributionDialog.append(gradeDistributionContent);
+    document.body.replaceChildren(content, sidebarGradeDistributionBtn, gradeDistributionDialog);
+    gradeDistributionDialog.show();
     const app = Object.create(GradesApp.prototype);
     Object.assign(app, {
-      refs: { gradesEntryContent: content }, selectedCourseId: 1,
+      refs: {
+        gradesEntryContent: content, sidebarGradeDistributionBtn, gradeDistributionDialog, gradeDistributionContent,
+      }, selectedCourseId: 1, currentView: 'grades', gradesSubView: 'entry',
+      gradesEntryDistributionView: 'points',
       selectedGradesEntryAssessmentId: 7,
       gradeDeficitThreshold: 5,
       store: {
@@ -37,6 +45,7 @@ test('BE edits refresh existing and new assessments without persisting the draft
         listCourses: () => [course],
         createGradeAssessmentSnapshot: () => ({ assessment, entries: savedEntries }),
         getGradeTestScaleSettings: () => null,
+        getSetting: (_key, fallback) => fallback,
         buildGradeTestScaleSnapshot: (id) => ({
           id, label: 'Aktueller Schlüssel',
           thresholds: Array.from({ length: 16 }, (_, index) => [(15 - index) / 15, 15 - index]),
@@ -58,9 +67,10 @@ test('BE edits refresh existing and new assessments without persisting the draft
       shouldShowGradeStudentPortraitPlaceholders: () => false,
       getCurrentGradeOverviewDisplaySystem: () => 'points',
       getCurrentGradeOverviewPredicateSuffixes: () => true,
-      courseAllowsGrades: () => true,
+      courseAllowsGrades: () => true, isGradesTopTabActive: () => true,
+      canAccessGradeVault: () => true, isGradeCourseLoaded: () => true,
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
-      renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {},
+      syncSegmentControlSlideStates() {},
       refreshGradeTotals() {}, renderGradePrivacyOverlay() {}, hideGradePicker() {},
       isGradeCourseMutationContextActive: () => true,
     });
@@ -70,8 +80,8 @@ test('BE edits refresh existing and new assessments without persisting the draft
       const draft = active ? app.getGradesEntryAssessmentDraft(active) : app.getGradesEntryDraft(1);
       content.replaceChildren(
         app.buildGradesTestEntryTable(course, students, active, draft),
-        app.buildGradesEntryDistributionPanel(course, students, active, draft),
       );
+      app.refreshVisibleGradesEntryDistribution();
     };
     const read = () => ({
       grades: [...content.querySelectorAll('[data-grade-test-result-student]')].map((node) => node.textContent),
@@ -81,7 +91,7 @@ test('BE edits refresh existing and new assessments without persisting the draft
       average: content.querySelector('[data-grade-test-average-result]').textContent,
       averageRatio: content.querySelector('[data-grade-test-average-ratio]').textContent,
       taskAverage: content.querySelector('[data-grade-test-average-task]').textContent,
-      distribution: content.querySelector('.grades-entry-distribution-chart').textContent.replace(/\s+/g, ' ').trim(),
+      distribution: gradeDistributionContent.querySelector('.grades-entry-distribution-chart').textContent.replace(/\s+/g, ' ').trim(),
     });
     const input = (id) => content.querySelector(`[data-grade-test-score][data-student-id="${id}"]`);
     const change = (id, value) => {

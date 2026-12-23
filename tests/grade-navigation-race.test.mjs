@@ -109,7 +109,7 @@ function createHarness() {
     },
     hideGradePicker() {},
     hideGradesTitleDatePicker() {},
-    removeGradesEntryDistributionOverlay() {},
+    closeGradesEntryAnalysisDialogs() {},
     async ensureGradeCourseLoadedNow(courseId) {
       if (Number(courseId) === 1) {
         this.loadedCourseId = 1;

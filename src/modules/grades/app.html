@@ -60,7 +60,6 @@
             </span>
           </label>
           <div id="sidebar-grade-sort-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-sort">
-            <div class="sidebar-grade-action-title">Sortierung</div>
             <div class="sidebar-grade-segment-control segment-control" role="radiogroup" aria-label="Sortierung">
               <label class="segment-control__option">
                 <input type="radio" name="sidebar-grade-name-order" data-grade-name-order="1" value="first" disabled>
@@ -72,14 +71,14 @@
                 <span>Nachname,<br>Vorname</span>
               </label>
             </div>
-            <label id="sidebar-grade-class-sort-control" class="sidebar-grade-class-sort-control" hidden>
-              <span>Nach Klassen</span>
-              <span class="settings-toggle-control">
-                <input id="sidebar-grade-class-sort-toggle" type="checkbox" role="switch" disabled>
-                <span class="settings-toggle-track" aria-hidden="true"></span>
-              </span>
-            </label>
           </div>
+          <label id="sidebar-grade-class-sort-control" class="sidebar-grade-action-section" hidden>
+            <span class="sidebar-grade-action-title">Nach Klassen sortieren</span>
+            <span class="settings-toggle-control">
+              <input id="sidebar-grade-class-sort-toggle" type="checkbox" role="switch" disabled>
+              <span class="settings-toggle-track" aria-hidden="true"></span>
+            </span>
+          </label>
           <label id="sidebar-grade-class-flair-section" class="sidebar-grade-action-section">
             <span class="sidebar-grade-action-title">Klasse einblenden</span>
             <span class="settings-toggle-control">
@@ -96,12 +95,12 @@
               <label class="segment-control__option">
                 <input type="radio" name="sidebar-grade-display-system" data-grade-display-system="1" value="points15"
                   checked disabled>
-                <span>15-00</span>
+                <span>15–00</span>
               </label>
               <label class="segment-control__option">
                 <input type="radio" name="sidebar-grade-display-system" data-grade-display-system="1" value="school"
                   disabled>
-                <span>1-6</span>
+                <span>1–6</span>
               </label>
             </div>
           </div>
@@ -145,6 +144,12 @@
             </div>
             <div id="sidebar-grade-deficit-followup-section" class="sidebar-grade-action-section">
               <button id="sidebar-grade-deficit-followup-btn" class="sidebar-row" type="button" aria-label="Nachbereitungen anzeigen" disabled><span class="app-icon" data-icon="follow-up" aria-hidden="true"></span><span class="sidebar-row-label">Nachbereitung</span></button>
+            </div>
+            <div id="sidebar-grade-distribution-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-entry-distribution" hidden>
+              <button id="sidebar-grade-distribution-btn" class="sidebar-row" type="button" aria-label="Verteilung anzeigen" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="distribution" aria-hidden="true"></span><span class="sidebar-row-label">Verteilung</span><span id="sidebar-grade-distribution-warning" class="app-icon sidebar-grade-tool-warning" data-icon="status-alert" aria-hidden="true" hidden></span></button>
+            </div>
+            <div id="sidebar-grade-afb-check-section" class="sidebar-grade-action-section" hidden>
+              <button id="sidebar-grade-afb-check-btn" class="sidebar-row" type="button" aria-label="AFB-Vorgaben anzeigen" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="afb-check" aria-hidden="true"></span><span class="sidebar-row-label">AFB-Vorgaben</span><span id="sidebar-grade-afb-check-warning" class="app-icon sidebar-grade-tool-warning" data-icon="status-alert" aria-hidden="true" hidden></span></button>
             </div>
             <div id="sidebar-grade-print-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-print">
               <button id="sidebar-grade-print-btn" class="sidebar-row" type="button" data-grade-print-overview="1"
@@ -316,6 +321,13 @@
                       </label>
                     </div>
                   </div>
+                  <label class="settings-form-row settings-toggle-row settings-inline-checkbox">
+                    <span class="settings-form-label">Erklärende Tooltips anzeigen</span>
+                    <span class="settings-toggle-control">
+                      <input id="show-explanatory-tooltips" type="checkbox" role="switch">
+                      <span class="settings-toggle-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
                   <label class="settings-form-row settings-toggle-row settings-inline-checkbox"
                     data-tutorial-anchor="grades-sidebar-visibility">
                     <span class="settings-form-label">Ausgeblendete Kurse in Randleiste anzeigen</span>
@@ -332,12 +344,16 @@
                     </span>
                   </label>
                   <label class="settings-form-row settings-toggle-row settings-inline-checkbox">
-                    <span class="settings-form-label">Modul „Namen lernen“ anzeigen</span>
+                    <span class="settings-form-label">Modul „Namen“ anzeigen</span>
                     <span class="settings-toggle-control">
                       <input id="show-name-learning-module" type="checkbox" role="switch">
                       <span class="settings-toggle-track" aria-hidden="true"></span>
                     </span>
                   </label>
+                  <div class="settings-form-row">
+                    <label class="settings-form-label" for="grade-deficit-share-warning-percent">„Verteilung“ warnt bei einem Defizitanteil über … %</label>
+                    <input id="grade-deficit-share-warning-percent" class="settings-number-input" type="number" min="0" max="100" step="1" value="30">
+                  </div>
                 </form>
               </div>
 
@@ -942,12 +958,12 @@
             <label class="segment-control__option">
               <input type="radio" name="grade-transfer-display-system"
                 data-grade-transfer-display-system="1" value="points15" checked>
-              <span>15-00</span>
+              <span>15–00</span>
             </label>
             <label class="segment-control__option">
               <input type="radio" name="grade-transfer-display-system"
                 data-grade-transfer-display-system="1" value="school">
-              <span>1-6</span>
+              <span>1–6</span>
             </label>
           </div>
         </section>
@@ -1242,6 +1258,44 @@
       </div>
       <div id="grade-deficit-followup-summary" class="grade-deficit-followup-summary"></div>
       <div id="grade-deficit-followup-list" class="grade-deficit-followup-list" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-distribution-dialog" class="app-dialog"
+    aria-labelledby="grade-distribution-dialog-title">
+    <form id="grade-distribution-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-distribution-dialog-title" class="dialog-title">Verteilung</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-distribution-dialog-close" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div class="grades-entry-distribution-toggle segment-control" role="radiogroup" aria-label="Verteilungsanzeige">
+        <label class="segment-control__option">
+          <input type="radio" name="grades-entry-distribution-view" data-grades-entry-distribution-view="1" value="points" checked>
+          <span>Notenpunkte</span>
+        </label>
+        <label class="segment-control__option">
+          <input type="radio" name="grades-entry-distribution-view" data-grades-entry-distribution-view="1" value="levels">
+          <span>Notenstufen</span>
+        </label>
+      </div>
+      <div id="grade-distribution-content"></div>
+    </form>
+  </dialog>
+
+  <dialog id="grade-afb-check-dialog" class="app-dialog"
+    aria-labelledby="grade-afb-check-dialog-title">
+    <form id="grade-afb-check-dialog-form" class="form-grid" method="dialog">
+      <div class="dialog-header">
+        <h3 id="grade-afb-check-dialog-title" class="dialog-title">Kerncurriculare AFB-Vorgaben</h3>
+        <div class="dialog-actions-top app-action-group">
+          <button type="button" id="grade-afb-check-dialog-close" class="ghost dialog-icon-button app-action-icon"
+            aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <div id="grade-afb-check-content"></div>
     </form>
   </dialog>
 

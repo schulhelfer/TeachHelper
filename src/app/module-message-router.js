@@ -126,7 +126,7 @@ export function createModuleMessageRouter({
     }
     if (data.type === SIDEBAR_WIDTH_REQUEST_EVENT || data.type === SIDEBAR_WIDTH_COMMIT_EVENT) {
       const scope = normalizeSidebarScope(data.detail);
-      const expectedScope = role === 'planning' || role === 'grades'
+      const expectedScope = role === 'planning' || role === 'grades' || role === 'nameLearning'
         ? SIDEBAR_WIDTH_SCOPE_PLANNING
         : SIDEBAR_WIDTH_SCOPE_OTHER;
       if (scope !== expectedScope) return false;

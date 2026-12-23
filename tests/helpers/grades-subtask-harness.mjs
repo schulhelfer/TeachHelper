@@ -34,7 +34,7 @@ export async function createSubtaskHarness() {
     getGradeInputRoot: () => content, isGradeCourseNavigationEventBlocked: () => false,
     updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {}, refreshGradeTotals() {},
     renderGradePrivacyOverlay() {}, refreshVisibleGradesEntryDistribution() {},
-    renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {},
+    syncSegmentControlSlideStates() {},
     updateGradesEntryTableStickyScrollbar() {}, hideGradePicker() {}, openDialog() {}, closeDialog() {},
     isGradeCourseMutationContextActive: () => true, showConfirmMessage: async () => true,
   });

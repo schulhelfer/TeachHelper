@@ -23,12 +23,14 @@ const {
   computeModuleWindowPlacement,
   getModuleWindowName,
   isTearOffTab,
+  openModuleWindow,
+  readModuleWindowLessonTimes,
   readModuleWindowRequest,
 } = await import(moduleWindowUrl);
-test('nur datenbankfreie Werkzeuge lassen sich ausklinken', () => {
+test('nur Werkzeuge ohne Datenbankzwang lassen sich ausklinken', () => {
   assert.deepEqual(
     [...TEAR_OFF_TABS].sort(),
-    ['groups', 'qr', 'random-picker', 'work-phase'],
+    ['groups', 'nachschreiber', 'qr', 'random-picker', 'work-phase'],
   );
   for (const tab of ['grades', 'planning', 'seatplan', 'name-learning']) {
     assert.equal(isTearOffTab(tab), false, `${tab} darf nicht ausklinkbar sein`);
@@ -72,6 +74,66 @@ test('die Fenster-URL bleibt im App-Scope und traegt beide Parameter', () => {
   assert.equal(url.searchParams.get('tab'), 'work-phase');
   assert.equal(url.searchParams.get('window'), 'module');
   assert.equal(getModuleWindowName('work-phase'), 'teachhelper-tab-work-phase');
+});
+
+test('nur das Nachschreiber-Fenster erhaelt gueltige Unterrichtszeiten', () => {
+  const lessonTimes = [
+    { lesson: 1, start: '08:10', end: '08:55' },
+    { lesson: 2, start: '', end: '' },
+    { lesson: 3, start: '10:05', end: '10:50' },
+  ];
+  const read = (url) => readModuleWindowLessonTimes(new URL(url));
+  const base = 'https://example.test/app/';
+  assert.deepEqual(read(buildModuleWindowUrl('nachschreiber', base, { lessonTimes })), [lessonTimes[0], lessonTimes[2]]);
+  assert.deepEqual(read(buildModuleWindowUrl('nachschreiber', base)), []);
+  assert.equal(new URL(buildModuleWindowUrl('qr', base, { lessonTimes })).searchParams.has('lesson-times'), false);
+  assert.deepEqual(read(`${base}?tab=nachschreiber&window=module&lesson-times=0-08:00-08:45,1-09:00-08:00,2-25:00-26:00,x`), []);
+  assert.deepEqual(read(`${base}?tab=nachschreiber&lesson-times=1-08:10-08:55`), []);
+});
+
+function createWindowHarness() {
+  const windows = new Map();
+  const windowRef = {
+    location: { href: 'https://example.test/app/' },
+    screen: { availLeft: 0, availTop: 0, availWidth: 1920, availHeight: 1080 },
+    open(url, name) {
+      if (!windows.has(name)) {
+        const opened = { location: new URL('about:blank'), loads: 0, focused: 0, focus() { this.focused += 1; } };
+        opened.load = (target) => {
+          opened.loads += 1;
+          opened.location = Object.assign(new URL(target), { replace: opened.load });
+        };
+        opened.location.replace = opened.load;
+        windows.set(name, opened);
+      }
+      const opened = windows.get(name);
+      if (url) opened.load(url);
+      return opened;
+    },
+  };
+  return windowRef;
+}
+
+test('erneutes Ausklinken holt das offene Fenster nach vorn, ohne es neu zu laden', () => {
+  const windowRef = createWindowHarness();
+  const lessonTimes = [{ lesson: 1, start: '08:10', end: '08:55' }];
+  const first = openModuleWindow('nachschreiber', { lessonTimes, windowRef });
+  assert.equal(first.loads, 1);
+  assert.deepEqual(readModuleWindowLessonTimes(first.location), lessonTimes);
+
+  const second = openModuleWindow('nachschreiber', { lessonTimes: [], windowRef });
+  assert.equal(second, first);
+  assert.equal(second.loads, 1);
+  assert.equal(second.focused, 2);
+
+  const other = openModuleWindow('qr', { windowRef });
+  assert.notEqual(other, first);
+  assert.equal(readModuleWindowRequest(other.location).tab, 'qr');
+});
+
+test('ein blockiertes Fenster meldet keinen Erfolg', () => {
+  const windowRef = { ...createWindowHarness(), open: () => null };
+  assert.equal(openModuleWindow('nachschreiber', { windowRef }), null);
 });
 
 const SIDEBAR_STACK_BREAKPOINT = 980;

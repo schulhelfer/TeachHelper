@@ -121,7 +121,7 @@ export function createGradesTutorialDefinition(context = {}) {
       ),
       gradesStep(
         'Teilnehmende verwalten',
-        'Importiere eine CSV-Liste oder füge Personen einzeln hinzu. Hier hinterlegst du auch Fotos, aus denen später das Modul „Namen lernen“ seine Karten bildet.',
+        'Importiere eine CSV-Liste oder füge Personen einzeln hinzu. Hier hinterlegst du auch Fotos, aus denen später das Modul „Namen“ seine Karten bildet.',
         '[data-tutorial-anchor="grades-students-dialog"]',
         'gradesStudents',
         'right'
@@ -138,29 +138,29 @@ export function createGradesTutorialDefinition(context = {}) {
       ),
       gradesStep(
         'Angaben zur Leistung',
-        'In dieser Spalte stehen alle Angaben zur Leistung. Über das Kursfeld ganz oben ordnest du sie bei Bedarf einem anderen Kurs zu.',
+        'Der Knopf „Optionen“ oben rechts blendet diese Seitenleiste ein und aus. Hier stehen alle weiteren Angaben zur Leistung. Über das Kursfeld ganz oben ordnest du sie bei Bedarf einem anderen Kurs zu.',
         '[data-tutorial-anchor="grades-entry-config"]',
-        'gradesEntry',
-        'right',
+        'gradesEntryOptions',
+        'left',
         { skipIfMissing: true }
       ),
       gradesStep(
         'Leistung benennen',
         'Vergib einen eindeutigen Titel. Er erscheint später als Spaltenkopf in der Übersicht und im Ausdruck.',
         '[data-tutorial-anchor="grades-entry-title"]',
-        'gradesEntry'
+        'gradesEntryOptions'
       ),
       gradesStep(
         'Modus wählen',
         'Der Modus passt die Eingabefelder an: „Einzelnote“ für eine fertige Note, „Bewertungseinheiten“ für erreichte Punkte, „Vorkommnis“ für etwas ohne Note, zum Beispiel fehlende Hausaufgaben.',
         '[data-tutorial-anchor="grades-entry-mode"]',
-        'gradesEntry'
+        'gradesEntryOptions'
       ),
       gradesStep(
         'Leistung einordnen',
         'Halbjahr, Kategorie und Gewichtung entscheiden, wo die Leistung in der Struktur landet und wie stark sie zählt.',
         '[data-tutorial-anchor="grades-entry-assignment"]',
-        'gradesEntry'
+        'gradesEntryOptions'
       ),
       gradesStep(
         'Vorkommnisse vorbereiten',
@@ -179,10 +179,10 @@ export function createGradesTutorialDefinition(context = {}) {
       ),
       gradesStep(
         'Verteilung prüfen',
-        'Häufigkeiten, Durchschnitt und Defizitanteil zeigen dir noch vor dem Speichern, ob die Bewertung insgesamt plausibel ist.',
+        'Dieses Werkzeug zeigt dir noch vor dem Speichern Häufigkeiten und Defizitanteil. So siehst du, ob die Bewertung insgesamt plausibel ist.',
         '[data-tutorial-anchor="grades-entry-distribution"]',
         'gradesEntry',
-        'left'
+        'right'
       ),
       gradesStep(
         'Erwartungshorizont erstellen',
@@ -290,8 +290,8 @@ export function createGradesTutorialDefinition(context = {}) {
         'right'
       ),
       gradesStep(
-        'Fotos und Namen lernen',
-        'Diese beiden Schalter zeigen Fotos in den Listen und schalten das Modul „Namen lernen“ frei. Ohne sie bleibt der Reiter „Namen lernen“ ausgeblendet.',
+        'Fotos und Modul „Namen“',
+        'Diese beiden Schalter zeigen Fotos in den Listen und schalten das Modul „Namen“ frei. Ohne sie bleibt der Reiter „Namen“ ausgeblendet.',
         ['#show-grade-student-portraits', '#settings-tab-display'],
         'gradesPortraits',
         'right',

@@ -63,7 +63,7 @@ test('sidebar broadcasts use adapter scopes and disposal stops late work', (t) =
     });
   }
   registry.broadcast({ type: 'layout' }, (adapter) => adapter.sidebarScope === 'planning');
-  assert.deepEqual(messages, [['grades', 'layout'], ['planning', 'layout']]);
+  assert.deepEqual(messages, [['name-learning', 'layout'], ['grades', 'layout'], ['planning', 'layout']]);
   registry.dispose();
   registry.dispose();
   registry.broadcast({ type: 'late' });
@@ -74,7 +74,7 @@ test('sidebar broadcasts use adapter scopes and disposal stops late work', (t) =
     adapter.applyShellLayout({});
     adapter.dispose();
   }
-  assert.equal(messages.length, 2);
+  assert.equal(messages.length, 3);
   assert.deepEqual(calls, registry.list().map(({ id }) => ['dispose', id]));
 });
 

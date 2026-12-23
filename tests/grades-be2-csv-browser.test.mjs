@@ -83,7 +83,7 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
     const app = Object.create(GradesApp.prototype);
     Object.assign(app, {
       store: api.data, workspaceClient: api, selectedCourseId: courseId, selectedGradesEntryAssessmentId: assessmentId,
-      currentView: 'grades', gradesSubView: 'entry', shellTabContext: 'grades', gradeDeficitThreshold: 5, skippedGradeEntries: new Set(),
+      currentView: 'grades', gradesSubView: 'entry', gradesEntryOptionsOpen: { docked: true, floating: false }, shellTabContext: 'grades', gradeDeficitThreshold: 5, skippedGradeEntries: new Set(),
       refs: {
         gradesEntryPanel: panel, gradesEntryContent: content, sidebarGradeBe2ImportBtn: button,
         gradeBe2ImportDialog: dialog, gradeBe2ImportForm: form, gradeBe2ImportFile: fileInput,
@@ -96,7 +96,7 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
       confirmGradesEntryAssessmentDestructiveChanges: async () => true,
       showInfoMessage: async (message) => { messages.push(message); },
       notifyParentToast() {}, updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
-      renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {}, hideGradePicker() {},
+      syncSegmentControlSlideStates() {}, hideGradePicker() {},
       hideGradePrivacyOverlay() {}, hideGradesTitleDatePicker() {}, shouldShowGradeStudentPortraitPlaceholders: () => false,
       getGradeStudentPortraitUrl: () => '', updateGradesEntryTableStickyScrollbar() {}, bindGradesEntryTableScrollSync() {},
       openGradesOverviewForCourse: () => true, showGradeDeficitFollowUpsAfterSave() {},

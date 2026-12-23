@@ -74,6 +74,7 @@ test('the fourth picker sidebar step controls duration and stays locked during a
     const minimum = [durationMs, increase.disabled, decrease.disabled];
     change('');
     const empty = [durationMs, input.value];
+    change('3');
     fail = true;
     let rejected = false;
     try { await controller.start(); } catch { rejected = true; }
@@ -93,7 +94,7 @@ test('the fourth picker sidebar step controls duration and stays locked during a
   assert.equal(result.restored, '4');
   assert.deepEqual(result.maximum, [10000, true, false]);
   assert.deepEqual(result.minimum, [1000, false, true]);
-  assert.deepEqual(result.empty, [3000, '3']);
+  assert.deepEqual(result.empty, [1000, '1']);
   assert.equal(result.recovered, true);
   assert.equal(result.disposedDuration, 3000);
 });
@@ -318,7 +319,7 @@ test('the random picker preserves its cards, controls, conditions, and callbacks
   ]);
   assert.equal(result.finalResult.text, 'Ida I');
   assert.equal(result.finalResult.final, true);
-  assert.ok(Math.abs(result.finalResult.duration - 3000) < 0.001);
+  assert.ok(Math.abs(result.finalResult.duration - 1000) < 0.001);
   assert.deepEqual(result.runningSnapshot, {
     active: true,
     startDisabled: true,
@@ -334,7 +335,7 @@ test('the random picker preserves its cards, controls, conditions, and callbacks
   assert.equal(result.spinResult.collapsedDisabled, false);
   assert.equal(result.spinResult.collapsedText, '✨');
   assert.equal(result.spinResult.active, false);
-  assert.ok(Math.abs(result.spinResult.duration - 3000) < 0.001);
+  assert.ok(Math.abs(result.spinResult.duration - 1000) < 0.001);
   assert.deepEqual(result.secondSpinResult, {
     weights: [0, 0, 0],
     winner: 'Emil E',

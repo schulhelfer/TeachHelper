@@ -53,7 +53,7 @@ function createHarness() {
     clearPrivacyFocusedGradeStudent() {}, clearPendingGradesOverviewAutoScroll() {},
     markGradesEntryDraftDirty() { this.gradesEntryDraftDirty = true; },
     clearGradesEntryDraftDirty() { this.gradesEntryDraftDirty = false; },
-    renderViewState() {}, renderSidebarCourseList() {}, renderGradesView() {},
+    renderViewState() {}, renderSidebarCourseList() {}, renderGradesView() {}, focusGradesEntryTitle() {},
   };
   return harness;
 }

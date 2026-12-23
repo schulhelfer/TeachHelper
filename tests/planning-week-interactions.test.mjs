@@ -61,7 +61,7 @@ test('empty planning slots recognize a double press even if the table DOM is rep
   assert.equal(secondEvent.calls.stopPropagation, 1);
 });
 
-test('a long topic only scales down its own lesson block to the 70 percent minimum', () => {
+test('a long topic only scales down its own lesson block to the 45 percent minimum', () => {
   const createBlock = ({ availableHeight, contentHeight }) => {
     const properties = new Map();
     const topicContent = { scrollHeight: contentHeight };
@@ -81,6 +81,6 @@ test('a long topic only scales down its own lesson block to the 70 percent minim
   syncWeekLessonBlockTopicScale.call({}, longTopicBlock);
   syncWeekLessonBlockTopicScale.call({}, fittingTopicBlock);
 
-  assert.equal(longTopicBlock.scale(), '0.70');
+  assert.equal(longTopicBlock.scale(), '0.45');
   assert.equal(fittingTopicBlock.scale(), '1.00');
 });

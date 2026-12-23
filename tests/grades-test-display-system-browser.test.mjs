@@ -28,7 +28,7 @@ test('BE-Notensystem bleibt je Leistung gespeichert und unabhängig von der Übe
     Object.assign(app, {
       store: api.data, refs: { gradesEntryPanel: document.createElement('div'), gradesEntryContent: content },
       selectedCourseId: courseId, selectedGradesEntryAssessmentId: firstId,
-      gradesSubView: 'entry', currentView: 'grades', gradeOverviewDisplaySystem: 'points15',
+      gradesSubView: 'entry', gradesEntryOptionsOpen: { docked: true, floating: false }, currentView: 'grades', gradeOverviewDisplaySystem: 'points15',
       gradeOverviewPredicateSuffixes: true,
       getGradeCourseRevision: () => 1,
       isGradeCourseMutationContextActive: () => true,
@@ -38,7 +38,7 @@ test('BE-Notensystem bleibt je Leistung gespeichert und unabhängig von der Übe
       getGradeStudentDisplayName: () => 'Testperson',
       getGradeStudentPortraitUrl: () => '', shouldShowGradeStudentPortraitPlaceholders: () => false,
       hideGradesTitleDatePicker() {}, hideGradePrivacyOverlay() {}, hideGradePicker() {},
-      renderGradesEntryDistributionOverlay() {}, bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
+      bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
       runAfterSegmentControlSlide: (event, callback) => callback(),
       confirmGradesEntryAssessmentDestructiveChanges: async () => true,

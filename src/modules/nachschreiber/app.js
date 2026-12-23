@@ -54,8 +54,8 @@ function buildTeacherNotice(date, { makeupLessons }, students, { firstName }) {
   const multiple = students.length > 1;
   const work = multiple ? 'versäumte schriftliche Arbeiten' : 'eine versäumte schriftliche Arbeit';
   const action = multiple
-    ? 'die genannten Prüflinge zum vorgeschlagenen Termin ihre Arbeiten nachschreiben'
-    : `${noticeStudentName(students[0], false)} in dieser Stunde die Arbeit nachschreibt`;
+    ? `${germanListFormat.format(students.map((student) => noticeStudentName(student, true)))} zum vorgeschlagenen Termin ihre Arbeiten nachschreiben`
+    : `${noticeStudentName(students[0], false)} dann die Arbeit nachschreibt`;
   return [
     'Hallo [Lehrkraftname],',
     `am ${date}, würde ich gerne ${formatNoticeStudents(students)} in der ${formatLessonPhrase(makeupLessons)} ${work} nachschreiben lassen.`,
@@ -65,9 +65,8 @@ function buildTeacherNotice(date, { makeupLessons }, students, { firstName }) {
   ].join('\n');
 }
 
-function buildSupervisionRequest(date, { teacher, groups, makeupLessons, source }, students, { firstName: senderFirstName }) {
+function buildSupervisionRequest(date, { teacher, groups, makeupLessons }, students, { firstName: senderFirstName }) {
   const firstName = teacher.split(/\s+/, 1)[0] || '[Lehrkraftname]';
-  const group = source === 'pdf' ? `Deinem Kurs „${groups}“, für den` : `Deiner Lerngruppe „${groups}“, für die`;
   const multiple = students.length > 1;
   const studentList = formatNoticeStudents(students);
   const work = multiple ? 'versäumte schriftliche Arbeiten' : 'eine versäumte schriftliche Arbeit';
@@ -75,7 +74,7 @@ function buildSupervisionRequest(date, { teacher, groups, makeupLessons, source 
   return [
     `Hallo ${firstName},`,
     `am ${date}, würde ich gerne in der ${formatLessonPhrase(makeupLessons)} ${work} nachschreiben lassen.`,
-    `Wäre es möglich, dass ${studentList} unter Deiner Aufsicht zusammen mit ${group} Du zu diesem Termin eine schriftliche Arbeit angesetzt hast, ${action}?`,
+    `Wäre es möglich, dass ${studentList} unter Deiner Aufsicht zusammen mit Deiner Lerngruppe „${groups}“, für die Du zu diesem Termin eine schriftliche Arbeit angesetzt hast, ${action}?`,
     'Viele Grüße',
     senderFirstName || '[Vorname]',
   ].join('\n');
@@ -102,16 +101,13 @@ function buildStudentNotice(date, { teacher, makeupLessons, fullyCoveredByFreePe
   ];
   if (!fullyCoveredByFreePeriods) {
     paragraphs.push(multiple
-      ? 'Die Lehrkräfte, bei denen Ihr zu diesem Zeitpunkt regulär Unterricht hättet, habe ich bereits informiert. Dennoch würde ich Euch bitten, Eure jeweiligen Lehrkräfte auch selbst über Euren Nachschreibtermin in Kenntnis zu setzen.'
-      : 'Die Lehrkraft, bei der Du zu diesem Zeitpunkt regulär Unterricht hättest, habe ich bereits informiert. Dennoch würde ich Dich bitten, sie auch selbst über Deinen Nachschreibtermin in Kenntnis zu setzen.');
+      ? 'Die Lehrkräfte, bei denen Ihr zu diesem Zeitpunkt regulär Unterricht hättet, habe ich bereits informiert.'
+      : 'Die Lehrkraft, bei der Du zu diesem Zeitpunkt regulär Unterricht hättest, habe ich bereits informiert.');
   }
   const appointment = multiple ? 'Euer Nachschreibtermin' : 'Dein Nachschreibtermin';
-  const excuse = 'in der Sekundarstufe I (Jahrgänge 5–10) eine schriftliche Entschuldigung bzw. in der Sekundarstufe II (Jahrgänge 11–13) eine ärztliche Bescheinigung';
   paragraphs.push(
     `${appointment}:\n\n- Datum: ${date}\n- Raum: [XXX]\n- Zeit: ${lesson}`,
-    multiple
-      ? `Bitte denkt daran, dass Ihr ${excuse} vorlegen müsst, um nachschreiben zu können.`
-      : `Bitte denk daran, dass Du ${excuse} vorlegen musst, um nachschreiben zu können.`,
+    `Bitte ${multiple ? 'denkt' : 'denk'} daran, dass man für die Fehlzeit in der Sekundarstufe I (Jahrgänge 5–10) beim Klassenleitungsteam eine schriftliche Entschuldigung bzw. in der Sekundarstufe II (Jahrgänge 11–13) eine ärztliche Bescheinigung vorlegen muss, um nachschreiben zu können.`,
     `Viele Grüße\n${signature}`,
   );
   return paragraphs.join('\n\n');
@@ -234,6 +230,10 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
     if (draftContext !== context) return;
     draftPending = !updated;
     renderDraftControls(workspace.operations.getNachschreiberWorkSession());
+  }
+
+  function hasDraftWithoutDatabase() {
+    return !draftContext && normalizeNachschreiberDraft(tutorialDemo?.previousDraft ?? readDraft()) !== null;
   }
 
   function hasUnsavedDraft() {
@@ -830,6 +830,7 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
     name.className = 'nachschreiber-file-name';
     name.textContent = fileName;
     name.title = fileName;
+    name.dataset.appTooltipKind = 'info';
     const warning = doc.createElement('span');
     warning.className = 'nachschreiber-file-age nachschreiber-source-age';
     warning.textContent = `Älterer Klausurenplan · importiert am ${importedOn.split('-').reverse().join('.')}`;
@@ -936,6 +937,7 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
       const row = doc.createElement('tr');
       if (exam.ownExamCount >= WEEKLY_EXAM_WARNING_THRESHOLD) row.classList.add('nachschreiber-weekly-exam-warning');
       if (exam.fileName) row.title = exam.fileName;
+      row.dataset.appTooltipKind = 'info';
       const weekday = WEEKDAYS[new Date(`${exam.date}T00:00:00Z`).getUTCDay()];
       const calendarDate = exam.date.split('-').reverse().join('.');
       const date = `${weekday}, ${calendarDate}`;
@@ -1110,9 +1112,9 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
     refreshDraftWorkspace();
   }, { signal });
   view.addEventListener('beforeunload', (event) => {
-    if (!draftPending) return;
-    persistDraft();
-    if (draftContext?.workspace.operations.getNachschreiberWorkSession()?.dirty) {
+    if (draftPending) persistDraft();
+    else if (draftContext) return;
+    if (hasDraftWithoutDatabase() || draftContext?.workspace.operations.getNachschreiberWorkSession()?.dirty) {
       event.preventDefault();
       event.returnValue = '';
     }

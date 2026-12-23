@@ -98,7 +98,7 @@ export function createShellController({
   }
 
   function getSidebarWidthScope(tab = getActiveTab()) {
-    return tab === TAB_PLANNING || tab === TAB_GRADES
+    return tab === TAB_PLANNING || tab === TAB_GRADES || tab === TAB_NAME_LEARNING
       ? 'planning'
       : 'other';
   }
@@ -161,6 +161,7 @@ export function createShellController({
       controlState.collapsed
     );
     els.sidebarManualSaveBtn.title = controlState.title;
+    els.sidebarManualSaveBtn.dataset.appTooltipKind = controlState.hasChanges ? 'help' : 'info';
     els.sidebarManualSaveBtn.setAttribute('aria-label', controlState.ariaLabel);
   }
 
@@ -169,6 +170,7 @@ export function createShellController({
     const controlState = workspaceStatus.getVaultControlState();
     const locked = controlState.locked;
     els.tabGradesUnlock.innerHTML = locked ? GRADE_VAULT_LOCKED_ICON : GRADE_VAULT_UNLOCKED_ICON;
+    els.tabGradesUnlock.dataset.appTooltipKind = controlState.canRequest ? 'help' : 'info';
     els.tabGradesUnlock.title = controlState.canRequest
       ? controlState.actionLabel
       : controlState.label;

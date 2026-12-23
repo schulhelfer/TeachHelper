@@ -219,6 +219,7 @@ export function createHelpVisual(articleItem, { doc = document } = {}) {
     toggle.disabled = true;
     toggle.setAttribute('aria-label', 'Animation bei reduzierter Bewegung deaktiviert');
     toggle.dataset.tooltip = 'Reduzierte Bewegung aktiv';
+    toggle.dataset.appTooltipKind = 'info';
   } else {
     syncToggle();
   }

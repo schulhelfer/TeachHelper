@@ -61,7 +61,7 @@ const MODULE_INTROS = {
     target: (nodes) => nodes.tabQr,
   },
   [TAB_NAME_LEARNING]: {
-    title: 'Namen lernen',
+    title: 'Namen',
     copy: 'Hier werden Namen mit Karteikarten aus den Fotos des Notenmoduls geübt.',
     target: (nodes) => nodes.tabNameLearning,
   },

@@ -45,7 +45,7 @@ test('BE subtasks preserve existing results, edit independently, collapse and pe
       getGradeInputRoot: () => content, isGradeCourseNavigationEventBlocked: () => false,
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {}, refreshGradeTotals() {},
       renderGradePrivacyOverlay() {}, refreshVisibleGradesEntryDistribution() {},
-      renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {},
+      syncSegmentControlSlideStates() {},
       updateGradesEntryTableStickyScrollbar() {}, hideGradePicker() {},
       isGradeCourseMutationContextActive: () => true,
       showConfirmMessage: async () => true,
@@ -445,7 +445,7 @@ test('BE mask colours only the sum for whole-task follow-up and only flagged par
       getGradeInputRoot: () => content, isGradeCourseNavigationEventBlocked: () => false,
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {}, refreshGradeTotals() {},
       renderGradePrivacyOverlay() {}, refreshVisibleGradesEntryDistribution() {},
-      renderGradesEntryDistributionOverlay() {}, syncSegmentControlSlideStates() {},
+      syncSegmentControlSlideStates() {},
       updateGradesEntryTableStickyScrollbar() {}, hideGradePicker() {},
     });
     const snapshot = () => {

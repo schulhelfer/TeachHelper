@@ -3,7 +3,7 @@ export const MODULE_LABELS = {
   grades: 'Noten',
   planning: 'Planung',
   seatplan: 'Sitzplan',
-  'name-learning': 'Namen lernen',
+  'name-learning': 'Namen',
   groups: 'Gruppen',
   'random-picker': 'Picker',
   'work-phase': 'Arbeitsphase',
@@ -82,7 +82,7 @@ const ARTICLE_GUIDANCE = {
     relatedArticleIds: ['seatplan-create', 'groups-create'],
   },
   'name-learning-practice': {
-    steps: ['Im Notenbereich Lernende und Fotos vervollständigen.', 'Im Namenlernen einen oder mehrere Kurse auswählen.', 'Fällige oder zufällige Karten starten und Antworten als gewusst oder unsicher markieren.'],
+    steps: ['Im Notenbereich Lernende und Fotos vervollständigen.', 'Im Modul „Namen“ einen oder mehrere Kurse auswählen.', 'Fällige oder zufällige Karten starten und Antworten als gewusst oder unsicher markieren.'],
     relatedArticleIds: ['grades-start', 'random-picker'],
   },
   'groups-create': {
@@ -138,7 +138,7 @@ const ARTICLE_GUIDANCE = {
     relatedArticleIds: ['seatplan-create', 'seatplan-room'],
   },
   'name-learning-photos': {
-    steps: ['Im Notenbereich die passende Kursliste öffnen.', 'Porträts für die Lernenden ergänzen oder korrigieren.', 'Zum Namenlernen wechseln und die Karteikartenansicht prüfen.'],
+    steps: ['Im Notenbereich die passende Kursliste öffnen.', 'Porträts für die Lernenden ergänzen oder korrigieren.', 'Zum Modul „Namen“ wechseln und die Karteikartenansicht prüfen.'],
     relatedArticleIds: ['grades-start', 'name-learning-practice'],
   },
   'name-learning-modes': {
@@ -225,8 +225,9 @@ export const HELP_ARTICLES = [
     { title: 'Grundsatz', text: 'Arbeite mit einer verbundenen Datenbankdatei und wähle zusätzlich einen Backup-Ordner. TeachHelper kann dort aktuelle Sicherungen ablegen, bevor sensible Änderungen oder ein Tutorial gestartet werden.' },
     { title: 'Gute Routine', text: 'Prüfe regelmäßig den Speicherort und bewahre Sicherungen getrennt vom Arbeitsgerät auf. Eine Sicherung ersetzt nicht die Datenbankdatei, sondern ergänzt sie als Wiederherstellungspunkt.' },
   ]),
-  article('settings-theme', 'allgemein', 'Einstellungen und Darstellung', 'Darstellung, Bedienung und modulübergreifende Einstellungen anpassen.', ['einstellungen', 'darstellung', 'hell', 'dunkel', 'sidebar', 'seitenleiste'], [
+  article('settings-theme', 'allgemein', 'Einstellungen und Darstellung', 'Darstellung, Bedienung und modulübergreifende Einstellungen anpassen.', ['einstellungen', 'darstellung', 'hell', 'dunkel', 'sidebar', 'seitenleiste', 'tooltip', 'tooltips', 'hinweise'], [
     { title: 'Darstellung', text: 'Die Einstellungen für helles, dunkles oder systemabhängiges Design gelten für ganz TeachHelper. Änderungen an der Breite der Seitenleiste betreffen die passende Arbeitsansicht und bleiben beim Wechsel erhalten.' },
+    { title: 'Tooltips', text: 'Mit „Erklärende Tooltips anzeigen“ blendest du in den Einstellungen unter „Anzeige“ Tooltips aus, die nur Funktionen beschreiben. Angaben wie die nicht gerundete Note oder der Grund für eine Sperre erscheinen weiterhin. Der Schalter wirkt sofort in allen Modulen auf diesem Gerät.' },
     { title: 'Orientierung', text: 'Die Modulreiter oben wechseln die Arbeitsbereiche. Auf schmalen Ansichten erscheinen weniger häufig genutzte Bereiche im Menü „Weitere Tools“. Das Hilfe-Symbol bietet immer Tutorial und Hilfe an.' },
   ]),
   article('grades-start', 'grades', 'Notenkurse und Lernende einrichten', 'Kurse anlegen, Lernende pflegen und die Grundlage für die Notenverwaltung schaffen.', ['noten', 'kurs', 'lernfamilie', 'schueler', 'schüler', 'teilnehmende'], [
@@ -235,7 +236,7 @@ export const HELP_ARTICLES = [
   ]),
   article('grades-entry', 'grades', 'Leistungen erfassen und auswerten', 'Bewertungen konfigurieren, eintragen und in der Übersicht kontrollieren.', ['leistung', 'bewertung', 'punkte', 'note', 'noteneingabe', 'verteilung'], [
     { title: 'Eintrag vorbereiten', text: 'Wähle im Kurs eine Bewertungsart und vergib einen aussagekräftigen Titel. Die Struktur legt fest, wie einzelne Leistungen in Teil- und Gesamtnoten einfließen.' },
-    { title: 'Ergebnisse prüfen', text: 'Nach der Eingabe zeigt die Übersicht Werte, Gewichtungen und Verteilungen. Kontrolliere Ausreißer und fehlende Werte vor dem Speichern; Korrekturen gehören in den jeweiligen Leistungseintrag.' },
+    { title: 'Ergebnisse prüfen', text: 'Nach der Eingabe zeigt die Übersicht Werte, Gewichtungen und Verteilungen. Kontrolliere Ausreißer und fehlende Werte vor dem Speichern; Korrekturen gehören in den jeweiligen Leistungseintrag. Schon während der Eingabe zeigt „Verteilung“ unter „Werkzeuge“ Häufigkeiten und Defizitanteil. Ein Warnsymbol an der Zeile bedeutet, dass der Defizitanteil zu hoch ist. Die Grenze von 30 % änderst du in den Einstellungen unter „Anzeige“.' },
   ]),
   article('grades-protection', 'grades', 'Schutz sensibler Notendaten', 'Passwortschutz, Privatsphäre und Sicherung der Notendaten.', ['passwort', 'schutz', 'datenschutz', 'privacy', 'verschluesselung', 'backup'], [
     { title: 'Umfang der Verschlüsselung', text: 'Notendaten und zugehörige Daten im Notenmodul werden immer verschlüsselt. Beim ersten Öffnen legst du dafür ein Passwort fest. Es lässt sich nicht wiederherstellen: Ohne Passwort sind die Notendaten verloren. Andere Inhalte der Datenbank, etwa die Planung, werden nicht verschlüsselt. Ältere, unverschlüsselte Kopien und Backups bleiben lesbar, bis du sie löschst.' },
@@ -317,7 +318,7 @@ export const HELP_ARTICLES = [
   ]),
   article('name-learning-photos', 'name-learning', 'Fotos für das Namenlernen vorbereiten', 'Porträts und Namen aus dem Notenbereich für Karteikarten nutzbar machen.', ['foto', 'portrait', 'porträt', 'bild', 'namen', 'lernfamilie'], [
     { title: 'Daten pflegen', text: 'Öffne den passenden Notenkurs und kontrolliere Schreibweise der Namen. Ergänze geeignete Porträts nur dort, wo ihre Nutzung abgesprochen und zulässig ist.' },
-    { title: 'Karteikarten prüfen', text: 'Wechsle danach zum Namenlernen und kontrolliere die Kartenansicht. Unklare oder fehlende Bilder sollten vor einer Übungsrunde korrigiert werden.' },
+    { title: 'Karteikarten prüfen', text: 'Wechsle danach zum Modul „Namen“ und kontrolliere die Kartenansicht. Unklare oder fehlende Bilder sollten vor einer Übungsrunde korrigiert werden.' },
   ]),
   article('name-learning-modes', 'name-learning', 'Übungsmodi beim Namenlernen', 'Fällige und zufällige Karten passend zur eigenen Übungsroutine einsetzen.', ['uebung', 'übung', 'faellig', 'fällig', 'zufall', 'karteikarte', 'wiederholung'], [
     { title: 'Fällige Karten', text: 'Dieser Modus konzentriert sich auf Namen, die wiederholt werden sollen. Er eignet sich für kurze, regelmäßige Übungsphasen.' },
@@ -398,7 +399,7 @@ export const HELP_ARTICLES = [
   ], { tags: ['Kursauswahl', 'Fälligkeiten', 'Fortschritt'], steps: ['Die gewünschten Kurse auswählen.', 'Fällige oder zufällige Karten passend zur Situation starten.', 'Nach jeder Antwort die Rückmeldung setzen und die nächste Karte öffnen.'], relatedArticleIds: ['name-learning-practice', 'name-learning-modes', 'name-learning-photos'] }),
   article('name-learning-photo-privacy', 'name-learning', 'Porträts fürs Namenlernen verantwortungsvoll einsetzen', 'Bilddaten nur mit passender Grundlage verwenden und verständlich für die Übung vorbereiten.', ['portrait', 'porträt', 'foto', 'datenschutz', 'einwilligung', 'lernende'], [
     { title: 'Geeignete Bilder', text: 'Nutze nur Porträts, deren Verwendung abgesprochen und zulässig ist. Ein klar erkennbares, aktuelles Bild unterstützt das Lernen besser als ein unpassender Ausschnitt.' },
-    { title: 'Vor der Übung prüfen', text: 'Kontrolliere die Zuordnung von Name und Bild im Notenkurs. Fehlende oder unklare Porträts werden im Namenlernen nicht durch echte Daten ersetzt.' },
+    { title: 'Vor der Übung prüfen', text: 'Kontrolliere die Zuordnung von Name und Bild im Notenkurs. Fehlende oder unklare Porträts werden im Modul „Namen“ nicht durch echte Daten ersetzt.' },
   ], { tags: ['Porträts', 'Datenschutz', 'Zuordnung'], steps: ['Die Kursliste im Notenbereich öffnen.', 'Bild und Namenszuordnung prüfen oder korrigieren.', 'Die Karteikartenansicht erst danach für die Übung verwenden.'], relatedArticleIds: ['name-learning-photos', 'grades-protection', 'name-learning-practice'] }),
   article('groups-conditions-performance', 'groups', 'Bedingungen, Leistungsklassen und Partnerwünsche', 'Gruppenvorschläge mit transparenten Regeln vorbereiten und pädagogisch einordnen.', ['bedingungen', 'leistungsklasse', 'partnerwuensche', 'partnerwünsche', 'gruppe', 'kriterien'], [
     { title: 'Bedingungen bewusst setzen', text: 'Leistungsklassen sowie gute oder schwierige Gruppenpartner können einen Vorschlag beeinflussen. Pflege nur Informationen, die aktuell, nachvollziehbar und für die Aufgabe sinnvoll sind.' },
@@ -433,9 +434,9 @@ export const HELP_ARTICLES = [
     { title: 'Sicher weiterarbeiten', text: 'Kopiere einen geprüften Inhalt bei Bedarf in die Zwischenablage. Kamera und Decoder können anschließend geschlossen werden, wenn sie nicht mehr benötigt werden.' },
   ], { tags: ['Scan-Ergebnis', 'Linksicherheit', 'Decoder'], steps: ['QR-Code aus Bild, Zwischenablage oder Kamera lesen.', 'Das erkannte Ergebnis sorgfältig prüfen.', 'Inhalt kopieren oder einen Link erst nach der Kontrolle öffnen.'], relatedArticleIds: ['qr-image-scan', 'qr-camera', 'qr-share-safely'] }),
 
-  article('tools-own-window', 'allgemein', 'Werkzeuge in einem eigenen Fenster öffnen', 'Gruppen, Picker, Arbeitsphase oder QR neben Planung und Noten nutzen, etwa auf einem zweiten Bildschirm.', ['fenster', 'zweiter bildschirm', 'beamer', 'tab', 'reiter', 'abreißen'], [
-    { title: 'Fenster öffnen', text: 'Klicke den Reiter eines Werkzeugs mit gedrückter Alt-Taste an oder ziehe ihn aus der Reiterleiste heraus. Das geht bei Gruppen, Picker, Arbeitsphase und QR. Alle anderen Bereiche bleiben im Hauptfenster.' },
-    { title: 'Was im eigenen Fenster anders ist', text: 'Das Fenster arbeitet ohne deine Datenbank. Notendaten sind dort nicht erreichbar, und der Knopf zum Speichern der Datenbank meldet „Im eigenen Fenster nicht verfügbar“. Namenslisten, Gruppen und Pickerstände speicherst du weiterhin als eigene Datei.' },
+  article('tools-own-window', 'allgemein', 'Werkzeuge in einem eigenen Fenster öffnen', 'Gruppen, Picker, Arbeitsphase, QR oder Nachschreiber neben Planung und Noten nutzen, etwa auf einem zweiten Bildschirm.', ['fenster', 'zweiter bildschirm', 'beamer', 'tab', 'reiter', 'abreißen'], [
+    { title: 'Fenster öffnen', text: 'Klicke den Reiter eines Werkzeugs mit gedrückter Alt-Taste an oder ziehe ihn aus der Reiterleiste heraus. Das geht bei Gruppen, Picker, Arbeitsphase, QR und Nachschreiber. Alle anderen Bereiche bleiben im Hauptfenster.' },
+    { title: 'Was im eigenen Fenster anders ist', text: 'Das Fenster arbeitet ohne deine Datenbank. Notendaten sind dort nicht erreichbar, und der Knopf zum Speichern der Datenbank meldet „Im eigenen Fenster nicht verfügbar“. Namenslisten, Gruppen und Pickerstände speicherst du weiterhin als eigene Datei. Der Nachschreiber übernimmt beim Öffnen deine Unterrichtszeiten, startet sonst leer und speichert den Vorgang nicht. Änderst du die Uhrzeiten später, schließe das Fenster und öffne es erneut. Deine Eingaben im Nachschreiber gehen dabei verloren, deshalb fragt der Browser vorher nach.' },
     { title: 'Typischer Einsatz', text: 'Zeige Timer oder Picker am Beamer, während du im Hauptfenster auf deinem Gerät weiterarbeitest. Prüfe vorher, dass auf dem gezeigten Bildschirm kein Notenbereich offen ist.' },
   ], { tags: ['Eigenes Fenster', 'Zweiter Bildschirm', 'Beamer'], steps: ['Den Reiter des Werkzeugs mit gedrückter Alt-Taste anklicken.', 'Das neue Fenster auf den gewünschten Bildschirm ziehen.', 'Das Werkzeug dort bedienen und das Fenster am Ende schließen.'], relatedArticleIds: ['work-phase-presentation', 'data-privacy-local'] }),
   article('database-manual-save', 'allgemein', 'Speichern ohne dauerhaften Dateizugriff', 'So arbeitest du sicher in Browsern, die TeachHelper keine Datei dauerhaft öffnen lassen.', ['manuell speichern', 'firefox', 'safari', 'download', 'ipad', 'browser', 'dateizugriff'], [
@@ -488,9 +489,10 @@ export const HELP_ARTICLES = [
     { title: 'Einzelnote und Bewertungseinheiten', text: '„Einzelnote“ passt, wenn die Note schon feststeht, etwa für mündliche Mitarbeit. Mit „Bewertungseinheiten“ trägst du erreichte Punkte je Aufgabe ein. Die Note berechnet TeachHelper dann aus deinen Prozentgrenzen.' },
     { title: 'Vorkommnis', text: 'Dieser Modus hält fest, bei wem etwas zutrifft, zum Beispiel fehlende Hausaufgaben. Er hat keine Gewichtung und fließt nicht als Note ein. Die Kategorien legst du in den Einstellungen unter „Vorkommnisse“ an.' },
     { title: 'Später wechseln', text: 'Beim Wechsel des Modus gehen bereits eingetragene Ergebnisse dieser Leistung verloren. TeachHelper fragt vorher nach. Entscheide dich deshalb, bevor du die Klasse durchgehst.' },
-  ], { tags: ['Erfassungsmodus', 'Bewertungseinheiten', 'Vorkommnisse'], steps: ['Im Kurs die „Noteneingabe“ öffnen und die Leistung benennen.', 'Den Modus wählen, der zur Leistung passt.', 'Halbjahr und Kategorie prüfen und dann die Ergebnisse eintragen.'], relatedArticleIds: ['grades-entry', 'grades-tasks', 'grades-occurrences'] }),
+  ], { tags: ['Erfassungsmodus', 'Bewertungseinheiten', 'Vorkommnisse'], steps: ['Im Kurs die „Noteneingabe“ öffnen, bei Bedarf mit „Optionen“ die rechte Seitenleiste einblenden und die Leistung benennen.', 'Den Modus wählen, der zur Leistung passt.', 'Halbjahr und Kategorie prüfen und dann die Ergebnisse eintragen.'], relatedArticleIds: ['grades-entry', 'grades-tasks', 'grades-occurrences'] }),
   article('grades-tasks', 'grades', 'Aufgaben, Teilaufgaben und Zusatzaufgaben', 'Eine schriftliche Arbeit so gliedern, dass Punkte und Auswertung stimmen.', ['aufgabe', 'teilaufgabe', 'zusatzaufgabe', 'bonus', 'be1', 'be2', 'anforderungsbereich', 'afb'], [
     { title: 'BE1 und BE2', text: 'BE1 ist die erreichbare, BE2 die erreichte Punktzahl. Halbe Punkte sind erlaubt. Zu jeder Aufgabe kannst du einen Anforderungsbereich von I bis III angeben.' },
+    { title: 'AFB-Vorgaben', text: '„AFB-Vorgaben“ unter „Werkzeuge“ zeigt, wie sich die BE auf die Anforderungsbereiche verteilen und ob das zum Kerncurriculum passt. Ein Warnsymbol an der Zeile bedeutet, dass eine Vorgabe nicht erfüllt ist.' },
     { title: 'Teilaufgaben', text: 'Mit Teilaufgaben bepunktest du a, b und c getrennt. Fasst du sie später zusammen, werden BE1 und BE2 addiert. Fehlende BE2 zählen dabei als 0.' },
     { title: 'Zusatzaufgaben', text: 'Bei einer Zusatzaufgabe zählen die erreichten Punkte mit, die erreichbaren erhöhen aber nicht die Gesamtsumme. Wer sie auslässt, hat keinen Nachteil. In der Tabelle ist sie als „Zusatz“ gekennzeichnet.' },
   ], { tags: ['Teilaufgaben', 'Zusatzaufgabe', 'Anforderungsbereiche'], steps: ['Im Modus „Bewertungseinheiten“ die Aufgaben mit BE1 anlegen.', 'Teilaufgaben ergänzen und bei Bedarf Zusatzaufgaben markieren.', 'Die Gesamtsumme mit der Arbeit vergleichen und dann BE2 eintragen.'], relatedArticleIds: ['grades-entry-modes', 'grades-scales-expectations', 'grades-points-import'] }),
@@ -555,7 +557,7 @@ export const HELP_ARTICLES = [
     { title: 'Beenden', text: 'Mit Escape verlässt du den Modus, danach ist wieder die ganze Lerngruppe zu sehen. Drücke die Taste also erst, wenn niemand mehr mitliest. Sperre nach dem Gespräch den Notenbereich.' },
   ], { tags: ['Elterngespräch', 'Notenmitteilung', 'Datenschutz'], steps: ['Kurs vor dem Gespräch öffnen und die Person auswählen.', 'Datenschutzmodus einschalten und erst dann den Bildschirm zeigen.', 'Nach dem Gespräch abschirmen, mit Escape beenden und den Notenbereich sperren.'], relatedArticleIds: ['grades-protection', 'data-privacy-local', 'grades-reports'] }),
   article('grades-learner-search', 'grades', 'Lernende in allen Kursen suchen', 'Schnell herausfinden, in welchen deiner Kurse eine Person ist.', ['suche', 'suchen', 'lernendensuche', 'name', 'rufname', 'finden'], [
-    { title: 'Suche öffnen', text: 'In der Kursansicht des Notenmoduls findest du „Lernendensuche“ in der Seitenleiste, ebenso in Namen lernen. Der Notenbereich muss entsperrt sein.' },
+    { title: 'Suche öffnen', text: 'In der Kursansicht des Notenmoduls findest du „Lernendensuche“ in der Seitenleiste, ebenso im Modul „Namen“. Der Notenbereich muss entsperrt sein.' },
     { title: 'Namen eingeben', text: 'Du kannst nach Vor-, Nach- oder Rufnamen suchen. Auch ähnlich geschriebene Namen erscheinen, was bei unsicherer Schreibweise hilft.' },
     { title: 'Zum Kurs springen', text: 'Zu jeder Person stehen die Kurse, in denen sie eingetragen ist. Ein Klick auf einen Kurs öffnet dessen Teilnehmendenverwaltung und hebt die Person hervor. Taucht jemand doppelt auf, sind die Namen vermutlich unterschiedlich geschrieben.' },
   ], { tags: ['Lernendensuche', 'Rufname', 'Kurse'], steps: ['Notenbereich entsperren und „Lernendensuche“ öffnen.', 'Einen Teil des Namens eingeben.', 'Den passenden Kurs anklicken und die Angaben prüfen.'], relatedArticleIds: ['grades-roster-transfer', 'grades-start', 'name-learning-practice'] }),

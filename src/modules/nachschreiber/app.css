@@ -2,9 +2,16 @@
   display: none;
 }
 
+.app.app-tab-nachschreiber>.side>.sidebar-help-button {
+  right: 50px;
+}
+
 .nachschreiber-sidebar > .sidebar-header {
-  padding-right: 42px;
   overflow-wrap: anywhere;
+}
+
+.nachschreiber-settings-trigger {
+  margin-left: 36px;
 }
 
 .nachschreiber-settings-dialog,
@@ -515,7 +522,7 @@ button.nachschreiber-add-button {
 .nachschreiber-results td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--hairline);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .nachschreiber-results th {

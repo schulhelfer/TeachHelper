@@ -33,7 +33,7 @@ test('Zusatzaufgabe in den BE-Optionen zählt BE2, aber nicht BE1, und übersteh
     Object.assign(app, {
       store: api.data, refs: { gradesEntryPanel: document.createElement('div'), gradesEntryContent: content },
       selectedCourseId: courseId, selectedGradesEntryAssessmentId: assessmentId,
-      gradesSubView: 'entry', currentView: 'grades', gradeOverviewDisplaySystem: 'points15', skippedGradeEntries: new Set(),
+      gradesSubView: 'entry', gradesEntryOptionsOpen: { docked: true, floating: false }, currentView: 'grades', gradeOverviewDisplaySystem: 'points15', skippedGradeEntries: new Set(),
       gradeOverviewPredicateSuffixes: true,
       getGradeCourseRevision: () => 1,
       isGradeCourseMutationContextActive: () => true,
@@ -43,7 +43,7 @@ test('Zusatzaufgabe in den BE-Optionen zählt BE2, aber nicht BE1, und übersteh
       getGradeStudentDisplayName: () => 'Testperson',
       getGradeStudentPortraitUrl: () => '', shouldShowGradeStudentPortraitPlaceholders: () => false,
       hideGradesTitleDatePicker() {}, hideGradePrivacyOverlay() {}, hideGradePicker() {},
-      renderGradesEntryDistributionOverlay() {}, bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
+      bindGradesEntryTableScrollSync() {}, updateGradesEntryTableStickyScrollbar() {},
       updateGradeVaultActionButtons() {}, dispatchGradesUnsavedState() {},
       runAfterSegmentControlSlide: (event, callback) => callback(),
       confirmGradesEntryAssessmentDestructiveChanges: async () => true,

@@ -1177,6 +1177,7 @@ import {
             if (els.gradeRosterImportTrigger) {
               els.gradeRosterImportTrigger.disabled = isCourseRosterSwitchPending();
               els.gradeRosterImportTrigger.hidden = active && !canSwitchRoster;
+              els.gradeRosterImportTrigger.dataset.appTooltipKind = active && !canSwitchRoster ? 'info' : 'help';
               els.gradeRosterImportTrigger.title = active && !canSwitchRoster
                 ? 'Dieser Sitzplan ist bereits mit einem Notenkurs verbunden.'
                 : 'Namensliste aus einem Notenkurs importieren';
@@ -1598,6 +1599,7 @@ import {
               if (isSelected) button.setAttribute('aria-current', 'true');
               const rosterLocked = isCourseSeatplanMode() && !canSwitchCourseRoster();
               button.disabled = isCourseRosterSwitchPending() || isSelected || rosterLocked;
+              button.dataset.appTooltipKind = rosterLocked ? 'info' : 'help';
               if (rosterLocked) button.title = 'Dieser Sitzplan ist fest mit einer Stunde verbunden.';
               else if (isCourseSeatplanMode() && !isSelected) button.title = 'Kurs wechseln oder Sitzplan übernehmen';
               button.addEventListener('click', () => { void chooseCourseRosterAction(course?.id); });
@@ -4558,6 +4560,7 @@ import {
             buddySelects.forEach(sel => {
               sel.disabled = aloneActive;
               sel.title = aloneActive ? 'Deaktiviert, weil „alleine“ aktiv ist.' : '';
+              sel.dataset.appTooltipKind = 'info';
               const cell = sel.closest('td');
               if (cell) cell.classList.toggle('buddy-disabled', aloneActive);
             });
@@ -6381,7 +6384,9 @@ import {
               if (!lines.length) return;
               const nameStyle = getComputedStyle(name);
               const baseSize = parsePx(nameStyle.fontSize, 16);
-              const availableWidth = Math.max(1, name.clientWidth - 4);
+              const paddingInline = parsePx(nameStyle.paddingLeft, 0) + parsePx(nameStyle.paddingRight, 0);
+              const paddingBlock = parsePx(nameStyle.paddingTop, 0) + parsePx(nameStyle.paddingBottom, 0);
+              const availableWidth = Math.max(1, name.clientWidth - paddingInline - 2);
               const portrait = content.querySelector(
                 '.seat-grade-student-portrait, .seat-grade-student-portrait-placeholder',
               );
@@ -6390,7 +6395,7 @@ import {
               const portraitGap = portraitHeight > 0
                 ? parsePx(contentStyle.rowGap || contentStyle.gap, 0)
                 : 0;
-              const availableHeight = Math.max(1, name.clientHeight - 4 - portraitHeight - portraitGap);
+              const availableHeight = Math.max(1, name.clientHeight - paddingBlock - 2 - portraitHeight - portraitGap);
               const maxHeightLimitedSize = portraitHeight > 0
                 ? availableHeight
                 : availableHeight * 0.5;
@@ -7531,6 +7536,7 @@ import {
             pill.className = `status-pill ${status}`;
             appendStatusSymbol(pill, status);
             if (title) pill.title = title;
+            pill.dataset.appTooltipKind = 'info';
             return pill;
           }
 
@@ -7573,11 +7579,13 @@ import {
                 const distanceHint = Number.isFinite(row?.dist) ? `Distanz ${row.dist}` : 'Nicht platziert';
                 const tooltip = [row?.statusText || '', distanceHint].filter(Boolean).join(' | ');
                 entry.title = tooltip;
+                entry.dataset.appTooltipKind = 'info';
 
                 const name = document.createElement('span');
                 name.className = 'summary-pref-entry-name';
                 name.textContent = row?.name || '–';
                 name.title = tooltip;
+                name.dataset.appTooltipKind = 'info';
                 entry.appendChild(name);
 
                 entry.appendChild(createStatusPill(row?.status || 'neutral', tooltip));

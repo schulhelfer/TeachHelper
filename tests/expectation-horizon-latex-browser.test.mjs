@@ -30,6 +30,7 @@ test('LaTeX ergänzt fehlende formale Daten bei beiden Importoptionen', { timeou
     const render = () => app.renderGradesEntryView(course, students, []);
     Object.assign(app, {
       renderGradesView: render,
+      gradesEntryOptionsOpen: { docked: true, floating: false },
       canAccessGradeVault: () => true,
       courseAllowsGrades: () => true,
       hideGradePrivacyOverlay() {},

@@ -309,7 +309,7 @@ test('Picker-Konfigurationen werden kursweise normalisiert, exportiert und beim 
   assert.deepEqual(store.getGradePickerConfig(firstCourseId), {
     weightsByStudentId: { 12: 4 },
     autoDisableSelected: true,
-    spinDurationMs: 3000,
+    spinDurationMs: 1000,
   });
   const exportedPublic = store.exportPublicStateSnapshot();
   const exportedVault = store.exportGradeVaultStateSnapshot();
@@ -320,7 +320,7 @@ test('Picker-Konfigurationen werden kursweise normalisiert, exportiert und beim 
   assert.deepEqual(imported.getGradePickerConfig(firstCourseId), {
     weightsByStudentId: { 12: 4 },
     autoDisableSelected: true,
-    spinDurationMs: 3000,
+    spinDurationMs: 1000,
   });
 
   imported.deleteCourse(firstCourseId);
@@ -328,7 +328,7 @@ test('Picker-Konfigurationen werden kursweise normalisiert, exportiert und beim 
   assert.deepEqual(imported.getGradePickerConfig(secondCourseId), {
     weightsByStudentId: { 21: 0 },
     autoDisableSelected: false,
-    spinDurationMs: 3000,
+    spinDurationMs: 1000,
   });
 });
 

@@ -439,7 +439,7 @@ test('Picker-Import übernimmt die Bindung und speichert Änderungen ausschließ
     config: {
       weightsByStudentId: { a: 4, b: 1 },
       autoDisableSelected: false,
-      spinDurationMs: 3000,
+      spinDurationMs: 1000,
     },
   });
 
@@ -524,7 +524,7 @@ test('Drehzeiten werden pro Kurs geladen, explizit gespeichert und als ungesiche
   await saving;
   assert.equal(coordinator.hasUnsavedPickerConfig(), false);
   importCourse(1, undefined);
-  assert.equal(coordinator.getPickerSpinDurationMs(5000), 3000);
+  assert.equal(coordinator.getPickerSpinDurationMs(5000), 1000);
   assert.equal(coordinator.hasUnsavedPickerConfig(), false);
   coordinator.clearPickerBinding();
   assert.equal(coordinator.getPickerSpinDurationMs(5000), 5000);
