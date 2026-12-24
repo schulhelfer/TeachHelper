@@ -27,7 +27,8 @@ const refs = {
   root: document.querySelector('.app'), side: document.querySelector('.side'),
   main: document.querySelector('.main'),
   status: document.getElementById('status'), setup: document.getElementById('setup'), courses: document.getElementById('courses'),
-  startDue: document.getElementById('start-due'), startDueCount: document.getElementById('start-due-count'), startRandom: document.getElementById('start-random'),
+  modeInputs: [...document.querySelectorAll('input[name="learning-mode"]')],
+  start: document.getElementById('start'), startPractice: document.getElementById('start-practice'), startCopy: document.getElementById('start-copy'),
   practice: document.getElementById('practice'), portrait: document.getElementById('portrait'), portraitReverse: document.getElementById('portrait-reverse'),
   flashcard: document.getElementById('flashcard'), flashcardInner: document.querySelector('.flashcard-inner'), flipCard: document.getElementById('flip-card'), flashcardBack: document.getElementById('flashcard-back'),
   answer: document.getElementById('answer'), course: document.getElementById('course'), known: document.getElementById('known'), unknown: document.getElementById('unknown'),
@@ -124,7 +125,7 @@ function advanceAfterReviewFeedback() {
   resetReviewFeedback();
   renderNextCardAfterFlip();
 }
-function hideAll() { refs.practice.hidden = true; refs.empty.hidden = true; }
+function hideAll() { refs.start.hidden = true; refs.practice.hidden = true; refs.empty.hidden = true; }
 function courseName(card) { return String(card.courseName || 'Kurs'); }
 function cardsForSelection() { return cards.filter((card) => selectedCourses.has(Number(card.courseId))); }
 const HINT_CHOICE_COUNT = 4;
@@ -344,32 +345,58 @@ function renderCourses() {
 
 function renderSetup() {
   if (gradeVaultLocked) return;
+  clearNextCardTransitionTimer();
   clearPreviousReview();
-  resetReviewFeedback(); hideAll(); refs.setup.hidden = false; renderCourses();
+  queue = [];
+  refs.setup.hidden = false;
+  renderCourses();
+  showStart();
+}
+
+function renderModeControls() {
+  refs.modeInputs.forEach((input) => { input.checked = input.value === mode; });
+}
+
+function buildModeQueue() {
+  return mode === 'due' ? buildDueQueue(cards, selected()) : buildRandomQueue(cards, selected());
+}
+
+function startCopyFor(count) {
+  if (mode === 'due') return count === 1 ? '1 fällige Karte' : `${count} fällige Karten`;
+  return count === 1 ? '1 Karte' : `${count} Karten in zufälliger Reihenfolge`;
+}
+
+function showStart() {
+  if (gradeVaultLocked) return;
+  resetReviewFeedback();
+  const count = buildModeQueue().length;
+  if (!count) { showEmpty(); return; }
+  revokePortrait(); resetHint(); hideAll(); refs.start.hidden = false;
+  refs.startCopy.textContent = startCopyFor(count);
+  updatePreviousReviewButton();
   renderModeControls();
   renderSidebarStatus();
 }
 
-function renderModeControls() {
-  const dueCount = buildDueQueue(cards, selected()).length;
-  refs.startDue.disabled = dueCount === 0 || selectedCourses.size === 0;
-  refs.startDueCount.textContent = String(dueCount);
-  refs.startDueCount.hidden = dueCount === 0;
-  refs.startDue.setAttribute('aria-label', `Fällige Karten (${dueCount}) abfragen`);
-  refs.startRandom.disabled = cardsForSelection().length === 0;
-  refs.startDue.setAttribute('aria-pressed', String(mode === 'due'));
-  refs.startRandom.setAttribute('aria-pressed', String(mode === 'random'));
-  refs.startDue.classList.toggle('active', mode === 'due');
-  refs.startRandom.classList.toggle('active', mode === 'random');
+function emptyMessage() {
+  if (cards.length && !selectedCourses.size) {
+    return { title: 'Kein Kurs ausgewählt', copy: 'Wähle in der Seitenleiste mindestens einen Kurs aus.' };
+  }
+  if (!cardsForSelection().length) {
+    return { title: 'Keine Karten verfügbar', copy: 'Für die ausgewählten Kurse gibt es keine verwendbaren Fotos.' };
+  }
+  return { title: 'Keine Karten fällig', copy: 'Du kannst stattdessen zufällig mit den ausgewählten Kursen üben.' };
 }
 
 function showEmpty() {
   if (gradeVaultLocked) return;
   revokePortrait(); resetHint(); hideAll(); refs.empty.hidden = false;
-  refs.emptyTitle.textContent = mode === 'due' ? 'Keine Karten fällig' : 'Keine Karten verfügbar';
-  refs.emptyCopy.textContent = mode === 'due' ? 'Du kannst stattdessen zufällig mit den ausgewählten Kursen üben.' : 'Für die ausgewählten Kurse gibt es keine verwendbaren Fotos.';
+  const message = emptyMessage();
+  refs.emptyTitle.textContent = message.title;
+  refs.emptyCopy.textContent = message.copy;
   refs.emptyRandom.hidden = mode !== 'due' || cardsForSelection().length === 0;
   updatePreviousReviewButton();
+  renderModeControls();
   renderSidebarStatus();
 }
 
@@ -378,16 +405,27 @@ function start(nextMode, preservePreviousReview = false) {
   if (!preservePreviousReview) clearPreviousReview();
   resetReviewFeedback();
   mode = nextMode;
-  queue = mode === 'due' ? buildDueQueue(cards, selected()) : buildRandomQueue(cards, selected());
+  queue = buildModeQueue();
   if (!queue.length) { showEmpty(); return; }
   renderCard();
+}
+
+function startFromMain(nextMode) {
+  start(nextMode);
+  if (!refs.practice.hidden) refs.flipCard.focus();
+}
+
+function changeMode(nextMode) {
+  if (gradeVaultLocked) return;
+  mode = nextMode === 'random' ? 'random' : 'due';
+  renderSetup();
 }
 
 function renderCard() {
   if (gradeVaultLocked) return;
   clearNextCardTransitionTimer();
   const card = queue[0];
-  if (!card) { if (mode === 'due') { start('due', true); } else { showEmpty(); } return; }
+  if (!card) { if (mode === 'due') { start('due', true); } else { showStart(); } return; }
   resetReviewFeedback(); revokePortrait(); hideAll(); refs.practice.hidden = false;
   refs.practice.classList.add('is-ready-to-reveal');
   refs.flashcard.classList.remove('is-revealed');
@@ -464,7 +502,6 @@ function review(known) {
   if (!tutorialDemoActive) {
     post(REVIEW_REQUEST, { courseId: card.courseId, studentId: card.studentId, progress });
   }
-  renderModeControls();
   renderSidebarStatus();
 }
 
@@ -556,7 +593,6 @@ function cleanupTutorialDemo() {
     return;
   }
   if (!cards.length) {
-    mode = 'random';
     showEmpty();
     return;
   }
@@ -648,7 +684,10 @@ function handleTutorialCommand(detail) {
   }
 }
 
-refs.startDue.addEventListener('click', () => start('due')); refs.startRandom.addEventListener('click', () => start('random')); refs.emptyRandom.addEventListener('click', () => start('random')); refs.flipCard.addEventListener('click', reveal);
+refs.modeInputs.forEach((input) => input.addEventListener('change', () => { if (input.checked) changeMode(input.value); }));
+refs.startPractice.addEventListener('click', () => startFromMain(mode));
+refs.emptyRandom.addEventListener('click', () => startFromMain('random'));
+refs.flipCard.addEventListener('click', reveal);
 refs.main.addEventListener('click', (event) => {
   if (!reviewFeedbackActive) return;
   const target = event.target instanceof Element ? event.target : null;
@@ -771,7 +810,7 @@ window.addEventListener('message', (event) => {
         selectedCourses.add(Number(visibilityChange.courseId));
       }
     }
-    if (!cards.length) { mode = 'random'; showEmpty(); } else renderSetup();
+    if (!cards.length) showEmpty(); else renderSetup();
   }
   if (
     event.data.type === REVIEW_RESULT

@@ -71,3 +71,35 @@ export function normalizeCsvCell(value) {
 export function normalizeCsvHeader(value) {
   return normalizeCsvCell(value).toLocaleLowerCase('de');
 }
+
+const STUDENT_HEADER_WORDS = new Set([
+  'nachname', 'name', 'namen', 'surname', 'last', 'lastname', 'familienname',
+  'vorname', 'firstname', 'first', 'givenname', 'rufname', 'vor',
+  'schüler', 'schueler', 'schülers', 'schuelers', 'schülerin', 'schuelerin',
+  'schülerinnen', 'schuelerinnen', 'schülername', 'schuelername',
+  'student', 'lernende', 'lernender', 'lernenden',
+  'nr', 'nummer', 'lfd', 'id', 'klasse', 'kurs', 'geschlecht', 'geburtsdatum', 'email', 'mail',
+]);
+const STUDENT_HEADER_CONNECTORS = new Set([
+  'und', 'in', 'innen', 'e', 'der', 'des', 'die', 'kindes', 'vollständiger', 'voller', 'full', 'given', 'family',
+]);
+
+function isStudentHeaderCell(value) {
+  const words = normalizeCsvHeader(value).split(/[^\p{L}]+/u).filter(Boolean);
+  return words.some((word) => STUDENT_HEADER_WORDS.has(word))
+    && words.every((word) => STUDENT_HEADER_WORDS.has(word) || STUDENT_HEADER_CONNECTORS.has(word));
+}
+
+export function splitStudentCsvRows(rows) {
+  const findRowWithCells = (minimum) => rows.findIndex((row) => (
+    Array.isArray(row) && row.filter((cell) => normalizeCsvCell(cell)).length >= minimum
+  ));
+  const firstRowIndex = findRowWithCells(1);
+  if (firstRowIndex < 0) return { headers: [], layoutRow: [], dataRows: [] };
+  const headerIndex = [findRowWithCells(2), firstRowIndex]
+    .find((index) => index >= 0 && rows[index].some(isStudentHeaderCell));
+  if (headerIndex === undefined) {
+    return { headers: [], layoutRow: rows[firstRowIndex], dataRows: rows.slice(firstRowIndex) };
+  }
+  return { headers: rows[headerIndex], layoutRow: rows[headerIndex], dataRows: rows.slice(headerIndex + 1) };
+}

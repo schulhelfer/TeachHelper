@@ -15,6 +15,7 @@ const {
   normalizeCsvCell,
   normalizeCsvHeader,
   parseCSV,
+  splitStudentCsvRows,
 } = await import(csvUrl);
 const { FILE_LIMITS } = await import(fileGuardsUrl);
 
@@ -80,4 +81,17 @@ test('parseCSV enforces the existing cell length limit and message', () => {
     () => parseCSV(text),
     new Error(`CSV-Zelle ist zu lang: maximal ${FILE_LIMITS.CSV_MAX_CELL_CHARS} Zeichen.`),
   );
+});
+
+test('splitStudentCsvRows only treats recognizable labels as a header row', () => {
+  const rows = [['Beispiel', 'Person'], ['Muster', 'Kind']];
+  for (const header of [['', 'Nachname', 'Vorname'], ['Schüler/in', 'Klasse'], ['Name, Vorname'], ['Nr.', 'Vor- und Nachname']]) {
+    assert.deepEqual(splitStudentCsvRows([[''], header, ...rows]), { headers: header, layoutRow: header, dataRows: rows });
+  }
+  const header = ['Nachname', 'Vorname'];
+  assert.deepEqual(splitStudentCsvRows([['Klasse 7a', ''], header, ...rows]), { headers: header, layoutRow: header, dataRows: rows });
+  assert.deepEqual(splitStudentCsvRows([['Name des Kindes'], ['Kim Muster']]).dataRows, [['Kim Muster']]);
+  assert.deepEqual(splitStudentCsvRows([['Muster'], ['Beispiel', 'Kim']]).dataRows, [['Muster'], ['Beispiel', 'Kim']]);
+  assert.deepEqual(splitStudentCsvRows([['', ''], ...rows]), { headers: [], layoutRow: rows[0], dataRows: rows });
+  assert.deepEqual(splitStudentCsvRows([['']]), { headers: [], layoutRow: [], dataRows: [] });
 });

@@ -808,6 +808,7 @@ class PlanningApp {
       schoolYearSelect: document.querySelector("#school-year-select"),
       kwLabel: document.querySelector("#kw-label"),
       weekPickerBtn: document.querySelector("#week-picker-btn"),
+      weekCalendarBtn: document.querySelector("#week-calendar-btn"),
       weekDate: document.querySelector("#week-date"),
       weekPrev: document.querySelector("#week-prev"),
       weekNext: document.querySelector("#week-next"),
@@ -2474,7 +2475,7 @@ class PlanningApp {
     const currentWeekTarget = currentWeekStartForDisplay();
     this.refs.weekPrev.disabled = this.locked || atMin;
     this.refs.weekNext.disabled = this.locked || atMax;
-    this.refs.kwLabel.disabled = this.locked;
+    this.refs.weekCalendarBtn.disabled = this.locked;
     this.refs.weekPickerBtn.disabled = this.locked || this.weekStartIso === currentWeekTarget;
     this.refs.weekDate.disabled = this.locked;
   }
@@ -2701,28 +2702,29 @@ class PlanningApp {
 
   positionWeekCalendarDialog() {
     const dialog = this.refs.weekCalendarDialog;
-    const anchor = this.refs.kwLabel;
+    const anchor = this.refs.weekCalendarBtn;
     if (!dialog || !anchor) {
       return;
     }
     const margin = 8;
-    const maxWidth = Math.min(368, window.innerWidth - (margin * 2));
+    const width = Math.min(352, window.innerWidth - (margin * 2));
     const anchorRect = anchor.getBoundingClientRect();
-    const dialogRect = dialog.getBoundingClientRect();
-    const dialogHeight = dialogRect.height > 0 ? dialogRect.height : 360;
+    const anchorCenter = anchorRect.left + (anchorRect.width / 2);
+    const dialogHeight = dialog.offsetHeight || 360;
     const left = clamp(
-      Math.round(anchorRect.left),
+      Math.round(anchorCenter - (width / 2)),
       margin,
-      Math.max(margin, window.innerWidth - maxWidth - margin)
+      Math.max(margin, window.innerWidth - width - margin)
     );
     const top = clamp(
       Math.round(anchorRect.bottom + 8),
       margin,
       Math.max(margin, window.innerHeight - dialogHeight - margin)
     );
-    dialog.style.width = `${maxWidth}px`;
+    dialog.style.width = `${width}px`;
     dialog.style.left = `${left}px`;
     dialog.style.top = `${top}px`;
+    dialog.style.transformOrigin = `${Math.round(anchorCenter - left)}px 0`;
   }
 
   closeWeekCalendarDialog() {
@@ -4607,7 +4609,7 @@ class PlanningApp {
           await this.showInfoMessage("Bitte ein Startdatum für die Teiländerung angeben.", "Hinweis", { variant: "warn" });
           return false;
         }
-        const result = this.store.splitSlotFromDate(
+        const splitArguments = [
           year.id,
           normalizedSlotId,
           editFromDate,
@@ -4619,13 +4621,17 @@ class PlanningApp {
           weekParity,
           normalizedPlacement,
           normalizedLabel
-        );
+        ];
+        if (!await this.confirmPlanningLossForSlotChange("splitSlotFromDate", splitArguments)) {
+          return false;
+        }
+        const result = this.store.splitSlotFromDate(...splitArguments);
         if (!result || !result.ok) {
           await this.showInfoMessage((result && result.message) || "Teiländerung konnte nicht gespeichert werden.", "Hinweis", { variant: "error" });
           return false;
         }
       } else {
-        this.store.updateSlot(
+        const updateArguments = [
           normalizedSlotId,
           normalizedCourseId,
           normalizedDay,
@@ -4637,7 +4643,11 @@ class PlanningApp {
           normalizedPlacement,
           year.id,
           normalizedLabel
-        );
+        ];
+        if (!await this.confirmPlanningLossForSlotChange("updateSlot", updateArguments)) {
+          return false;
+        }
+        this.store.updateSlot(...updateArguments);
       }
     } else {
       this.store.createSlot(
@@ -4656,6 +4666,22 @@ class PlanningApp {
 
     this.selectedLessonId = null;
     return true;
+  }
+
+  async confirmPlanningLossForSlotChange(operation, operationArguments) {
+    const lostCount = this.store.countPlanningLossForSlotChange(operation, operationArguments);
+    if (lostCount === 0) {
+      return true;
+    }
+    const subject = lostCount === 1
+      ? "Ein geplanter Termin passt nicht mehr in die geänderte Reihe. Thema und Notizen dieses Termins werden gelöscht."
+      : `${lostCount} geplante Termine passen nicht mehr in die geänderte Reihe. Themen und Notizen dieser Termine werden gelöscht.`;
+    return this.showConfirmMessage(`${subject} Trotzdem speichern?`, {
+      title: "Planung geht verloren",
+      okText: "Trotzdem speichern",
+      warning: true,
+      dangerOk: true
+    });
   }
 
   async deleteSlotWithScope(slotId, editScope = "all", editFromDate = null) {
@@ -6114,7 +6140,7 @@ class PlanningApp {
       this.renderLessonSection();
     });
 
-    this.refs.kwLabel.addEventListener("click", () => {
+    this.refs.weekCalendarBtn.addEventListener("click", () => {
       this.openWeekMiniCalendar();
     });
 
@@ -9585,7 +9611,6 @@ class PlanningApp {
     number.className = "kw-number";
     number.textContent = weekNumber;
     this.refs.kwLabel.replaceChildren(caption, number);
-    this.refs.kwLabel.setAttribute("aria-label", `Kalenderwoche ${weekNumber}, Minikalender öffnen`);
   }
 
   renderWeekSection() {
@@ -9942,7 +9967,6 @@ class PlanningApp {
 
   renderWeekTable() {
     const year = this.activeSchoolYear;
-    const weekNumberHadFocus = document.activeElement === this.refs.kwLabel;
     this.refs.weekTable.innerHTML = "";
     if (!year) {
       this.refs.weekTable.style.removeProperty("--week-row-height");
@@ -10089,7 +10113,6 @@ class PlanningApp {
       tbody.append(tr);
     }
     this.refs.weekTable.append(thead, tbody);
-    if (weekNumberHadFocus) this.refs.kwLabel.focus({ preventScroll: true });
     this.syncWeekCourseHighlight();
     this.scheduleWeekLayoutScale();
   }

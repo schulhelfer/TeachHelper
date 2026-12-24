@@ -1,3 +1,4 @@
+import { formatLatexMathAsText } from "../../shared/docx-template.js";
 import { formatGradeSubTaskLetter } from "../../shared/school-data/grade-test-tasks.js";
 
 const EXPECTATION_HORIZON_LATEX_SOLUTION_START = "\uE000";
@@ -772,6 +773,61 @@ function cleanExpectationHorizonLatexSegment(text, options = {}) {
     return `${prefix}${normalized}${suffix}`;
   }
   return normalized;
+}
+
+const EXPECTATION_HORIZON_LATEX_FORMATTING_COMMANDS = [
+  "textbf", "textit", "textsc", "texttt", "textsf", "textrm", "textsl", "textnormal", "emph", "underline", "mbox"
+];
+const EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS = {
+  glqq: "„", grqq: "“", glq: "‚", grq: "‘", dots: "…", ldots: "…", textellipsis: "…",
+  ss: "ß", S: "§", euro: "€", texteuro: "€", textdegree: "°", par: " ", newline: " ", quad: " ", qquad: " "
+};
+
+function cleanExpectationHorizonLatexPlainText(text) {
+  return text
+    .replace(/\\(?:textcolor|color|vspace|hspace|label)\*?\s*(?:\[[^\]]*\])?\{[^{}]*\}/g, "")
+    .replace(/\\"\s*(?:\{([a-zA-Z])\}|([a-zA-Z]))/g, (_match, braced, plain) => `${braced || plain}\u0308`.normalize("NFC"))
+    .replace(/"`/g, "„")
+    .replace(/"'/g, "“")
+    .replace(
+      /\\\\\*?(?:\[[^\]]*\])?|\\([a-zA-Z]+)\*?(?:\[[^\]]*\])?[ \t]*(?:\{\})?|\\([^a-zA-Z])|---?|[~{}]/g,
+      (token, command, character) => {
+        if (command) return EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS[command] ?? "";
+        if (character) return /[%&_#${}]/.test(character) ? character : character === "-" ? "" : " ";
+        if (token === "---") return "—";
+        if (token === "--") return "–";
+        return token === "{" || token === "}" ? "" : " ";
+      }
+    );
+}
+
+export function convertExpectationHorizonLatexToPlainText(text) {
+  let source = String(text || "");
+  let previous = "";
+  while (source !== previous) {
+    previous = source;
+    source = EXPECTATION_HORIZON_LATEX_FORMATTING_COMMANDS.reduce(
+      (value, command) => replaceExpectationHorizonLatexCommandArgument(value, command),
+      source
+    ).replace(/\\enquote\{([^{}]*)\}/g, "„$1“");
+  }
+  return splitExpectationHorizonLatexMathPieces(source)
+    .map((piece) => piece.math ? formatLatexMathAsText(piece.text) : cleanExpectationHorizonLatexPlainText(piece.text))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function extractCompetenceExpectationsLatexBlock(text) {
+  const source = stripExpectationHorizonLatexComments(String(text || "").replace(/\r\n?/g, "\n"));
+  const documentStart = source.search(/\\begin\s*\{document\}/);
+  const preamble = documentStart < 0 ? source : source.slice(0, documentStart);
+  const begin = /\\begin\s*\{Kompetenzerwartung\}/;
+  const blocks = [...preamble.matchAll(/\\begin\s*\{Kompetenzerwartung\}([\s\S]*?)\\end\s*\{Kompetenzerwartung\}/g)];
+  const remainder = blocks.reduce((value, [block]) => value.replace(block, () => ""), preamble);
+  if (begin.test(remainder)) return { status: "unclosed", content: "" };
+  if (blocks.length) return { status: "found", content: blocks.map(([, content]) => content).join("\n") };
+  return { status: begin.test(source) ? "document" : "missing", content: "" };
 }
 
 function formatExpectationHorizonLatexCheckbox(status, includeSolutions) {

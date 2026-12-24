@@ -30,6 +30,8 @@ import {
 } from "./percentile-rank.js";
 import {
   cleanExpectationHorizonLatexTask,
+  convertExpectationHorizonLatexToPlainText,
+  extractCompetenceExpectationsLatexBlock,
   extractExpectationHorizonLatexFormalData,
   findExpectationHorizonLatexItemLists,
   findExpectationHorizonLatexMatchingDelimiter,
@@ -163,15 +165,6 @@ async function readValidatedLatexFileText(file) {
     () => file.text(),
     FILE_TIMEOUTS.READ_MS,
     "LaTeX-Datei konnte nicht rechtzeitig gelesen werden."
-  );
-}
-
-async function readValidatedCompetenceExpectationsFileText(file) {
-  assertFileSizeAtMost(file, FILE_LIMITS.COMPETENCE_EXPECTATIONS_TEXT_BYTES, "Die Textdatei");
-  return withTimeout(
-    () => file.text(),
-    FILE_TIMEOUTS.READ_MS,
-    "Textdatei konnte nicht rechtzeitig gelesen werden."
   );
 }
 
@@ -1291,6 +1284,66 @@ function normalizeGradeCompetenceExpectations(items = []) {
   }, []);
 }
 
+const COMPETENCE_EXPECTATIONS_EMPTY_TOPIC_MESSAGE = "In der Umgebung „Kompetenzerwartung“ steht ein Thema ohne Kompetenz.";
+const COMPETENCE_EXPECTATIONS_LATEX_MESSAGES = {
+  missing: "In der Präambel der LaTeX-Datei wurde keine Umgebung „Kompetenzerwartung“ gefunden.",
+  document: "Die Umgebung „Kompetenzerwartung“ steht erst nach \\begin{document}. Bitte in die Präambel verschieben.",
+  unclosed: "In der Präambel fehlt \\end{Kompetenzerwartung}."
+};
+
+export function parseCompetenceExpectationsLatex(text) {
+  const { status, content } = extractCompetenceExpectationsLatexBlock(text);
+  return status === "found"
+    ? { ...parseCompetenceExpectationsTextBlock(content), status }
+    : { ok: false, status, message: COMPETENCE_EXPECTATIONS_LATEX_MESSAGES[status], items: [] };
+}
+
+function haveSameCompetenceExpectationTexts(first, second) {
+  const getTexts = (items) => JSON.stringify(normalizeGradeCompetenceExpectations(items)
+    .map(({ topic, competencies }) => [topic, competencies.map(({ text }) => text)]));
+  return getTexts(first) === getTexts(second);
+}
+
+function getAssignedCompetenceExpectationIds(tasks) {
+  return (Array.isArray(tasks) ? tasks : []).flatMap((task) => [
+    ...normalizeGradeTaskCompetenceExpectationIds(task?.competenceExpectationIds),
+    ...getAssignedCompetenceExpectationIds(task?.subTasks)
+  ]);
+}
+
+function pruneGradeTaskCompetenceExpectationIds(tasks, expectations) {
+  return tasks.map((task) => ({
+    ...task,
+    competenceExpectationIds: normalizeGradeTaskCompetenceExpectationIds(task.competenceExpectationIds, expectations),
+    ...(task.subTasks?.length ? { subTasks: pruneGradeTaskCompetenceExpectationIds(task.subTasks, expectations) } : {})
+  }));
+}
+
+function reuseCompetenceExpectationIds(items, previousItems, reservedIds = []) {
+  const previous = previousItems.flatMap(({ topic, competencies }) => (
+    competencies.map(({ id, text }) => ({ id, topic, text }))
+  ));
+  const usedIds = new Set([...reservedIds, ...previous.map(({ id }) => id)]);
+  const competencies = items.flatMap(({ topic, competencies: entries }) => entries.map(({ text }) => ({ topic, text, id: "" })));
+  const claimIds = (matches) => competencies.filter(({ id }) => !id).forEach((entry) => {
+    const index = previous.findIndex((candidate) => matches(candidate, entry));
+    if (index >= 0) entry.id = previous.splice(index, 1)[0].id;
+  });
+  claimIds((candidate, entry) => candidate.text === entry.text && candidate.topic === entry.topic);
+  claimIds((candidate, entry) => candidate.text === entry.text);
+  let nextNumber = 1;
+  competencies.filter(({ id }) => !id).forEach((entry) => {
+    while (usedIds.has(`k${nextNumber}`)) nextNumber += 1;
+    entry.id = `k${nextNumber}`;
+    usedIds.add(entry.id);
+  });
+  const ids = competencies.values();
+  return items.map(({ topic, competencies: entries }) => ({
+    topic,
+    competencies: entries.map(({ text }) => ({ id: ids.next().value.id, text }))
+  }));
+}
+
 export function parseCompetenceExpectationsTextBlock(text) {
   const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
   const items = [];
@@ -1310,7 +1363,7 @@ export function parseCompetenceExpectationsTextBlock(text) {
       if (excluded) {
         continue;
       }
-      const textValue = line.slice(2).trim();
+      const textValue = convertExpectationHorizonLatexToPlainText(line.slice(2));
       if (!textValue) {
         continue;
       }
@@ -1325,12 +1378,12 @@ export function parseCompetenceExpectationsTextBlock(text) {
       continue;
     }
     if (line.startsWith("-")) {
-      const topic = line.slice(1).trim();
+      const topic = convertExpectationHorizonLatexToPlainText(line.slice(1));
       if (!topic) {
         continue;
       }
       if (currentTopic && !currentTopic.competencies.length) {
-        return { ok: false, message: "In der Textdatei steht ein Thema ohne Kompetenz.", items: [] };
+        return { ok: false, message: COMPETENCE_EXPECTATIONS_EMPTY_TOPIC_MESSAGE, items: [] };
       }
       if (excluded) {
         currentTopic = null;
@@ -1343,11 +1396,11 @@ export function parseCompetenceExpectationsTextBlock(text) {
     }
   }
   if (currentTopic && !currentTopic.competencies.length) {
-    return { ok: false, message: "In der Textdatei steht ein Thema ohne Kompetenz.", items: [] };
+    return { ok: false, message: COMPETENCE_EXPECTATIONS_EMPTY_TOPIC_MESSAGE, items: [] };
   }
   const normalizedItems = normalizeGradeCompetenceExpectations(items);
   if (!normalizedItems.length) {
-    return { ok: false, message: "In der Textdatei wurden keine gültigen Kompetenzen gefunden.", items: [] };
+    return { ok: false, message: "In der Umgebung „Kompetenzerwartung“ wurden keine gültigen Kompetenzen gefunden.", items: [] };
   }
   return { ok: true, message: "", items: normalizedItems };
 }
@@ -3166,8 +3219,8 @@ class GradesApp {
       competenceExpectationsDialog: document.querySelector("#competence-expectations-dialog"),
       competenceExpectationsDialogForm: document.querySelector("#competence-expectations-dialog-form"),
       competenceExpectationsCancelTop: document.querySelector("#competence-expectations-cancel-top"),
-      competenceExpectationsTextFile: document.querySelector("#competence-expectations-text-file"),
-      competenceExpectationsTextDropzone: document.querySelector("#competence-expectations-text-dropzone"),
+      competenceExpectationsLatexFile: document.querySelector("#competence-expectations-latex-file"),
+      competenceExpectationsLatexDropzone: document.querySelector("#competence-expectations-latex-dropzone"),
       competenceExpectationsList: document.querySelector("#competence-expectations-list"),
       competenceExpectationsStatus: document.querySelector("#competence-expectations-status"),
       competenceExpectationsSave: document.querySelector("#competence-expectations-save"),
@@ -17877,8 +17930,8 @@ class GradesApp {
           ? "Notenmodul zuerst entsperren"
           : (
             context.ready
-              ? "Warnungen"
-              : "Warnungen in der entsperrten Kursübersicht verfügbar"
+              ? "Versetzungswarnung"
+              : "Versetzungswarnung in der entsperrten Kursübersicht verfügbar"
           )
       );
   }
@@ -19139,17 +19192,17 @@ class GradesApp {
     this.refs.competenceExpectationsSave?.addEventListener("click", () => {
       this.saveCompetenceExpectationsDialog();
     });
-    this.refs.competenceExpectationsTextFile?.addEventListener("change", async (event) => {
+    this.refs.competenceExpectationsLatexFile?.addEventListener("change", async (event) => {
       const [file] = event.target.files || [];
       if (file) {
-        await this.importCompetenceExpectationsTextFile(file);
+        await this.importCompetenceExpectationsLatexFile(file);
       }
       event.target.value = "";
     });
     this.bindExpectationHorizonFileDropzone(
-      this.refs.competenceExpectationsTextDropzone,
-      () => this.refs.competenceExpectationsTextFile?.click(),
-      (file) => this.importCompetenceExpectationsTextFile(file)
+      this.refs.competenceExpectationsLatexDropzone,
+      () => this.refs.competenceExpectationsLatexFile?.click(),
+      (file) => this.importCompetenceExpectationsLatexFile(file)
     );
     this.refs.competenceExpectationsList?.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -19208,8 +19261,8 @@ class GradesApp {
       return;
     }
     this.competenceExpectationsGenerating = false;
-    if (this.refs.competenceExpectationsTextFile) {
-      this.refs.competenceExpectationsTextFile.value = "";
+    if (this.refs.competenceExpectationsLatexFile) {
+      this.refs.competenceExpectationsLatexFile.value = "";
     }
     const storedExpectations = normalizeGradeCompetenceExpectations(context.values?.competenceExpectations);
     if (this.refs.competenceExpectationsList) {
@@ -19248,15 +19301,15 @@ class GradesApp {
     node.textContent = String(message || "");
     node.classList.toggle("is-error", type === "error");
     node.classList.toggle("is-success", type === "success");
-    this.refs.competenceExpectationsTextDropzone?.classList.toggle("has-error", type === "error");
+    this.refs.competenceExpectationsLatexDropzone?.classList.toggle("has-error", type === "error");
   }
 
   syncCompetenceExpectationsGenerateState() {
     if (this.refs.competenceExpectationsSave) {
       this.refs.competenceExpectationsSave.disabled = this.competenceExpectationsGenerating;
     }
-    if (this.refs.competenceExpectationsTextDropzone) {
-      this.refs.competenceExpectationsTextDropzone.disabled = this.competenceExpectationsGenerating;
+    if (this.refs.competenceExpectationsLatexDropzone) {
+      this.refs.competenceExpectationsLatexDropzone.disabled = this.competenceExpectationsGenerating;
     }
     if (this.refs.competenceExpectationsGenerate) {
       this.refs.competenceExpectationsGenerate.disabled = this.competenceExpectationsGenerating;
@@ -19268,8 +19321,14 @@ class GradesApp {
     }
   }
 
-  parseCompetenceExpectationsTextBlock(text) {
-    return parseCompetenceExpectationsTextBlock(text);
+  getCompetenceExpectationsDialogEntries() {
+    return [...(this.refs.competenceExpectationsList?.querySelectorAll(".competence-expectations-topic") || [])].map((topic) => ({
+      topic: String(topic.querySelector("input[data-competence-expectations-topic]")?.value || "").trim(),
+      competencies: [...topic.querySelectorAll(".competence-expectations-competence-row")].map((row) => ({
+        id: normalizeCompetenceExpectationId(row.dataset.competenceId),
+        text: String(row.querySelector("input[data-competence-expectations-competence]")?.value || "").trim()
+      })).filter(({ id, text }) => id && text)
+    }));
   }
 
   getCompetenceExpectationsDialogHasContent() {
@@ -19300,17 +19359,17 @@ class GradesApp {
     const competenceCount = normalizedItems.reduce((sum, item) => sum + item.competencies.length, 0);
     const modeText = mode === "append" ? "angehängt" : "übernommen";
     const topicText = topicCount ? ` zu ${topicCount} Them${topicCount === 1 ? "a" : "en"}` : " ohne Thema";
-    return `${competenceCount} Kompetenz${competenceCount === 1 ? "" : "en"}${topicText} aus der Textdatei ${modeText}.`;
+    return `${competenceCount} Kompetenz${competenceCount === 1 ? "" : "en"}${topicText} aus der LaTeX-Datei ${modeText}.`;
   }
 
-  async importCompetenceExpectationsTextFile(file) {
-    if (!this.isCompetenceExpectationsTextFile(file)) {
-      this.setCompetenceExpectationsStatus("Bitte eine Textdatei auswählen. Die Kompetenzerwartungen bleiben unverändert.", "error");
+  async importCompetenceExpectationsLatexFile(file) {
+    if (!this.isExpectationHorizonLatexFile(file)) {
+      this.setCompetenceExpectationsStatus("Bitte eine LaTeX-Datei auswählen. Die Kompetenzerwartungen bleiben unverändert.", "error");
       return false;
     }
     try {
-      this.setCompetenceExpectationsStatus("Lese Textdatei...");
-      const parsed = this.parseCompetenceExpectationsTextBlock(await readValidatedCompetenceExpectationsFileText(file));
+      this.setCompetenceExpectationsStatus("Lese LaTeX-Datei...");
+      const parsed = parseCompetenceExpectationsLatex(await readValidatedLatexFileText(file));
       if (!parsed.ok) {
         this.setCompetenceExpectationsStatus(parsed.message, "error");
         return false;
@@ -19332,9 +19391,20 @@ class GradesApp {
         this.setCompetenceExpectationsStatus(`Zum Anhängen bitte zuerst die vorhandenen Eingaben korrigieren: ${currentItems.message}`, "error");
         return false;
       }
+      const { draft } = this.getActiveGradeTestContext();
+      const storedItems = normalizeGradeCompetenceExpectations(draft?.competenceExpectations);
+      const importedItems = reuseCompetenceExpectationIds(
+        parsed.items,
+        mode === "replace" ? [...this.getCompetenceExpectationsDialogEntries(), ...storedItems] : [],
+        [
+          ...getGradeCompetenceExpectationIds(currentItems.items),
+          ...getGradeCompetenceExpectationIds(storedItems),
+          ...getAssignedCompetenceExpectationIds(draft?.testTasks)
+        ]
+      );
       const nextItems = normalizeGradeCompetenceExpectations([
         ...currentItems.items,
-        ...parsed.items
+        ...importedItems
       ]);
       this.renderCompetenceExpectationsDialogItems(nextItems);
       this.invalidateGradeTaskCompetenceDialogOptionsCache();
@@ -19342,7 +19412,7 @@ class GradesApp {
       return true;
     } catch (error) {
       this.setCompetenceExpectationsStatus(
-        error instanceof Error && error.message ? error.message : "Die Kompetenzerwartungen konnten nicht aus der Textdatei übernommen werden.",
+        error instanceof Error && error.message ? error.message : "Die Kompetenzerwartungen konnten nicht aus der LaTeX-Datei übernommen werden.",
         "error"
       );
       return false;
@@ -20140,19 +20210,6 @@ class GradesApp {
     );
   }
 
-  isCompetenceExpectationsTextFile(file) {
-    const name = String(file?.name || "").trim().toLowerCase();
-    const type = String(file?.type || "").trim().toLowerCase();
-    return Boolean(
-      file
-      && (
-        name.endsWith(".txt")
-        || name.endsWith(".text")
-        || type === "text/plain"
-      )
-    );
-  }
-
   async setExpectationHorizonTemplateFile(file) {
     if (!this.isExpectationHorizonDocxFile(file)) {
       this.setExpectationHorizonStatus("Bitte eine DOCX-Datei auswählen. Die aktuelle Vorlage bleibt aktiv.", "error");
@@ -20257,10 +20314,18 @@ class GradesApp {
         return false;
       }
       const importPlan = this.planExpectationHorizonLatexGradeTasks(taskEntries, draft, shouldUpdateTable);
-      const { gradeTasks, taskIdRemap } = importPlan;
+      const { taskIdRemap } = importPlan;
+      const currentCompetenceExpectations = normalizeGradeCompetenceExpectations(draft.competenceExpectations || assessment?.competenceExpectations);
+      const competenceImport = await this.resolveExpectationHorizonLatexCompetences(
+        latexText, currentCompetenceExpectations, importPlan.gradeTasks
+      );
+      const competenceExpectations = competenceImport.items || currentCompetenceExpectations;
+      const gradeTasks = competenceImport.items
+        ? pruneGradeTaskCompetenceExpectationIds(importPlan.gradeTasks, competenceExpectations)
+        : importPlan.gradeTasks;
+      const hasTaskChanges = importPlan.changed || Boolean(competenceImport.items);
       this.setExpectationHorizonStatus("Ergänze EWH-Vorlage...");
       await this.yieldToBrowser();
-      const competenceExpectations = normalizeGradeCompetenceExpectations(draft.competenceExpectations || assessment?.competenceExpectations);
       const summaryIds = [];
       const contentByTaskId = new Map();
       gradeTasks.forEach((task, index) => {
@@ -20325,7 +20390,8 @@ class GradesApp {
         taskRowIds: rowTasks.map((task) => task.id)
       };
       if (!this.storeTemporaryExpectationHorizonTemplateFile(template, {
-        ...(importPlan.changed ? { testTasks: gradeTasks } : {}),
+        ...(hasTaskChanges ? { testTasks: gradeTasks } : {}),
+        ...(competenceImport.items ? { competenceExpectations } : {}),
         ...(hasFormalDataChanges ? { formalData: formalDataChanges } : {})
       })) {
         throw new Error("Die ergänzte EWH-Vorlage konnte nicht übernommen werden.");
@@ -20333,13 +20399,14 @@ class GradesApp {
       if (formalDataChanges.isMakeupAssessment && !this.expectationHorizonPercentileUserEdited) {
         this.expectationHorizonIncludePercentile = false;
       }
-      if (importPlan.changed || hasFormalDataChanges) this.renderGradesView();
+      if (competenceImport.items) this.invalidateGradeTaskCompetenceDialogOptionsCache();
+      if (hasTaskChanges || hasFormalDataChanges) this.renderGradesView();
       this.setExpectationHorizonFileName(`Temporäre Vorlage: ${template.name}`);
       const importStatus = this.formatExpectationHorizonLatexImportStatus(
         taskEntries.length, subTaskSummary, shouldUpdateTable ? importPlan : null
       );
       this.setExpectationHorizonStatus(
-        hasFormalDataChanges ? `${importStatus} Formale Daten wurden ergänzt.` : importStatus,
+        [importStatus, hasFormalDataChanges ? "Formale Daten wurden ergänzt." : "", competenceImport.message].filter(Boolean).join(" "),
         "success"
       );
       this.syncExpectationHorizonGenerateState();
@@ -20352,6 +20419,31 @@ class GradesApp {
       this.syncExpectationHorizonGenerateState();
       return false;
     }
+  }
+
+  async resolveExpectationHorizonLatexCompetences(latexText, currentItems, gradeTasks) {
+    const parsed = parseCompetenceExpectationsLatex(latexText);
+    if (parsed.status === "missing") {
+      return { items: null, message: "" };
+    }
+    if (!parsed.ok) {
+      return { items: null, message: `Kompetenzerwartungen wurden nicht übernommen: ${parsed.message}` };
+    }
+    if (haveSameCompetenceExpectationTexts(parsed.items, currentItems)) {
+      return { items: null, message: "" };
+    }
+    if (currentItems.length && !await this.showConfirmMessage(
+      "Die LaTeX-Datei enthält andere Kompetenzerwartungen als diese Leistung. Sollen die vorhandenen ersetzt werden? Zuordnungen zu Aufgaben bleiben nur bei Kompetenzen mit gleichem Text erhalten.",
+      { title: "Kompetenzerwartung importieren", okText: "Ersetzen", cancelText: "Behalten" }
+    )) {
+      return { items: null, message: "Vorhandene Kompetenzerwartungen wurden behalten." };
+    }
+    return {
+      items: normalizeGradeCompetenceExpectations(
+        reuseCompetenceExpectationIds(parsed.items, currentItems, getAssignedCompetenceExpectationIds(gradeTasks))
+      ),
+      message: this.formatCompetenceExpectationsImportStatus(parsed.items)
+    };
   }
 
   getExpectationHorizonLatexFormalDataChanges(formalData, values) {
@@ -20928,6 +21020,7 @@ class GradesApp {
       ...draft,
       ...options.formalData,
       ...(options.testTasks ? { testTasks } : {}),
+      ...(options.competenceExpectations ? { competenceExpectations: options.competenceExpectations } : {}),
       expectationHorizonTemplateFile: storedTemplate
     };
     this.expectationHorizonTemplateFile = runtimeTemplate;

@@ -10,6 +10,7 @@
   <script src="../../shared/theme-preload.js"></script>
   <link rel="stylesheet" href="../../shared/controls.css">
   <link rel="stylesheet" href="../../shared/icons.css">
+  <link rel="stylesheet" href="../../shared/segment-control.css">
   <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="../../shared/learner-search-dialog.css">
   <link rel="stylesheet" href="../../shared/app-tooltips.css">
@@ -32,9 +33,15 @@
           <ul id="courses" class="sidebar-list" aria-labelledby="course-heading"></ul>
           <section id="setup" class="sidebar-tools" aria-labelledby="mode-heading" hidden>
             <h2 id="mode-heading" class="sidebar-heading">Lernmodus</h2>
-            <div class="mode-actions">
-              <button id="start-due" class="sidebar-row" type="button" aria-label="Fällige Karten abfragen" aria-pressed="true"><span class="app-icon" data-icon="clock" aria-hidden="true"></span><span class="sidebar-row-label">Fällige Karten</span><span id="start-due-count" class="due-count" hidden></span></button>
-              <button id="start-random" class="sidebar-row" type="button" aria-label="Zufällig üben" aria-pressed="false"><span class="app-icon" data-icon="sparkles" aria-hidden="true"></span><span class="sidebar-row-label">Zufällig üben</span></button>
+            <div class="mode-control segment-control" role="radiogroup" aria-labelledby="mode-heading">
+              <label id="mode-due" class="segment-control__option">
+                <input type="radio" name="learning-mode" value="due" aria-label="Fällige Karten" checked>
+                <span>Fällig</span>
+              </label>
+              <label id="mode-random" class="segment-control__option">
+                <input type="radio" name="learning-mode" value="random" aria-label="Zufällig üben">
+                <span>Zufällig</span>
+              </label>
             </div>
           </section>
           <section class="sidebar-tools" aria-labelledby="tools-heading">
@@ -49,6 +56,10 @@
         <button id="previous-review" class="previous-review-action" type="button" disabled
           aria-label="Vorherige Abfrage korrigieren" title="Vorherige Abfrage korrigieren"><span class="app-icon" data-icon="arrow-left" aria-hidden="true"></span></button>
         <section class="tool-panel">
+          <section id="start" class="start-view" aria-label="Abfrage starten" hidden>
+            <button id="start-practice" class="primary start-action" type="button" aria-describedby="start-copy"><span class="app-icon" data-icon="play" aria-hidden="true"></span><span>Starten</span></button>
+            <p id="start-copy" class="start-copy"></p>
+          </section>
           <section id="practice" class="practice-card" hidden>
             <div id="flashcard" class="flashcard">
               <div class="flashcard-inner">

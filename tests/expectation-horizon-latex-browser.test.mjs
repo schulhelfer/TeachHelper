@@ -349,3 +349,90 @@ test('Nachgestellte LaTeX-Lösungslisten werden den passenden EWH-Zeilen zugeord
     ]);
   });
 });
+
+test('der EWH-Import übernimmt Kompetenzerwartungen aus der Präambel', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { createSubtaskHarness } = await import('/tests/helpers/grades-subtask-harness.mjs');
+    const { prepareDocxTemplate } = await import('/src/shared/docx-template.js');
+    const { app, reset } = await createSubtaskHarness();
+    const templateBytes = new Uint8Array(await (
+      await fetch('/src/modules/grades/expectation-horizon-template.docx')
+    ).arrayBuffer());
+    let status = '';
+    let confirmations = [];
+    let replace = true;
+    Object.assign(app, {
+      getCurrentExpectationHorizonTemplateBytes: async () => templateBytes,
+      getCurrentExpectationHorizonTemplateName: () => 'EWH.docx',
+      setExpectationHorizonStatus: (message) => { status = message; },
+      setExpectationHorizonFileName() {},
+      syncExpectationHorizonGenerateState() {},
+      yieldToBrowser: async () => {},
+      showConfirmMessage: async (_message, { title }) => {
+        if (title !== 'Kompetenzerwartung importieren') return false;
+        confirmations.push(title);
+        return replace;
+      },
+    });
+    const task = '\\begin{document}\n\\begin{Aufgabe}Aufgabentext\\end{Aufgabe}\n\\end{document}';
+    const block = (content) => `\\begin{Kompetenzerwartung}\n${content}\n\\end{Kompetenzerwartung}\n`;
+    const existing = [{ id: 't1', topic: 'Thema', competencies: [{ id: 'k1-1', text: 'Erste' }, { id: 'k1-2', text: 'Zweite' }] }];
+    const run = async (preamble, { stored = [], assigned = [], answer = true, abort = false } = {}) => {
+      reset([{ id: 'main', maxBe: 5, competenceExpectationIds: assigned }]);
+      app.gradesEntryDraft.competenceExpectations = stored;
+      confirmations = [];
+      replace = answer;
+      app.selectExpectationHorizonLatexItems = async () => !abort;
+      const imported = await app.addExpectationHorizonLatexFileToTemplate(new File([preamble + task], 'Arbeit.tex'));
+      const draft = app.gradesEntryDraft;
+      const bytes = app.expectationHorizonTemplateFile?.bytes;
+      const entry = bytes && (await prepareDocxTemplate(bytes)).entries.find(({ name }) => name === 'word/document.xml');
+      return {
+        imported, status, asked: confirmations.length,
+        items: draft.competenceExpectations.map(({ topic, competencies }) => [topic, competencies.map(({ id, text }) => `${id}:${text}`)]),
+        assigned: draft.testTasks[0].competenceExpectationIds,
+        document: entry ? new TextDecoder().decode(entry.data) : '',
+      };
+    };
+    const changed = block('- Thema\n-- Neue\n-- Zweite');
+    return {
+      empty: await run(block('- Thema\n-- Aussagen zu $x \\in M$')),
+      replaced: await run(changed, { stored: existing, assigned: ['k1-1', 'k1-2'] }),
+      kept: await run(changed, { stored: existing, assigned: ['k1-1'], answer: false }),
+      same: await run(block('- Thema\n-- Erste\n-- Zweite'), { stored: existing, assigned: ['k1-1'] }),
+      missing: await run('', { stored: existing }),
+      broken: await run(block('- Thema'), { stored: existing }),
+      aborted: await run(changed, { abort: true }),
+    };
+  });
+  const unchanged = [['Thema', ['k1-1:Erste', 'k1-2:Zweite']]];
+  assert.equal(result.empty.imported, true, result.empty.status);
+  assert.deepEqual(result.empty.items, [['Thema', ['k1:Aussagen zu x ∈ M']]]);
+  assert.equal(result.empty.asked, 0);
+  assert.match(result.empty.status, /1 Kompetenz zu 1 Thema aus der LaTeX-Datei übernommen/);
+
+  assert.equal(result.replaced.asked, 1);
+  assert.deepEqual(result.replaced.items, [['Thema', ['k1:Neue', 'k1-2:Zweite']]]);
+  assert.deepEqual(result.replaced.assigned, ['k1-2']);
+  assert.match(result.replaced.document, /Zweite/);
+  assert.doesNotMatch(result.replaced.document, /Erste<|Neue/);
+
+  assert.equal(result.kept.asked, 1);
+  assert.deepEqual([result.kept.items, result.kept.assigned], [unchanged, ['k1-1']]);
+  assert.match(result.kept.status, /behalten/);
+
+  assert.equal(result.same.asked, 0);
+  assert.deepEqual([result.same.items, result.same.assigned], [unchanged, ['k1-1']]);
+
+  assert.equal(result.missing.imported, true);
+  assert.deepEqual(result.missing.items, unchanged);
+  assert.doesNotMatch(result.missing.status, /Kompetenz/);
+
+  assert.equal(result.broken.imported, true);
+  assert.deepEqual(result.broken.items, unchanged);
+  assert.match(result.broken.status, /nicht übernommen: .*Thema ohne Kompetenz/);
+
+  assert.equal(result.aborted.imported, false);
+  assert.deepEqual(result.aborted.items, []);
+});

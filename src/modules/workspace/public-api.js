@@ -29,6 +29,7 @@ const SHARED_DATA_METHODS = Object.freeze([
   'listCourses',
   'listFreeRanges',
   'listGradeStudents',
+  'listLessons',
   'listLessonsForWeek',
   'listSchoolYears',
   'setActiveSchoolYear',
@@ -39,6 +40,7 @@ const SHARED_DATA_METHODS = Object.freeze([
 
 const PLANNING_DATA_METHODS = Object.freeze([
   'applyHolidayDefaultsForYear',
+  'countPlanningLossForSlotChange',
   'createSlot',
   'deleteCourse',
   'deleteFreeRange',
@@ -229,7 +231,6 @@ export function createWorkspacePublicApi({ getStore, getRuntime, scope }) {
     operations.saveManualNachschreiberDraft = (generation) => getRuntime().saveManualNachschreiberDraft(generation);
   }
   if (shared) {
-    data.listLessons = () => copy(getStore().state.lessons);
     data.getCourse = (courseId) => copy(getStore().state.courses.find((course) => Number(course.id) === Number(courseId)) || null);
     operations.getPersistenceView = () => {
       const runtime = getRuntime();

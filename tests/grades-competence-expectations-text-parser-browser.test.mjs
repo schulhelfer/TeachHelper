@@ -207,3 +207,31 @@ test('ein Ausrufezeichen am Zeilenanfang schließt Themen und Kompetenzen vom Im
   assert.deepEqual(result.strayBangLine.topics, ['Thema A']);
   assert.deepEqual(result.strayBangLine.competencies, [['Kompetenz A1']]);
 });
+
+test('Kompetenzerwartungen aus LaTeX nennen fehlende und fehlerhafte Umgebungen', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { parseCompetenceExpectationsLatex } = await import('/src/modules/grades/app.js?dom-test');
+    const block = (content) => `\\begin{Kompetenzerwartung}\n${content}\n\\end{Kompetenzerwartung}\n`;
+    const body = '\\begin{document}\n\\end{document}';
+    const valid = parseCompetenceExpectationsLatex(`${block('- Thema \\textbf{A}\n-- Aussagen zu $x \\in M$\n!-- Entfällt')}${body}`);
+    const message = (source) => {
+      const value = parseCompetenceExpectationsLatex(source);
+      return [value.ok, value.items.length, value.message];
+    };
+    return {
+      valid: valid.items.map(({ topic, competencies }) => [topic, competencies.map(({ text }) => text)]),
+      errors: [
+        message(body),
+        message(`\\begin{document}${block('-- Kompetenz')}`),
+        message(`\\begin{Kompetenzerwartung}\n-- Kompetenz\n${body}`),
+        message(`${block('- Thema')}${body}`),
+        message(`${block('')}${body}`),
+      ],
+    };
+  });
+  assert.deepEqual(result.valid, [['Thema A', ['Aussagen zu x ∈ M']]]);
+  assert.ok(result.errors.every(([ok, count]) => ok === false && count === 0));
+  [/keine Umgebung/, /erst nach/, /fehlt \\end/, /Thema ohne Kompetenz/, /keine gültigen Kompetenzen/]
+    .forEach((pattern, index) => assert.match(result.errors[index][2], pattern));
+});

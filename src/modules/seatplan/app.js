@@ -6,6 +6,7 @@ import {
   assertJsonNestingAtMost,
   FILE_LIMITS,
 } from '../../shared/file-guards.js';
+import { splitStudentCsvRows } from '../../shared/csv.js';
 import { findNextCourseGradeSeat } from './grade-picker-navigation.js';
 import {
   COURSE_SEATPLAN_ROOM_MAX_LENGTH,
@@ -5460,17 +5461,14 @@ import {
               return;
             }
             state.csvName = extractPlanLabelFromRows(rows) || '';
-            const firstNonEmptyIdx = rows.findIndex(r => Array.isArray(r) && r.some(x => String(x || '').trim() !== ''));
-            if (firstNonEmptyIdx === -1) {
+            const { headers, layoutRow, dataRows } = splitStudentCsvRows(rows);
+            if (!layoutRow.length) {
               showMessage('Nur leere Zeilen gefunden.', 'warn', { presentation: 'toast' });
               return;
             }
-            const headers = rows[firstNonEmptyIdx] || [];
-            const dataStartIdx = firstNonEmptyIdx + 1;
-            const dataRows = rows.slice(dataStartIdx);
             state.headers = headers;
             state.performanceFlairCount = 4;
-            state.students = readStudents(dataRows, headers);
+            state.students = readStudents(dataRows, layoutRow);
             state.seats = {};
             state.conditions.teacherDistances = {};
             state.conditions.genderMode = DEFAULT_GENDER_MODE;
@@ -5481,7 +5479,8 @@ import {
             publishStudentsUpdatedFromSeatplan();
             const importedCount = state.students.length;
             const importedLabel = importedCount === 1 ? 'Name' : 'Namen';
-            showMessage(`${importedCount} ${importedLabel} importiert.`, 'success', { presentation: 'toast' });
+            const headerHint = headers.length ? '' : ' Keine Kopfzeile erkannt, die erste Zeile wurde als Name übernommen.';
+            showMessage(`${importedCount} ${importedLabel} importiert.${headerHint}`, 'success', { presentation: 'toast' });
           }
 
           function createStudentNode(s) {
@@ -8558,7 +8557,7 @@ import {
             const sampleRow = Array.isArray(rows)
               ? rows.find(row => Array.isArray(row) && row.some(cell => normalizeCsvCell(cell)))
               : null;
-            const fallbackOffset = normalizedHeaders[0] === '' && normalizedHeaders.length >= 3 ? 1 : 0;
+            const fallbackOffset = /^(\d+\.?)?$/.test(normalizedHeaders[0] ?? '') && normalizedHeaders.length >= 3 ? 1 : 0;
             if (sampleRow && sampleRow.length >= fallbackOffset + 2) {
               return { lastIndex: fallbackOffset, firstIndex: fallbackOffset + 1, combinedIndex: -1 };
             }

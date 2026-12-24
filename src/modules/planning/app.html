@@ -65,7 +65,13 @@
         <button id="week-prev" class="week-nav-btn" type="button" aria-label="Vorherige Woche"
           title="Vorherige Woche"><span class="app-icon" data-icon="chevron-left" aria-hidden="true"></span><span
             class="week-nav-label">Vorherige Woche</span></button>
-        <button id="week-picker-btn" class="week-nav-btn" type="button" title="Zur aktuellen Woche">Diese Woche</button>
+        <div class="week-nav-split" role="group" aria-label="Woche auswählen">
+          <button id="week-picker-btn" class="week-nav-btn" type="button" title="Zur aktuellen Woche">Diese Woche</button>
+          <button id="week-calendar-btn" class="week-nav-btn" type="button" aria-haspopup="dialog"
+            aria-label="Minikalender öffnen" title="Minikalender öffnen"
+            data-app-tooltip-placement="below"><span class="app-icon" data-icon="calendar"
+              aria-hidden="true"></span></button>
+        </div>
         <button id="week-next" class="week-nav-btn" type="button" aria-label="Nächste Woche"
           title="Nächste Woche"><span class="week-nav-label">Nächste Woche</span><span class="app-icon"
             data-icon="chevron-right" aria-hidden="true"></span></button>
@@ -80,8 +86,7 @@
               <table id="week-table">
                 <thead>
                   <tr>
-                    <th><button id="kw-label" class="kw-label" type="button" aria-haspopup="dialog"
-                        title="Minikalender öffnen"></button></th>
+                    <th><div id="kw-label" class="kw-label"></div></th>
                   </tr>
                 </thead>
               </table>

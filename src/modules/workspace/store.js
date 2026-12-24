@@ -419,6 +419,89 @@ function overrideTopicForFlags(topic, isEntfall, isWrittenExam) {
   return text;
 }
 
+function lessonPlanningOf(lesson) {
+  return {
+    topic: String(lesson?.topic || ""),
+    notes: String(lesson?.notes || ""),
+    notesRichText: cloneJsonValue(lesson?.notesRichText ?? null, null),
+    isEntfall: Boolean(lesson?.isEntfall),
+    isWrittenExam: Boolean(lesson?.isWrittenExam)
+  };
+}
+
+function hasLessonPlanning(lesson) {
+  return Boolean(
+    String(lesson?.topic || "").trim()
+    || String(lesson?.notes || "").trim()
+    || lesson?.isEntfall
+    || lesson?.isWrittenExam
+  );
+}
+
+function lessonPlanningSignature(lesson) {
+  return hasLessonPlanning(lesson) ? JSON.stringify(lessonPlanningOf(lesson)) : "";
+}
+
+function distinctPlannedLessons(lessons) {
+  return [...new Map(
+    lessons.filter(hasLessonPlanning).map((lesson) => [lessonPlanningSignature(lesson), lesson])
+  ).values()];
+}
+
+function splitBlockByPlanning(block) {
+  if (distinctPlannedLessons(block).length <= 1) {
+    return [block];
+  }
+  const parts = [];
+  let previousSignature = null;
+  for (const lesson of block) {
+    const signature = lessonPlanningSignature(lesson);
+    if (signature === previousSignature) {
+      parts.at(-1).push(lesson);
+    } else {
+      parts.push([lesson]);
+    }
+    previousSignature = signature;
+  }
+  return parts;
+}
+
+function slotDateKey(slotId, lessonDate) {
+  return `${slotId}|${lessonDate}`;
+}
+
+function groupLessonsBySlotDate(lessons) {
+  const blocks = new Map();
+  for (const lesson of lessons) {
+    const key = slotDateKey(lesson.slotId, lesson.lessonDate);
+    if (!blocks.has(key)) {
+      blocks.set(key, []);
+    }
+    blocks.get(key).push(lesson);
+  }
+  return blocks;
+}
+
+function isCanceledBlock(block) {
+  return block.lessons.every((lesson) => lesson.canceled);
+}
+
+function pairLessonBlocksInOrder(sourceBlocks, targetBlocks) {
+  const weekOf = (block) => addDays(block.lessonDate, 1 - dayOfWeekIso(block.lessonDate));
+  const availableTargets = targetBlocks.filter((block) => !isCanceledBlock(block));
+  const canceledTargetsByWeek = new Map(
+    targetBlocks.filter(isCanceledBlock).map((block) => [weekOf(block), block])
+  );
+  return [
+    ...sourceBlocks
+      .filter((block) => !isCanceledBlock(block))
+      .map((block, index) => [block, availableTargets[index]]),
+    ...sourceBlocks
+      .filter(isCanceledBlock)
+      .map((block) => [block, canceledTargetsByWeek.get(weekOf(block))])
+  ];
+}
+
 function isoInDateRange(targetIso, startIso, endIso) {
   if (!targetIso || !startIso || !endIso) {
     return false;
@@ -1625,6 +1708,8 @@ export function getDefaultSchoolYearStartYear(date = new Date()) {
   return today.getMonth() >= 6 ? year : year - 1;
 }
 
+const SLOT_CHANGE_OPERATIONS = new Set(["updateSlot", "splitSlotFromDate"]);
+
 export class WorkspaceStore {
   constructor() {
     this.onAfterPublicSave = null;
@@ -2163,7 +2248,9 @@ export class WorkspaceStore {
       return null;
     }
     const courseNoLesson = Boolean(noLesson);
-    const existingColors = this.listCourses(yearId).map((item) => item.color);
+    const existingCourses = this.listCourses(yearId);
+    const existingColors = existingCourses.map((item) => item.color);
+    const lastSortOrder = existingCourses.reduce((last, item) => Math.max(last, Number(item.sortOrder) || 0), 0);
     const resolvedColor = courseNoLesson
       ? NO_LESSON_COLOR
       : (color || suggestColor(existingColors));
@@ -2179,7 +2266,7 @@ export class WorkspaceStore {
       noGrades: false,
       hiddenInSidebar: Boolean(hiddenInSidebar),
       hiddenInNameLearning: false,
-      sortOrder: this.listCourses(yearId).length + 1
+      sortOrder: lastSortOrder + 1
     };
     this.state.courses.push(course);
     this.generateLessonsForYear(yearId);
@@ -3261,7 +3348,12 @@ export class WorkspaceStore {
           }
           return { ...entry, checked: null, testScores: null, expectationHorizonComment: "" };
         })
-        .filter((entry) => entry.value !== null || entry.checked === true || hasGradeTestScores(entry.testScores));
+        .filter((entry) => (
+          Number(entry.assessmentId) !== Number(assessment.id)
+          || entry.value !== null
+          || entry.checked === true
+          || hasGradeTestScores(entry.testScores)
+        ));
     }
     if (normalizeGradeAssessmentMode(assessment.mode) === "test" && shouldRecalculateTestEntries) {
       this.recalculateGradeTestEntries(assessment.id);
@@ -3963,6 +4055,8 @@ export class WorkspaceStore {
       return false;
     }
     const oldSchoolYearId = Number(slot.schoolYearId) || this.state.courses.find((item) => item.id === slot.courseId)?.schoolYearId;
+    const sourceBlocks = this._listSlotLessonBlocks(slot.id);
+    const sameWeekParity = Number(slot.weekParity || 0) === (Number(weekParity) || 0);
     slot.courseId = targetCourse ? targetCourse.id : 0;
     slot.schoolYearId = targetCourse ? targetCourse.schoolYearId : targetYear.id;
     slot.label = normalizedPlacement === "break" ? String(label || "").trim() : "";
@@ -3992,8 +4086,64 @@ export class WorkspaceStore {
       this.generateLessonsForYear(oldSchoolYearId);
     }
     this.generateLessonsForYear(slot.schoolYearId);
+    this._carrySlotPlanning(sourceBlocks, slot.id, sameWeekParity);
     this._save();
     return true;
+  }
+
+  _listSlotLessonBlocks(slotId, fromDate = "") {
+    const lessons = this.state.lessons.filter((lesson) => (
+      lesson.slotId === Number(slotId) && lesson.lessonDate >= fromDate
+    ));
+    return [...groupLessonsBySlotDate(lessons).values()]
+      .map((block) => ({
+        lessonDate: block[0].lessonDate,
+        lessons: block.sort((a, b) => a.hour - b.hour)
+      }))
+      .sort((a, b) => a.lessonDate.localeCompare(b.lessonDate));
+  }
+
+  _carrySlotPlanning(sourceBlocks, targetSlotId, sameWeekParity) {
+    const targetBlocks = this._listSlotLessonBlocks(targetSlotId);
+    const targetByDate = new Map(targetBlocks.map((block) => [block.lessonDate, block]));
+    const keepsPlannedDates = sourceBlocks
+      .filter((block) => block.lessons.some(hasLessonPlanning))
+      .every((block) => targetByDate.has(block.lessonDate));
+    const keepsRhythm = sameWeekParity && sourceBlocks.some((block) => targetByDate.has(block.lessonDate));
+    const pairs = keepsPlannedDates || keepsRhythm
+      ? sourceBlocks.map((block) => [block, targetByDate.get(block.lessonDate)])
+      : pairLessonBlocksInOrder(sourceBlocks, targetBlocks);
+
+    for (const block of targetBlocks) {
+      block.lessons.forEach((lesson) => Object.assign(lesson, lessonPlanningOf(null)));
+    }
+    for (const [source, target] of pairs) {
+      const plannedLessons = distinctPlannedLessons(source.lessons);
+      if (!target || plannedLessons.length === 0) {
+        continue;
+      }
+      const lessons = target.lessons.length < source.lessons.length ? plannedLessons : source.lessons;
+      target.lessons.forEach((lesson, index) => {
+        Object.assign(lesson, lessonPlanningOf(lessons[index] || plannedLessons[0]));
+      });
+    }
+  }
+
+  _countPlannedEntries() {
+    return [...groupLessonsBySlotDate(this.state.lessons).values()]
+      .reduce((total, block) => total + distinctPlannedLessons(block).length, 0);
+  }
+
+  countPlanningLossForSlotChange(operation, operationArguments) {
+    if (!SLOT_CHANGE_OPERATIONS.has(operation)) {
+      throw new Error(`Unbekannte Stundenänderung: ${operation}`);
+    }
+    const trial = Object.assign(Object.create(WorkspaceStore.prototype), {
+      state: cloneJsonValue(this.state),
+      saveHooksSuspended: 1
+    });
+    trial[operation](...operationArguments);
+    return Math.max(0, this._countPlannedEntries() - trial._countPlannedEntries());
   }
 
   deleteSlot(slotId) {
@@ -4374,13 +4524,18 @@ export class WorkspaceStore {
   }
 
   resetSpecialDays(startYear) {
-    this.state.specialDays = [];
+    const normalizeName = (name) => String(name || "").trim().toLowerCase();
     for (const item of defaultSpecialDays(Number(startYear))) {
-      this.state.specialDays.push({
-        id: this._nextId("specialDay"),
-        name: item.name,
-        dayDate: item.dayDate
-      });
+      const existing = this.state.specialDays.find((day) => normalizeName(day.name) === normalizeName(item.name));
+      if (existing) {
+        existing.dayDate = item.dayDate;
+      } else {
+        this.state.specialDays.push({
+          id: this._nextId("specialDay"),
+          name: item.name,
+          dayDate: item.dayDate
+        });
+      }
     }
     this.reapplyDayOffsAllYears();
     this._save();
@@ -4401,7 +4556,7 @@ export class WorkspaceStore {
     }
     const slots = this.listSlotsForYear(yearId);
     const previous = this.state.lessons.filter((item) => item.schoolYearId === yearId);
-    const previousByKey = new Map(previous.map((item) => [`${item.slotId}|${item.lessonDate}|${item.hour}`, item]));
+    const previousBlocks = groupLessonsBySlotDate(previous);
     const hoursPerDay = this.getHoursPerDay();
 
     const byDay = new Map();
@@ -4430,13 +4585,15 @@ export class WorkspaceStore {
         if (!this._slotParityMatches(slot.weekParity, currentDate)) {
           continue;
         }
+        const previousBlock = previousBlocks.get(slotDateKey(slot.id, currentDate)) || [];
+        const plannedLesson = previousBlock.find(hasLessonPlanning);
         for (let offset = 0; offset < Number(slot.duration); offset += 1) {
           const hour = Number(slot.startHour) + offset;
-          if (hour > hoursPerDay) {
+          const old = previousBlock.find((lesson) => lesson.hour === hour);
+          if (hour > hoursPerDay && !hasLessonPlanning(old)) {
             continue;
           }
-          const key = `${slot.id}|${currentDate}|${hour}`;
-          const old = previousByKey.get(key);
+          const planning = lessonPlanningOf(old || plannedLesson);
           generated.push({
             id: old ? old.id : this._nextId("lesson"),
             schoolYearId: yearId,
@@ -4445,13 +4602,13 @@ export class WorkspaceStore {
             lessonDate: currentDate,
             dayOfWeek: day,
             hour,
-            topic: old ? old.topic : "",
-            notes: old ? String(old.notes || "") : "",
-            notesRichText: old ? cloneJsonValue(old.notesRichText, null) : null,
+            topic: planning.topic,
+            notes: planning.notes,
+            notesRichText: planning.notesRichText,
             canceled: false,
             cancelLabel: "",
-            isEntfall: old ? Boolean(old.isEntfall) : false,
-            isWrittenExam: old ? Boolean(old.isWrittenExam) : false
+            isEntfall: planning.isEntfall,
+            isWrittenExam: planning.isWrittenExam
           });
         }
       }
@@ -4516,11 +4673,16 @@ export class WorkspaceStore {
     }
   }
 
+  listLessons() {
+    const hoursPerDay = this.getHoursPerDay();
+    return this.state.lessons.filter((lesson) => lesson.hour <= hoursPerDay);
+  }
+
   listLessonsForWeek(schoolYearId, weekStartIso, weekEndIso, courseId = null) {
     const yearId = Number(schoolYearId);
     const coursesById = new Map(this.listCourses(yearId).map((item) => [item.id, item]));
     const slotsById = new Map(this.listSlotsForYear(yearId).map((item) => [item.id, item]));
-    return this.state.lessons
+    return this.listLessons()
       .filter((lesson) => lesson.schoolYearId === yearId)
       .filter((lesson) => lesson.lessonDate >= weekStartIso && lesson.lessonDate <= weekEndIso)
       .filter((lesson) => !courseId || lesson.courseId === Number(courseId))
@@ -4568,6 +4730,11 @@ export class WorkspaceStore {
   }
 
   getLessonBlock(lessonId) {
+    const hoursPerDay = this.getHoursPerDay();
+    return this._listStoredLessonBlock(lessonId).filter((lesson) => lesson.hour <= hoursPerDay);
+  }
+
+  _listStoredLessonBlock(lessonId) {
     const selected = this.state.lessons.find((item) => item.id === Number(lessonId));
     if (!selected) {
       return [];
@@ -4578,7 +4745,7 @@ export class WorkspaceStore {
   }
 
   updateLessonBlock(lessonId, patch) {
-    const block = this.getLessonBlock(lessonId);
+    const block = this._listStoredLessonBlock(lessonId);
     if (block.length === 0) {
       return false;
     }
@@ -4612,7 +4779,7 @@ export class WorkspaceStore {
   }
 
   clearLessonBlock(lessonId) {
-    const block = this.getLessonBlock(lessonId);
+    const block = this._listStoredLessonBlock(lessonId);
     if (block.length === 0) {
       return;
     }
@@ -4668,125 +4835,14 @@ WorkspaceStore.prototype._buildCourseBlocks = function (lessons) {
 };
 
 WorkspaceStore.prototype.shiftCourseTopicsForward = function (schoolYearId, courseId, startLessonId) {
-  const year = this.getSchoolYear(schoolYearId);
-  if (!year) {
-    return { success: false, message: "Kein aktives Schuljahr." };
-  }
-
-  const lessons = this.listLessonsForWeek(year.id, year.startDate, year.endDate, courseId).filter(
-    (lesson) => !lesson.canceled
-  );
-  if (lessons.length === 0) {
-    return { success: false, message: "Für diesen Kurs gibt es keine verfügbaren Stunden." };
-  }
-
-  const blocks = this._buildCourseBlocks(lessons);
-  const startIndex = blocks.findIndex((block) => block.some((lesson) => lesson.id === Number(startLessonId)));
-  if (startIndex < 0) {
-    return { success: false, message: "Die ausgewählte Stunde ist nicht verfügbar." };
-  }
-
-  const blockTopics = [];
-  const blockNotes = [];
-  const blockRichNotes = [];
-  const blockLessonIds = [];
-  const blockEntfallFlags = [];
-  const blockWrittenFlags = [];
-  const blockHasContent = [];
-
-  for (const block of blocks) {
-    const ids = block.map((lesson) => lesson.id);
-    const firstTopicLesson = block.find((lesson) => String(lesson.topic || "").trim());
-    const firstNotesLesson = block.find((lesson) => String(lesson.notes || "").trim());
-    const topic = firstTopicLesson ? String(firstTopicLesson.topic || "") : "";
-    const notes = firstNotesLesson ? String(firstNotesLesson.notes || "") : "";
-    const notesRichText = firstNotesLesson ? cloneJsonValue(firstNotesLesson.notesRichText, null) : null;
-    const isEntfall = block.some((lesson) => Boolean(lesson.isEntfall));
-    const isWritten = block.some((lesson) => Boolean(lesson.isWrittenExam));
-    blockLessonIds.push(ids);
-    blockTopics.push(topic);
-    blockNotes.push(notes);
-    blockRichNotes.push(notesRichText);
-    blockEntfallFlags.push(isEntfall);
-    blockWrittenFlags.push(isWritten);
-    blockHasContent.push(Boolean(topic.trim()) || Boolean(notes.trim()) || isEntfall || isWritten);
-  }
-
-  if (!blockHasContent[startIndex]) {
-    return { success: false, message: null };
-  }
-
-  let emptyIndex = -1;
-  for (let idx = startIndex + 1; idx < blockHasContent.length; idx += 1) {
-    if (!blockHasContent[idx]) {
-      emptyIndex = idx;
-      break;
-    }
-  }
-
-  if (emptyIndex < 0) {
-    return {
-      success: false,
-      message:
-        "Diese Verschiebung würde die Verschiebung einer Stunde zur Folge haben, für die es im Kurs keinen freien Termin mehr gibt."
-    };
-  }
-
-  for (let idx = startIndex + 1; idx < emptyIndex; idx += 1) {
-    if (blockWrittenFlags[idx]) {
-      return {
-        success: false,
-        message:
-          "Diese Verschiebung würde auch eine Verschiebung einer schriftlichen Arbeit bedeuten. Eine schriftliche Arbeit kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
-      };
-    }
-    if (blockEntfallFlags[idx]) {
-      return {
-        success: false,
-        message:
-          "Diese Verschiebung würde auch eine Verschiebung einer Entfall-Stunde bedeuten. Eine Entfall-Stunde kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
-      };
-    }
-  }
-
-  const byId = new Map(this.state.lessons.map((lesson) => [lesson.id, lesson]));
-
-  for (let idx = emptyIndex; idx > startIndex; idx -= 1) {
-    const topic = blockTopics[idx - 1];
-    const notes = blockNotes[idx - 1];
-    const notesRichText = blockRichNotes[idx - 1];
-    const entfall = blockEntfallFlags[idx - 1];
-    const written = blockWrittenFlags[idx - 1];
-    for (const lessonId of blockLessonIds[idx]) {
-      const lesson = byId.get(lessonId);
-      if (!lesson) {
-        continue;
-      }
-      lesson.topic = overrideTopicForFlags(topic, entfall, written);
-      lesson.notes = notes;
-      lesson.notesRichText = cloneJsonValue(notesRichText, null);
-      lesson.isEntfall = Boolean(entfall);
-      lesson.isWrittenExam = Boolean(written);
-    }
-  }
-
-  for (const lessonId of blockLessonIds[startIndex]) {
-    const lesson = byId.get(lessonId);
-    if (!lesson) {
-      continue;
-    }
-    lesson.topic = "";
-    lesson.notes = "";
-    lesson.notesRichText = null;
-    lesson.isEntfall = false;
-    lesson.isWrittenExam = false;
-  }
-
-  this._save();
-  return { success: true, message: null };
+  return this._shiftCourseTopics(schoolYearId, courseId, startLessonId, 1);
 };
 
 WorkspaceStore.prototype.shiftCourseTopicsBackward = function (schoolYearId, courseId, startLessonId) {
+  return this._shiftCourseTopics(schoolYearId, courseId, startLessonId, -1);
+};
+
+WorkspaceStore.prototype._shiftCourseTopics = function (schoolYearId, courseId, startLessonId, direction) {
   const year = this.getSchoolYear(schoolYearId);
   if (!year) {
     return { success: false, message: "Kein aktives Schuljahr." };
@@ -4799,51 +4855,22 @@ WorkspaceStore.prototype.shiftCourseTopicsBackward = function (schoolYearId, cou
     return { success: false, message: "Für diesen Kurs gibt es keine verfügbaren Stunden." };
   }
 
-  const blocks = this._buildCourseBlocks(lessons);
+  const blocks = this._buildCourseBlocks(lessons).flatMap(splitBlockByPlanning);
   const startIndex = blocks.findIndex((block) => block.some((lesson) => lesson.id === Number(startLessonId)));
   if (startIndex < 0) {
     return { success: false, message: "Die ausgewählte Stunde ist nicht verfügbar." };
   }
 
-  const blockTopics = [];
-  const blockNotes = [];
-  const blockRichNotes = [];
-  const blockLessonIds = [];
-  const blockEntfallFlags = [];
-  const blockWrittenFlags = [];
-  const blockHasContent = [];
-
-  for (const block of blocks) {
-    const ids = block.map((lesson) => lesson.id);
-    const firstTopicLesson = block.find((lesson) => String(lesson.topic || "").trim());
-    const firstNotesLesson = block.find((lesson) => String(lesson.notes || "").trim());
-    const topic = firstTopicLesson ? String(firstTopicLesson.topic || "") : "";
-    const notes = firstNotesLesson ? String(firstNotesLesson.notes || "") : "";
-    const notesRichText = firstNotesLesson ? cloneJsonValue(firstNotesLesson.notesRichText, null) : null;
-    const isEntfall = block.some((lesson) => Boolean(lesson.isEntfall));
-    const isWritten = block.some((lesson) => Boolean(lesson.isWrittenExam));
-    blockLessonIds.push(ids);
-    blockTopics.push(topic);
-    blockNotes.push(notes);
-    blockRichNotes.push(notesRichText);
-    blockEntfallFlags.push(isEntfall);
-    blockWrittenFlags.push(isWritten);
-    blockHasContent.push(Boolean(topic.trim()) || Boolean(notes.trim()) || isEntfall || isWritten);
-  }
-
-  if (!blockHasContent[startIndex]) {
+  const plannedLessons = blocks.map((block) => block.find(hasLessonPlanning) || null);
+  if (!plannedLessons[startIndex]) {
     return { success: false, message: null };
   }
 
-  let emptyIndex = -1;
-  for (let idx = startIndex - 1; idx >= 0; idx -= 1) {
-    if (!blockHasContent[idx]) {
-      emptyIndex = idx;
-      break;
-    }
+  let emptyIndex = startIndex + direction;
+  while (plannedLessons[emptyIndex]) {
+    emptyIndex += direction;
   }
-
-  if (emptyIndex < 0) {
+  if (emptyIndex < 0 || emptyIndex >= blocks.length) {
     return {
       success: false,
       message:
@@ -4851,55 +4878,34 @@ WorkspaceStore.prototype.shiftCourseTopicsBackward = function (schoolYearId, cou
     };
   }
 
-  for (let idx = emptyIndex + 1; idx < startIndex; idx += 1) {
-    if (blockWrittenFlags[idx]) {
-      return {
-        success: false,
-        message:
-          "Diese Verschiebung würde auch eine Verschiebung einer schriftlichen Arbeit bedeuten. Eine schriftliche Arbeit kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
-      };
-    }
-    if (blockEntfallFlags[idx]) {
-      return {
-        success: false,
-        message:
-          "Diese Verschiebung würde auch eine Verschiebung einer Entfall-Stunde bedeuten. Eine Entfall-Stunde kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
-      };
-    }
+  const movedAlong = plannedLessons.slice(Math.min(startIndex, emptyIndex) + 1, Math.max(startIndex, emptyIndex));
+  const fixedLesson = movedAlong.find((lesson) => lesson.isWrittenExam || lesson.isEntfall);
+  if (fixedLesson) {
+    return {
+      success: false,
+      message: fixedLesson.isWrittenExam
+        ? "Diese Verschiebung würde auch eine Verschiebung einer schriftlichen Arbeit bedeuten. Eine schriftliche Arbeit kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
+        : "Diese Verschiebung würde auch eine Verschiebung einer Entfall-Stunde bedeuten. Eine Entfall-Stunde kann jedoch nur dann verschoben werden, wenn sie selbst ausgewählt wurde."
+    };
   }
 
-  const byId = new Map(this.state.lessons.map((lesson) => [lesson.id, lesson]));
-
-  for (let idx = emptyIndex; idx < startIndex; idx += 1) {
-    const topic = blockTopics[idx + 1];
-    const notes = blockNotes[idx + 1];
-    const notesRichText = blockRichNotes[idx + 1];
-    const entfall = blockEntfallFlags[idx + 1];
-    const written = blockWrittenFlags[idx + 1];
-    for (const lessonId of blockLessonIds[idx]) {
-      const lesson = byId.get(lessonId);
-      if (!lesson) {
-        continue;
+  const hoursPerDay = this.getHoursPerDay();
+  const storedLessons = new Map(this.state.lessons.map((lesson) => [lesson.id, lesson]));
+  const hiddenLessons = groupLessonsBySlotDate(this.state.lessons.filter((lesson) => lesson.hour > hoursPerDay));
+  const writePlanning = (block, source) => {
+    const planning = lessonPlanningOf(source);
+    planning.topic = overrideTopicForFlags(planning.topic, planning.isEntfall, planning.isWrittenExam);
+    for (const { id, slotId, lessonDate } of block) {
+      const hiddenPart = hiddenLessons.get(slotDateKey(slotId, lessonDate)) || [];
+      for (const lesson of [storedLessons.get(id), ...hiddenPart]) {
+        Object.assign(lesson, cloneJsonValue(planning));
       }
-      lesson.topic = overrideTopicForFlags(topic, entfall, written);
-      lesson.notes = notes;
-      lesson.notesRichText = cloneJsonValue(notesRichText, null);
-      lesson.isEntfall = Boolean(entfall);
-      lesson.isWrittenExam = Boolean(written);
     }
+  };
+  for (let index = emptyIndex; index !== startIndex; index -= direction) {
+    writePlanning(blocks[index], plannedLessons[index - direction]);
   }
-
-  for (const lessonId of blockLessonIds[startIndex]) {
-    const lesson = byId.get(lessonId);
-    if (!lesson) {
-      continue;
-    }
-    lesson.topic = "";
-    lesson.notes = "";
-    lesson.notesRichText = null;
-    lesson.isEntfall = false;
-    lesson.isWrittenExam = false;
-  }
+  writePlanning(blocks[startIndex], null);
 
   this._save();
   return { success: true, message: null };
@@ -4970,25 +4976,8 @@ WorkspaceStore.prototype.splitSlotFromDate = function (
     return { ok: false, message: "Das Enddatum muss nach dem Startdatum liegen." };
   }
 
-  const sourceRows = this.state.lessons
-    .filter((lesson) => lesson.schoolYearId === Number(schoolYearId))
-    .filter((lesson) => lesson.slotId === Number(slotId))
-    .filter((lesson) => lesson.lessonDate >= cutDate)
-    .filter((lesson) => !lesson.canceled)
-    .sort((a, b) => {
-      if (a.lessonDate !== b.lessonDate) {
-        return a.lessonDate.localeCompare(b.lessonDate);
-      }
-      return a.hour - b.hour;
-    })
-    .map((lesson) => ({
-      topic: lesson.topic || "",
-      notes: lesson.notes || "",
-      notesRichText: cloneJsonValue(lesson.notesRichText, null),
-      isEntfall: Boolean(lesson.isEntfall),
-      isWrittenExam: Boolean(lesson.isWrittenExam)
-    }));
-
+  const sourceBlocks = this._listSlotLessonBlocks(slotId, cutDate);
+  const sameWeekParity = Number(oldSlot.weekParity || 0) === (Number(weekParity) || 0);
   oldSlot.endDate = addDays(cutDate, -1);
 
   const newSlot = {
@@ -5008,27 +4997,7 @@ WorkspaceStore.prototype.splitSlotFromDate = function (
 
   this.generateLessonsForYear(Number(schoolYearId));
 
-  const targetRows = this.state.lessons
-    .filter((lesson) => lesson.schoolYearId === Number(schoolYearId))
-    .filter((lesson) => lesson.slotId === newSlot.id)
-    .filter((lesson) => lesson.lessonDate >= cutDate)
-    .filter((lesson) => !lesson.canceled)
-    .sort((a, b) => {
-      if (a.lessonDate !== b.lessonDate) {
-        return a.lessonDate.localeCompare(b.lessonDate);
-      }
-      return a.hour - b.hour;
-    });
-
-  const maxLen = Math.min(sourceRows.length, targetRows.length);
-  for (let idx = 0; idx < maxLen; idx += 1) {
-    targetRows[idx].topic = sourceRows[idx].topic;
-    targetRows[idx].notes = sourceRows[idx].notes;
-    targetRows[idx].notesRichText = cloneJsonValue(sourceRows[idx].notesRichText, null);
-    targetRows[idx].isEntfall = sourceRows[idx].isEntfall;
-    targetRows[idx].isWrittenExam = sourceRows[idx].isWrittenExam;
-  }
-
+  this._carrySlotPlanning(sourceBlocks, newSlot.id, sameWeekParity);
   this._save();
   return { ok: true, mode: "split", newSlotId: newSlot.id };
 };

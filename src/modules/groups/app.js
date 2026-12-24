@@ -212,15 +212,38 @@ export function mountGroups({
     return null;
   }
 
-  function ensureCapacityForStudents(maxSize, minSize = state.minGroupSize || 1) {
-    const total = Math.max(0, state.students.length || 0);
+  function planSeatCapacity(maxSize, minSize = state.minGroupSize || 1) {
+    const currentOrder = Array.isArray(state.activeSeatOrder) ? state.activeSeatOrder : Array.from(state.activeSeats);
+    const lockedIds = currentOrder.filter((id) => state.lockedSeats.has(id));
+    const lockedStudentIds = new Set(lockedIds.flatMap(getSeatList));
+    const total = state.students.filter((student) => !lockedStudentIds.has(student.id)).length;
     const minGroupsNeeded = Math.max(1, Math.ceil(total / Math.max(1, maxSize)));
-    const maxGroupsAllowed = Math.max(1, Math.floor(total / Math.max(1, minSize))) || 1;
-    const targetGroups = Math.max(1, Math.min(maxGroupsAllowed, minGroupsNeeded));
-    const { rows, cols } = findBestGridSize(targetGroups);
-    const full = Array.from(buildFullActiveSet(rows, cols));
-    state.activeSeatOrder = full;
-    state.activeSeats = new Set(full);
+    const maxGroupsAllowed = Math.max(1, Math.floor(total / Math.max(1, minSize)));
+    const targetGroups = Math.min(maxGroupsAllowed, minGroupsNeeded);
+    const { rows, cols } = findBestGridSize(lockedIds.length + targetGroups);
+    const gridIds = Array.from(buildFullActiveSet(rows, cols));
+    if (!lockedIds.length) return { order: gridIds, rows, cols };
+
+    const keptFreeIds = new Set(currentOrder.filter((id) => !state.lockedSeats.has(id)).slice(0, targetGroups));
+    const keptOrder = currentOrder.filter((id) => state.lockedSeats.has(id) || keptFreeIds.has(id));
+    const addedIds = gridIds
+      .filter((id) => !keptOrder.includes(id))
+      .slice(0, targetGroups - keptFreeIds.size);
+    const order = [...keptOrder, ...addedIds];
+    const positions = order.map((id) => id.split('-').map(Number));
+    return {
+      order,
+      rows: Math.max(...positions.map(([row]) => row)),
+      cols: Math.max(...positions.map(([, col]) => col)),
+    };
+  }
+
+  function applySeatCapacity({ order, rows, cols }) {
+    state.activeSeatOrder = order;
+    state.activeSeats = new Set(order);
+    state.seats = Object.fromEntries(
+      Object.entries(state.seats).filter(([id]) => state.activeSeats.has(id))
+    );
     state.gridRows = rows;
     state.gridCols = cols;
     buildGrid();
@@ -270,7 +293,7 @@ export function mountGroups({
     if (forceCapacity || !hasAnyAssignedGroupStudents()) {
       const maxSize = clampMaxGroupSize(state.maxGroupSize);
       const minSize = clampMinGroupSize(state.minGroupSize);
-      ensureCapacityForStudents(maxSize, minSize);
+      applySeatCapacity(planSeatCapacity(maxSize, minSize));
       return;
     }
     requestGroupGridLayoutRefresh({ resetViewport: true });
@@ -2035,7 +2058,7 @@ export function mountGroups({
       if (!occupants.length) continue;
       if (occupants.length < minSize || occupants.length > maxSize) {
         showMessage(
-          `${formatGroupSuggestionSeatLabel(seatId, activeIds)} ist gesperrt und verletzt mit ${occupants.length} Lernenden die Gruppengröße ${minSize}-${maxSize}.`,
+          `${formatGroupSuggestionSeatLabel(seatId, state.activeSeatOrder)} ist gesperrt und verletzt mit ${occupants.length} Lernenden die Gruppengröße ${minSize}-${maxSize}.`,
           'warn'
         );
         return null;
@@ -2047,7 +2070,7 @@ export function mountGroups({
       );
       if (flairSet.size !== 1) {
         showMessage(
-          `${formatGroupSuggestionSeatLabel(seatId, activeIds)} mischt Leistungsstufen. Entsperre oder bereinige die Gruppe zuerst.`,
+          `${formatGroupSuggestionSeatLabel(seatId, state.activeSeatOrder)} mischt Leistungsstufen. Entsperre oder bereinige die Gruppe zuerst.`,
           'warn'
         );
         return null;
@@ -2112,6 +2135,7 @@ export function mountGroups({
     lockedAssignments,
     initiallyAssignedIds,
     maxSize,
+    minSize,
     studentById,
     performanceFlairPlan = null,
     performanceFlairBestEffort = false,
@@ -2154,20 +2178,21 @@ export function mountGroups({
       return ordered;
     };
     const placeStudents = (students, seatIds) => {
-      orderStudents(students).forEach((student) => {
+      const sizeOf = (seatId) => nextSeats[seatId]?.length || 0;
+      orderStudents(students).forEach((student, index, ordered) => {
+        const openSeats = seatIds.filter((seatId) => sizeOf(seatId) < maxSize);
+        const undersizedSeats = openSeats.filter((seatId) => sizeOf(seatId) < minSize);
+        const missingForMinimum = undersizedSeats.reduce((sum, seatId) => sum + minSize - sizeOf(seatId), 0);
+        const mustFillMinimum = undersizedSeats.length > 0 && ordered.length - index <= missingForMinimum;
         let bestSeat = null;
         let bestScore = Infinity;
-        seatIds.forEach((seatId) => {
-          if ((nextSeats[seatId]?.length || 0) >= maxSize) return;
+        (mustFillMinimum ? undersizedSeats : openSeats).forEach((seatId) => {
           const value = seatScore(seatId, student.id);
           if (value < bestScore - 1e-6 || (Math.abs(value - bestScore) < 1e-6 && Math.random() < 0.5)) {
             bestScore = value;
             bestSeat = seatId;
           }
         });
-        if (!bestSeat) {
-          bestSeat = seatIds.find(id => (nextSeats[id]?.length || 0) < maxSize) || null;
-        }
         if (bestSeat) {
           nextSeats[bestSeat].push(student.id);
         }
@@ -2242,8 +2267,8 @@ export function mountGroups({
     syncGroupSizeInputs();
     const maxSize = clampMaxGroupSize(state.maxGroupSize);
     const minSize = clampMinGroupSize(state.minGroupSize);
-    ensureCapacityForStudents(maxSize, minSize);
-    const activeIds = Array.from(state.activeSeats);
+    const seatCapacity = planSeatCapacity(maxSize, minSize);
+    const activeIds = seatCapacity.order;
     const lockedAssignments = {};
     const assigned = new Set();
     state.lockedSeats.forEach(id => {
@@ -2251,16 +2276,11 @@ export function mountGroups({
       lockedAssignments[id].forEach(sid => assigned.add(sid));
     });
     const freeSeats = activeIds.filter(id => !state.lockedSeats.has(id));
-    if (!freeSeats.length) {
-      showMessage('Keine freien Gruppen verfügbar (alle gesperrt).', 'warn', { presentation: 'toast' });
+    const remainingCount = state.students.filter((student) => !assigned.has(student.id)).length;
+    if (!remainingCount) {
+      showMessage('Alle Lernenden sind bereits in gesperrten Gruppen.', 'info', { presentation: 'toast' });
       return;
     }
-    const capacity = activeIds.length * maxSize;
-    const remainingCount = state.students.length;
-    if (capacity < remainingCount) {
-      showMessage('Raster wurde erweitert, aber es fehlt Platz für alle Lernenden bei dieser Gruppengröße.', 'warn');
-    }
-    const previousSeats = cloneGroupSeatMap(state.seats);
     const lockedSeatSet = new Set(state.lockedSeats);
     const studentById = new Map(state.students.map(s => [s.id, s]));
     const initiallyAssignedIds = new Set(assigned);
@@ -2276,6 +2296,13 @@ export function mountGroups({
     if (performanceFlairConstraints === null) {
       return;
     }
+    applySeatCapacity(seatCapacity);
+    if (freeSeats.length * maxSize < remainingCount) {
+      showMessage('Raster wurde erweitert, aber es fehlt Platz für alle Lernenden bei dieser Gruppengröße.', 'warn');
+    } else if (freeSeats.length * minSize > remainingCount) {
+      showMessage(`Die Mindestgröße ${minSize} lässt sich nicht für alle Gruppen einhalten.`, 'warn');
+    }
+    const previousSeats = cloneGroupSeatMap(state.seats);
     groupSuggestInProgress = true;
     [els.groupSuggest, els.groupSuggestCollapsed].filter(Boolean).forEach((button) => {
       button.disabled = true;
@@ -2306,6 +2333,7 @@ export function mountGroups({
           lockedAssignments,
           initiallyAssignedIds,
           maxSize,
+          minSize,
           studentById,
           performanceFlairPlan: usePerformanceFlairPlan
             ? {
@@ -2348,6 +2376,7 @@ export function mountGroups({
           lockedAssignments,
           initiallyAssignedIds,
           maxSize,
+          minSize,
           studentById,
           performanceFlairPlan: usePerformanceFlairPlan
             ? {

@@ -123,14 +123,12 @@ function findOverlappingLessons(periods, startSeconds, endSeconds) {
     .sort((left, right) => left - right);
 }
 
-function isFullyCoveredByFreePeriods(periods, startSeconds, endSeconds) {
-  let coveredUntil = startSeconds;
-  for (const period of periods) {
-    if (period.startSeconds > coveredUntil) break;
-    coveredUntil = Math.max(coveredUntil, period.endSeconds);
-    if (coveredUntil >= endSeconds) return true;
-  }
-  return false;
+function isFullyCoveredByFreePeriods(periods, makeupLessons, startSeconds) {
+  const freeLessons = new Set(periods.map(({ lesson }) => lesson));
+  const startsInFreePeriod = periods.some((period) => (
+    period.startSeconds <= startSeconds && startSeconds < period.endSeconds
+  ));
+  return startsInFreePeriod && makeupLessons.every((lesson) => freeLessons.has(lesson));
 }
 
 function lessonsUsedForDuration(intervals, durationSeconds) {
@@ -228,12 +226,13 @@ export function rankExamSuggestions(exams, {
     const examEndSeconds = timeInSeconds(exam.endTime);
     const makeupEndSeconds = startSeconds + requiredSeconds;
     if (examEndSeconds < makeupEndSeconds) continue;
+    const makeupLessons = findOverlappingLessons(lessonIntervals, startSeconds, makeupEndSeconds);
     suggestions.push({
       ...exam,
       ownExamCount,
       freePeriodLessons: findOverlappingLessons(periods, startSeconds, examEndSeconds),
-      fullyCoveredByFreePeriods: isFullyCoveredByFreePeriods(periods, startSeconds, makeupEndSeconds),
-      makeupLessons: findOverlappingLessons(lessonIntervals, startSeconds, makeupEndSeconds),
+      fullyCoveredByFreePeriods: isFullyCoveredByFreePeriods(periods, makeupLessons, startSeconds),
+      makeupLessons,
     });
   }
 

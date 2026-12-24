@@ -37,15 +37,22 @@ export function createNameLearningTutorialDefinition(context = {}) {
     ...withSection('Lernmodus', [
       nameLearningStep(
         'Fällige Karten abfragen',
-        'Die Zahl zeigt, wie viele Karten heute zur Wiederholung anstehen. Dieser Modus merkt sich, was du kannst, und plant die nächste Abfrage.',
-        '#start-due',
+        '„Fällig“ ist voreingestellt und fragt die Karten ab, die heute zur Wiederholung anstehen. Dieser Modus merkt sich, was du kannst, und plant die nächste Abfrage.',
+        '#mode-due',
         'setup'
       ),
       nameLearningStep(
         'Zufällig üben',
         'Zufälliges Üben geht alle Karten der gewählten Kurse durch – ohne den Lernstand zu verändern. Gut zum kurzen Auffrischen vor der Stunde.',
-        '#start-random',
+        '#mode-random',
         'setup'
+      ),
+      nameLearningStep(
+        'Abfrage starten',
+        'Mit „Starten“ beginnt die Abfrage im gewählten Modus. Darunter steht, wie viele Karten dich erwarten.',
+        '#start-practice',
+        'setup',
+        'left'
       ),
     ]),
     ...withSection('Abfragen', [

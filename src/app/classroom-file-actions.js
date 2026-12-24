@@ -1,7 +1,7 @@
 import { createPlanSnapshot } from './plan-format.js';
 import { loadPlan, pickPlanFile, savePlan } from './plan-persistence.js';
 import { assertFileSizeAtMost, FILE_LIMITS } from '../shared/file-guards.js';
-import { normalizeCsvCell, normalizeCsvHeader, parseCSV } from '../shared/csv.js';
+import { normalizeCsvCell, normalizeCsvHeader, parseCSV, splitStudentCsvRows } from '../shared/csv.js';
 import {
   dataTransferHasFiles,
   isCsvFile,
@@ -265,6 +265,7 @@ export function createClassroomFileActions({
         csvName: planLabelFromFile || getClassroomState().getState().csvName,
       });
     }
+    updateCsvStatusDisplay();
     return true;
   }
 
@@ -297,7 +298,7 @@ export function createClassroomFileActions({
     const sampleRow = Array.isArray(rows)
       ? rows.find(row => Array.isArray(row) && row.some(cell => normalizeCsvCell(cell)))
       : null;
-    const fallbackOffset = normalizedHeaders[0] === '' && normalizedHeaders.length >= 3 ? 1 : 0;
+    const fallbackOffset = /^(\d+\.?)?$/.test(normalizedHeaders[0] ?? '') && normalizedHeaders.length >= 3 ? 1 : 0;
     if (sampleRow && sampleRow.length >= fallbackOffset + 2) {
       return { lastIndex: fallbackOffset, firstIndex: fallbackOffset + 1, combinedIndex: -1 };
     }
@@ -383,13 +384,9 @@ export function createClassroomFileActions({
     };
     rows = rows.filter(row => !isSeparatorRow(row));
     if (!rows.length) { showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' }); return; }
-    const firstNonEmptyIdx = rows.findIndex(r => Array.isArray(r) && r.some(x => String(x || '').trim() !== ''));
-    if (firstNonEmptyIdx === -1) { showMessage('Nur leere Zeilen gefunden.', 'warn', { presentation: 'toast' }); return; }
-
-    const headers = rows[firstNonEmptyIdx] || [];
-    const dataStartIdx = firstNonEmptyIdx + 1;
-    const dataRows = rows.slice(dataStartIdx);
-    const students = readStudents(dataRows, headers);
+    const { headers, layoutRow, dataRows } = splitStudentCsvRows(rows);
+    if (!layoutRow.length) { showMessage('Nur leere Zeilen gefunden.', 'warn', { presentation: 'toast' }); return; }
+    const students = readStudents(dataRows, layoutRow);
     const replacesPickerBinding = isRandomPickerTabActive()
       && Boolean(getGradeRosterCoordinator()?.getPickerBinding?.());
     if (replacesPickerBinding && !await getGradeRosterCoordinator().confirmPickerBindingReplacement()) {
@@ -412,7 +409,8 @@ export function createClassroomFileActions({
     getClassroomState().sync();
     const importedCount = students.length;
     const importedLabel = importedCount === 1 ? 'Name' : 'Namen';
-    showMessage(`${importedCount} ${importedLabel} importiert.`, 'success', { presentation: 'toast' });
+    const headerHint = headers.length ? '' : ' Keine Kopfzeile erkannt, die erste Zeile wurde als Name übernommen.';
+    showMessage(`${importedCount} ${importedLabel} importiert.${headerHint}`, 'success', { presentation: 'toast' });
   }
 
   async function handlePlanImportAction() {

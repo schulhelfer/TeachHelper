@@ -228,6 +228,7 @@ export class CourseRepository {
     this.courseLoadTail = Promise.resolve();
     this.gradeCourseMutationActiveCourseId = null;
     this.nameLearningRefreshGeneration = 0;
+    this.nameLearningRefreshSession = null;
     this.persistedSignatures = new Map();
     this.candidateSignatures = new Map();
   }
@@ -324,9 +325,7 @@ export class CourseRepository {
         this.assertSession(session);
         this.courseCache.set(id, state);
         this.rememberPerformanceIndex(id, state);
-        this.dirtyCourseIds.add(id);
         this.courseRevisions.set(id, this.getGradeCourseRevision(id) + 1);
-        this.markManualDirty();
       }
     }
     if (publish) this.publish('grades');
@@ -417,6 +416,7 @@ export class CourseRepository {
   }
 
   getNameLearningDueCount(now = Date.now()) {
+    if (this.nameLearningRefreshSession === this.captureSession()) return null;
     const activeYearId = Number(this.store.getActiveSchoolYear?.()?.id) || 0;
     const courses = Array.isArray(this.store.state?.courses)
       ? this.store.state.courses
@@ -480,7 +480,7 @@ export class CourseRepository {
     const courses = {};
     const revisions = new Map();
     const failed = new Set();
-    this.saveNameLearningDueSummary({ complete: false, courses: this.store.state.settings.nameLearningDueSummary?.courses });
+    this.nameLearningRefreshSession = session;
     try {
       while (true) {
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -491,7 +491,10 @@ export class CourseRepository {
           for (const id of Object.keys(courses)) {
             if (!ids.includes(Number(id))) delete courses[id];
           }
-          return this.saveNameLearningDueSummary({ complete: ids.every((id) => !failed.has(id)), courses });
+          this.nameLearningRefreshSession = null;
+          const changed = this.saveNameLearningDueSummary({ complete: ids.every((id) => !failed.has(id)), courses });
+          if (!changed) this.publish('shell');
+          return changed;
         }
         const revision = this.getGradeCourseRevision(courseId);
         let state;
@@ -514,6 +517,8 @@ export class CourseRepository {
     } catch (error) {
       if (error?.code === WORKSPACE_ERROR_VAULT_LOCKED) return false;
       throw error;
+    } finally {
+      if (generation === this.nameLearningRefreshGeneration) this.nameLearningRefreshSession = null;
     }
   }
 

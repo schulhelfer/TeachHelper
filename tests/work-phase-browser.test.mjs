@@ -174,8 +174,13 @@ test('the Work Phase preserves timer controls, warnings, persistence, tutorial s
     controller.restorePlanState({
       workOrder: 'Alarm prüfen',
       workOrderDurationMinutes: 1,
-      workOrderStartISO: new Date(Date.now() - 61000).toISOString(),
+      workOrderStartISO: new Date(Date.now() - 50000).toISOString(),
     });
+    store.replace({
+      ...store.getState(),
+      startISO: new Date(Date.now() - 61000).toISOString(),
+    });
+    controller.render();
     const alarmState = {
       alarm: store.getState().alarmState,
       clockAlert: document.getElementById('work-order-rest-clock').classList.contains('alert'),

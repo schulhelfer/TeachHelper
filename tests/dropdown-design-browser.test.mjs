@@ -47,7 +47,7 @@ async function openPlanning(t) {
 test('the month list scrolls, selects, and closes without closing the mini calendar', { timeout: 60000 }, async (t) => {
   const evaluate = await openPlanning(t);
   await evaluate(async () => {
-    document.getElementById('kw-label').click();
+    document.getElementById('week-calendar-btn').click();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   const readState = () => evaluate(async () => {

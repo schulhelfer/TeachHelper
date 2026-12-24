@@ -39,7 +39,7 @@ const tabEntries = [
   [tabs.TAB_RANDOM_PICKER, 'Picker', 10],
   [tabs.TAB_WORK_PHASE, 'Arbeitsphase', 21],
   [tabs.TAB_QR, 'QR', 17],
-  [tabs.TAB_NAME_LEARNING, 'Namen', 13],
+  [tabs.TAB_NAME_LEARNING, 'Namen', 14],
   [tabs.TAB_NACHSCHREIBER, 'Nachschreiber', 16],
 ];
 

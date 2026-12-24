@@ -98,7 +98,7 @@ test('optionale Themen steuern die Einrückung und überstehen Speichern, Laden 
   assert.deepEqual(result.assigned, ['Freie Kompetenz']);
   assert.equal(result.invalid.ok, false);
   assert.equal(result.invalid.message, 'Bitte zu jedem Thema mindestens eine Kompetenz eintragen.');
-  assert.equal(result.status, '1 Kompetenz ohne Thema aus der Textdatei übernommen.');
+  assert.equal(result.status, '1 Kompetenz ohne Thema aus der LaTeX-Datei übernommen.');
 });
 
 test('Word exportiert Kompetenzen ohne Thema auf Ebene null und zugeordnete Kompetenzen auf Ebene eins', { timeout: 60000 }, async (t) => {
@@ -140,7 +140,7 @@ test('Word exportiert Kompetenzen ohne Thema auf Ebene null und zugeordnete Komp
   assert.deepEqual(result[1].map((paragraph) => paragraph.level), ['0', '0']);
 });
 
-test('Textdateien mit themenlosen Kompetenzen lassen sich ersetzen und an Themenblöcke anhängen', { timeout: 60000 }, async (t) => {
+test('LaTeX-Dateien mit themenlosen Kompetenzen lassen sich ersetzen und an Themenblöcke anhängen', { timeout: 60000 }, async (t) => {
   const evaluate = await openDomBrowser(t);
   const result = await evaluate(async () => {
     const { GradesApp } = await import('/src/modules/grades/app.js?dom-test');
@@ -149,19 +149,23 @@ test('Textdateien mit themenlosen Kompetenzen lassen sich ersetzen und an Themen
       competenceExpectationsList: document.createElement('div'),
       competenceExpectationsStatus: document.createElement('div'),
     };
-    const textFile = (text) => new File([text], 'Kompetenzen.txt', { type: 'text/plain' });
+    const latexFile = (text) => new File([
+      `\\begin{Kompetenzerwartung}\n${text}\n\\end{Kompetenzerwartung}\n\\begin{document}\n\\end{document}`,
+    ], 'Arbeit.tex');
+    const draft = {};
+    app.getActiveGradeTestContext = () => ({ draft });
     app.showConfirmMessage = async () => true;
     app.renderCompetenceExpectationsDialogItems([
       { topic: 'Altes Thema', competencies: [{ text: 'Alte Kompetenz' }] },
     ]);
-    const replaced = await app.importCompetenceExpectationsTextFile(textFile('-- Freie Kompetenz\n!-- Ausgelassene Kompetenz\n-- Weitere freie Kompetenz'));
+    const replaced = await app.importCompetenceExpectationsLatexFile(latexFile('-- Freie Kompetenz\n!-- Ausgelassene Kompetenz\n-- Weitere freie Kompetenz'));
     const replacement = app.readCompetenceExpectationsDialogItems();
     const replacementStatus = app.refs.competenceExpectationsStatus.textContent;
     app.showConfirmMessage = async () => false;
-    const appendedTopic = await app.importCompetenceExpectationsTextFile(textFile('- Benanntes Thema\n-- Zugeordnete Kompetenz'));
-    const appendedFree = await app.importCompetenceExpectationsTextFile(textFile('-- Abschließende freie Kompetenz'));
+    const appendedTopic = await app.importCompetenceExpectationsLatexFile(latexFile('- Benanntes Thema\n-- Zugeordnete Kompetenz'));
+    const appendedFree = await app.importCompetenceExpectationsLatexFile(latexFile('-- Abschließende freie Kompetenz'));
     const mixed = app.readCompetenceExpectationsDialogItems();
-    const invalid = await app.importCompetenceExpectationsTextFile(textFile('- Thema ohne Kompetenz'));
+    const invalid = await app.importCompetenceExpectationsLatexFile(latexFile('- Thema ohne Kompetenz'));
     return {
       replaced, replacement, replacementStatus, appendedTopic, appendedFree, mixed, invalid,
       unchanged: JSON.stringify(mixed) === JSON.stringify(app.readCompetenceExpectationsDialogItems()),
@@ -169,7 +173,7 @@ test('Textdateien mit themenlosen Kompetenzen lassen sich ersetzen und an Themen
   });
   assert.ok(result.replaced && result.appendedTopic && result.appendedFree);
   assert.equal(result.replacement.ok, true);
-  assert.equal(result.replacementStatus, '2 Kompetenzen ohne Thema aus der Textdatei übernommen.');
+  assert.equal(result.replacementStatus, '2 Kompetenzen ohne Thema aus der LaTeX-Datei übernommen.');
   assert.deepEqual(result.mixed.items.map((item) => item.topic), ['', 'Benanntes Thema', '']);
   assert.deepEqual(result.mixed.items.map((item) => item.competencies.map((competence) => competence.text)), [
     ['Freie Kompetenz', 'Weitere freie Kompetenz'], ['Zugeordnete Kompetenz'], ['Abschließende freie Kompetenz'],
@@ -178,4 +182,31 @@ test('Textdateien mit themenlosen Kompetenzen lassen sich ersetzen und an Themen
   assert.equal(new Set(result.mixed.items.flatMap((item) => item.competencies.map((competence) => competence.id))).size, 4);
   assert.equal(result.invalid, false);
   assert.equal(result.unchanged, true);
+});
+
+test('beim Ersetzen behalten nur textgleiche Kompetenzen ihre Zuordnung', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { GradesApp } = await import('/src/modules/grades/app.js?dom-test');
+    const app = Object.create(GradesApp.prototype);
+    app.refs = {
+      competenceExpectationsList: document.createElement('div'),
+      competenceExpectationsStatus: document.createElement('div'),
+    };
+    const stored = [{ id: 't1', topic: 'Thema', competencies: [{ id: 'k1-1', text: 'Erste' }, { id: 'k1-2', text: 'Zweite' }] }];
+    const draft = { competenceExpectations: stored, testTasks: [{ id: 'main', subTasks: [{ id: 'part', competenceExpectationIds: ['k1'] }] }] };
+    app.getActiveGradeTestContext = () => ({ draft });
+    app.showConfirmMessage = async () => true;
+    app.renderCompetenceExpectationsDialogItems(stored);
+    const imported = await app.importCompetenceExpectationsLatexFile(new File([
+      '\\begin{Kompetenzerwartung}\n- Thema\n-- Neue\n-- Erste\n\\end{Kompetenzerwartung}',
+    ], 'Arbeit.tex'));
+    const replaced = app.readCompetenceExpectationsDialogItems().items[0].competencies;
+    const wrongType = await app.importCompetenceExpectationsLatexFile(new File(['-- Kompetenz'], 'Liste.csv', { type: 'text/csv' }));
+    return { imported, replaced, wrongType, message: app.refs.competenceExpectationsStatus.textContent };
+  });
+  assert.equal(result.imported, true);
+  assert.deepEqual(result.replaced, [{ id: 'k2', text: 'Neue' }, { id: 'k1-1', text: 'Erste' }]);
+  assert.equal(result.wrongType, false);
+  assert.match(result.message, /LaTeX-Datei auswählen/);
 });

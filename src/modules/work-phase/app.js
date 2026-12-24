@@ -448,6 +448,7 @@ export function mountWorkPhase({
   };
 
   let updateWorkOrderAlert = () => {};
+  let alarmPending = false;
 
   const stopWorkOrderTimer = () => {
     if (workOrderTimerId !== null) {
@@ -603,7 +604,7 @@ export function mountWorkPhase({
     if (remaining <= 0) {
       timerLastRemainingRatio = 0;
       stopWorkOrderTimer();
-      if (!getTimerState().alarmState) {
+      if (alarmPending && !getTimerState().alarmState) {
         replaceTimerState({
           ...getTimerState(),
           alarmState: true,
@@ -612,6 +613,7 @@ export function mountWorkPhase({
         startWorkOrderAlarmSound();
       }
     } else {
+      alarmPending = true;
       updateWorkOrderAlert(false);
     }
   };
@@ -753,6 +755,7 @@ export function mountWorkPhase({
 
   const dismissWorkOrderAlarm = () => {
     if (getTimerState().alarmState) {
+      alarmPending = false;
       updateWorkOrderAlert(false);
     }
   };
@@ -1144,6 +1147,16 @@ export function mountWorkPhase({
       setMicUiState(MIC_UI_STATE.READY, silent ? '' : 'gestoppt');
     };
 
+    const hasAudioInput = async () => {
+      if (typeof view.navigator.mediaDevices.enumerateDevices !== 'function') return true;
+      try {
+        const devices = await view.navigator.mediaDevices.enumerateDevices();
+        return Array.isArray(devices) && devices.some((device) => device?.kind === 'audioinput');
+      } catch {
+        return true;
+      }
+    };
+
     const startMeasurement = async () => {
       if (running || starting) return;
       if (!isMicSupported()) {
@@ -1151,21 +1164,15 @@ export function mountWorkPhase({
         setActiveLight(null);
         return;
       }
-      if (typeof view.navigator.mediaDevices.enumerateDevices === 'function') {
-        try {
-          const devices = await view.navigator.mediaDevices.enumerateDevices();
-          const hasAudioInput = Array.isArray(devices) && devices.some((device) => device?.kind === 'audioinput');
-          if (!hasAudioInput) {
-            setMicUiState(MIC_UI_STATE.ERROR, 'kein Mikrofon gefunden');
-            showMessage('Kein Mikrofon angeschlossen. Bitte Mikrofon verbinden und erneut starten.', 'warn', { presentation: 'toast' });
-            setActiveLight(null);
-            return;
-          }
-        } catch { }
-      }
       starting = true;
       setMicUiState(MIC_UI_STATE.STARTING);
       try {
+        if (!await hasAudioInput()) {
+          setMicUiState(MIC_UI_STATE.ERROR, 'kein Mikrofon gefunden');
+          showMessage('Kein Mikrofon angeschlossen. Bitte Mikrofon verbinden und erneut starten.', 'warn', { presentation: 'toast' });
+          setActiveLight(null);
+          return;
+        }
         stream = await view.navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: false,
@@ -1315,6 +1322,8 @@ export function mountWorkPhase({
     const nextStart = importedWorkOrder.trim() && incomingDuration && incomingStart && Number.isFinite(Date.parse(incomingStart))
       ? incomingStart
       : null;
+    alarmPending = false;
+    updateWorkOrderAlert(false);
     replaceTimerState({
       ...getTimerState(),
       workOrderText: importedWorkOrder,

@@ -269,7 +269,7 @@ test('kurze und ganztägige eigene Arbeiten zählen für Tagessperren und Wochen
   assert.deepEqual(suggestions.map(({ teacher, ownExamCount }) => [teacher, ownExamCount]), [['Terminvorschlag', 2]]);
 });
 
-test('nur die gewählte Nachschreibdauer ab CSV-Start muss lückenlos durch Freistunden abgedeckt sein', () => {
+test('alle Stunden der gewählten Nachschreibdauer ab CSV-Start müssen frei sein, Pausen dazwischen zählen nicht', () => {
   const rows = [
     exam(48, '23.11.2026', '5a', 'Längeres CSV-Fenster', '08:00', '10:30'),
     exam(48, '23.11.2026', '5a', 'Exakte Grenzen', '08:45', '09:30'),
@@ -277,10 +277,12 @@ test('nur die gewählte Nachschreibdauer ab CSV-Start muss lückenlos durch Frei
     exam(48, '23.11.2026', '5a', 'Pause im Zeitraum', '09:00', '10:30'),
     exam(48, '24.11.2026', '5a', 'Stunde ohne Uhrzeit', '08:45', '09:30'),
     exam(48, '25.11.2026', '5a', 'Wochentag ohne Freistunde', '08:45', '09:30'),
+    exam(48, '26.11.2026', '5a', 'Unterricht nach der Pause', '08:45', '10:30'),
   ];
   const options = {
     freePeriods: [
       { weekday: 1, lesson: 3 }, { weekday: 1, lesson: 2 }, { weekday: 1, lesson: 1 }, { weekday: 2, lesson: 4 },
+      { weekday: 4, lesson: 2 },
     ],
     lessonTimes: [
       { lesson: 1, start: '08:00', end: '08:45' },
@@ -289,19 +291,22 @@ test('nur die gewählte Nachschreibdauer ab CSV-Start muss lückenlos durch Frei
       { lesson: 4, start: '', end: '' },
     ],
   };
-  const coverage = (requiredLessons) => Object.fromEntries(search(rows, '2026-11-23', '2026-11-25', { ...options, requiredLessons })
+  const coverage = (requiredLessons) => Object.fromEntries(search(rows, '2026-11-23', '2026-11-26', { ...options, requiredLessons })
     .map(({ teacher, fullyCoveredByFreePeriods }) => [teacher, fullyCoveredByFreePeriods]));
 
   assert.deepEqual(coverage(1), {
     'Längeres CSV-Fenster': true,
     'Exakte Grenzen': true,
     'Eine Sekunde vor der Freistunde': false,
-    'Pause im Zeitraum': false,
+    'Pause im Zeitraum': true,
     'Stunde ohne Uhrzeit': false,
     'Wochentag ohne Freistunde': false,
+    'Unterricht nach der Pause': true,
   });
-  assert.deepEqual(coverage(2), { 'Längeres CSV-Fenster': true, 'Pause im Zeitraum': false });
-  assert.deepEqual(coverage(3), { 'Längeres CSV-Fenster': false });
+  assert.deepEqual(coverage(2), {
+    'Längeres CSV-Fenster': true, 'Pause im Zeitraum': true, 'Unterricht nach der Pause': false,
+  });
+  assert.deepEqual(coverage(3), { 'Längeres CSV-Fenster': true });
 });
 
 test('die Nachricht nennt alle Stunden mit tatsächlicher Überschneidung zur gewählten Nachschreibdauer', () => {

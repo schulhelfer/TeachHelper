@@ -133,33 +133,33 @@
               <button id="learner-search-btn" class="sidebar-row" type="button"
                 aria-haspopup="dialog"><span class="app-icon" data-icon="search" aria-hidden="true"></span><span class="sidebar-row-label">Lernendensuche</span></button>
             </div>
-            <div class="sidebar-grade-action-section" hidden>
-              <button id="sidebar-grade-be2-import-btn" class="sidebar-row" type="button" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="import" aria-hidden="true"></span><span class="sidebar-row-label">BE2 importieren</span></button>
-            </div>
             <div id="sidebar-grade-competence-expectations-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-competence-expectations">
-              <button id="sidebar-grade-competence-expectations-btn" class="sidebar-row" type="button" aria-label="Kompetenzerwartung erzeugen" disabled><span class="app-icon" data-icon="competence" aria-hidden="true"></span><span class="sidebar-row-label">Kompetenzerwartung</span></button>
+              <button id="sidebar-grade-competence-expectations-btn" class="sidebar-row" type="button" aria-label="Kompetenzerwartung erzeugen" disabled><span class="app-icon" data-icon="chart-no-axes-combined" aria-hidden="true"></span><span class="sidebar-row-label">Kompetenzerwartung</span></button>
+            </div>
+            <div id="sidebar-grade-afb-check-section" class="sidebar-grade-action-section" hidden>
+              <button id="sidebar-grade-afb-check-btn" class="sidebar-row" type="button" aria-label="AFB-Vorgaben anzeigen" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="section" aria-hidden="true"></span><span class="sidebar-row-label">AFB-Vorgaben</span><span id="sidebar-grade-afb-check-warning" class="app-icon sidebar-grade-tool-warning" data-icon="status-alert" aria-hidden="true" hidden></span></button>
             </div>
             <div id="sidebar-grade-expectation-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-expectation">
-              <button id="sidebar-grade-expectation-btn" class="sidebar-row" type="button" aria-label="Erwartungshorizont erzeugen" disabled><span class="app-icon" data-icon="target" aria-hidden="true"></span><span class="sidebar-row-label">Erwartungshorizont</span></button>
+              <button id="sidebar-grade-expectation-btn" class="sidebar-row" type="button" aria-label="Erwartungshorizont erzeugen" disabled><span class="app-icon" data-icon="list-checks" aria-hidden="true"></span><span class="sidebar-row-label">Erwartungshorizont</span></button>
+            </div>
+            <div id="sidebar-grade-accommodation-section" class="sidebar-grade-action-section">
+              <button id="sidebar-grade-accommodation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="balance" aria-hidden="true"></span><span class="sidebar-row-label">Nachteilsausgleich</span></button>
             </div>
             <div id="sidebar-grade-deficit-followup-section" class="sidebar-grade-action-section">
               <button id="sidebar-grade-deficit-followup-btn" class="sidebar-row" type="button" aria-label="Nachbereitungen anzeigen" disabled><span class="app-icon" data-icon="follow-up" aria-hidden="true"></span><span class="sidebar-row-label">Nachbereitung</span></button>
             </div>
+            <div class="sidebar-grade-action-section" hidden>
+              <button id="sidebar-grade-be2-import-btn" class="sidebar-row" type="button" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="import" aria-hidden="true"></span><span class="sidebar-row-label">BE2-Import</span></button>
+            </div>
             <div id="sidebar-grade-distribution-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-entry-distribution" hidden>
               <button id="sidebar-grade-distribution-btn" class="sidebar-row" type="button" aria-label="Verteilung anzeigen" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="distribution" aria-hidden="true"></span><span class="sidebar-row-label">Verteilung</span><span id="sidebar-grade-distribution-warning" class="app-icon sidebar-grade-tool-warning" data-icon="status-alert" aria-hidden="true" hidden></span></button>
             </div>
-            <div id="sidebar-grade-afb-check-section" class="sidebar-grade-action-section" hidden>
-              <button id="sidebar-grade-afb-check-btn" class="sidebar-row" type="button" aria-label="AFB-Vorgaben anzeigen" aria-haspopup="dialog" disabled><span class="app-icon" data-icon="afb-check" aria-hidden="true"></span><span class="sidebar-row-label">AFB-Vorgaben</span><span id="sidebar-grade-afb-check-warning" class="app-icon sidebar-grade-tool-warning" data-icon="status-alert" aria-hidden="true" hidden></span></button>
+            <div id="sidebar-grade-simulation-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-simulation">
+              <button id="sidebar-grade-simulation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="mail-warning" aria-hidden="true"></span><span class="sidebar-row-label">Versetzungswarnung</span></button>
             </div>
             <div id="sidebar-grade-print-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-print">
               <button id="sidebar-grade-print-btn" class="sidebar-row" type="button" data-grade-print-overview="1"
                 aria-label="Kursnoten drucken" title="Spalten einklappen, um ihren Druck zu unterbinden" disabled><span class="app-icon" data-icon="print" aria-hidden="true"></span><span class="sidebar-row-label">Drucken</span></button>
-            </div>
-            <div id="sidebar-grade-simulation-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-simulation">
-              <button id="sidebar-grade-simulation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="warning-list" aria-hidden="true"></span><span class="sidebar-row-label">Warnungen</span></button>
-            </div>
-            <div id="sidebar-grade-accommodation-section" class="sidebar-grade-action-section">
-              <button id="sidebar-grade-accommodation-btn" class="sidebar-row" type="button" disabled><span class="app-icon" data-icon="balance" aria-hidden="true"></span><span class="sidebar-row-label">Nachteilsausgleich</span></button>
             </div>
             <div id="sidebar-archive-section" class="sidebar-grade-action-section" data-tutorial-anchor="grades-archive" hidden>
               <button id="sidebar-archive-btn" class="sidebar-row sidebar-archive-btn" type="button"
@@ -1047,7 +1047,7 @@
     aria-labelledby="grade-simulation-dialog-title">
     <form id="grade-simulation-dialog-form" class="form-grid" method="dialog">
       <div class="dialog-header">
-        <h3 id="grade-simulation-dialog-title" class="dialog-title">Warnungen (Simulation)</h3>
+        <h3 id="grade-simulation-dialog-title" class="dialog-title">Versetzungswarnung (Simulation)</h3>
         <div class="dialog-actions-top app-action-group">
           <button type="button" id="grade-simulation-dialog-close" class="ghost dialog-icon-button app-action-icon"
             aria-label="Schließen" data-tooltip="Schließen"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
@@ -1227,16 +1227,17 @@
             aria-label="Übernehmen" data-tooltip="Übernehmen"><span class="app-icon" data-icon="check" aria-hidden="true"></span></button>
         </div>
       </div>
-      <input id="competence-expectations-text-file" class="visually-hidden" type="file"
-        accept=".txt,.text,text/plain">
+      <input id="competence-expectations-latex-file" class="visually-hidden" type="file"
+        accept=".tex,.ltx,.latex,text/x-tex,application/x-tex">
       <div class="expectation-horizon-dropzone-grid competence-expectations-import-grid">
-        <button id="competence-expectations-text-dropzone" class="expectation-horizon-dropzone" type="button">
+        <button id="competence-expectations-latex-dropzone" class="expectation-horizon-dropzone" type="button">
           <span class="expectation-horizon-dropzone-icon app-icon" data-icon="notes" aria-hidden="true"></span>
-          <span>Aus Textdatei Kompetenzerwartung übernehmen</span>
+          <span>Aus LaTeX-Datei Kompetenzerwartung übernehmen</span>
         </button>
       </div>
       <p class="competence-expectations-import-hint">
-        Eine Zeile je Thema mit <code>-</code>, darunter die Kompetenzen mit <code>--</code>. Leerzeilen werden ignoriert.
+        Gelesen wird die Präambel zwischen <code>\begin{Kompetenzerwartung}</code> und <code>\end{Kompetenzerwartung}</code>:
+        eine Zeile je Thema mit <code>-</code>, darunter die Kompetenzen mit <code>--</code>. Leerzeilen werden ignoriert.
         Ohne Thema direkt mit <code>--</code> beginnen. Das Themenfeld kann auch bei der Eingabe leer bleiben;
         Kompetenzen ohne Thema erscheinen auf der ersten Ebene.
         Ein <code>!</code> am Zeilenanfang überspringt den Punkt beim Import; bei einem Thema entfallen auch dessen Kompetenzen.
@@ -1301,7 +1302,7 @@
 
   <dialog id="grade-be2-import-dialog" class="app-dialog" aria-labelledby="grade-be2-import-title">
     <form id="grade-be2-import-form" class="form-grid" method="dialog">
-      <h3 id="grade-be2-import-title" class="dialog-title">BE2 importieren</h3>
+      <h3 id="grade-be2-import-title" class="dialog-title">BE2-Import</h3>
       <p class="muted">Die Kopfzeile enthält die Aufgabenkennungen aus dem Erwartungshorizont. Die Datenzeilen folgen der angezeigten Reihenfolge der Teilnehmenden. Leere Zellen lassen vorhandene BE2 stehen.</p>
       <fieldset class="grade-be2-import-attendance">
         <legend>Teilgenommen</legend>

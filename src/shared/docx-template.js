@@ -821,8 +821,75 @@ function appendMathText(doc, parent, text, options = {}) {
   parent.append(run);
 }
 
+const LATEX_MATH_FUNCTIONS = new Set(["sin", "cos", "tan", "ln", "log", "lim", "max", "min", "exp"]);
+const LATEX_MATH_NUMBER_SETS = { C: "ℂ", N: "ℕ", P: "ℙ", Q: "ℚ", R: "ℝ", Z: "ℤ" };
+const LATEX_MATH_RELATIONS = new Set([..."=<>≤≥≠≈≡∼∈∉∋⊂⊆⊄⊃⊇∪∩∖∧∨→←↔↦⇒⇐⇔⋅×÷∥⊥∣∘"]);
+const LATEX_MATH_SIGNS = new Set([..."+-±∓"]);
+const LATEX_MATH_SUPERSCRIPTS = createLatexMathCharacterMap(
+  "0123456789+-=()abcdefghijklmnoprstuvwxyz∘",
+  "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ°"
+);
+const LATEX_MATH_SUBSCRIPTS = createLatexMathCharacterMap(
+  "0123456789+-=()aehijklmnoprstuvx",
+  "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ"
+);
+
+function createLatexMathCharacterMap(source, target) {
+  const targetCharacters = [...target];
+  return new Map([...source].map((character, index) => [character, targetCharacters[index]]));
+}
+
 function normalizeLatexMathCommand(command) {
   const symbols = {
+    in: "∈",
+    notin: "∉",
+    ni: "∋",
+    subset: "⊂",
+    subseteq: "⊆",
+    nsubset: "⊄",
+    supset: "⊃",
+    supseteq: "⊇",
+    cup: "∪",
+    cap: "∩",
+    setminus: "∖",
+    emptyset: "∅",
+    varnothing: "∅",
+    forall: "∀",
+    exists: "∃",
+    neg: "¬",
+    lnot: "¬",
+    land: "∧",
+    wedge: "∧",
+    lor: "∨",
+    vee: "∨",
+    to: "→",
+    rightarrow: "→",
+    leftarrow: "←",
+    leftrightarrow: "↔",
+    mapsto: "↦",
+    Rightarrow: "⇒",
+    implies: "⇒",
+    Leftarrow: "⇐",
+    Leftrightarrow: "⇔",
+    iff: "⇔",
+    le: "≤",
+    ge: "≥",
+    ne: "≠",
+    approx: "≈",
+    equiv: "≡",
+    sim: "∼",
+    mp: "∓",
+    mid: "∣",
+    parallel: "∥",
+    perp: "⊥",
+    circ: "∘",
+    angle: "∠",
+    varepsilon: "ε",
+    varphi: "φ",
+    Delta: "Δ",
+    Sigma: "Σ",
+    Omega: "Ω",
+    dots: "…",
     alpha: "α",
     beta: "β",
     gamma: "γ",
@@ -853,11 +920,10 @@ function normalizeLatexMathCommand(command) {
     left: "",
     right: ""
   };
-  const operators = new Set(["sin", "cos", "tan", "ln", "log", "lim", "max", "min", "exp"]);
   if (Object.prototype.hasOwnProperty.call(symbols, command)) {
     return symbols[command];
   }
-  if (operators.has(command)) {
+  if (LATEX_MATH_FUNCTIONS.has(command)) {
     return command;
   }
   return command ? `\\${command}` : "";
@@ -979,7 +1045,7 @@ function createLatexMathParser(source) {
         return { type: "text", text: normalizeLatexMathEscapedCharacter(char) };
       }
       const command = text.slice(start, this.index);
-      if (command === "frac") {
+      if (command === "frac" || command === "dfrac" || command === "tfrac") {
         return { type: "frac", numerator: this.parseGroup(), denominator: this.parseGroup() };
       }
       if (command === "sqrt") {
@@ -988,6 +1054,14 @@ function createLatexMathParser(source) {
       }
       if (command === "text" || command === "mathrm" || command === "operatorname") {
         return { type: "text", text: this.readRequiredGroupText(), normal: true };
+      }
+      if (command === "mathbb") {
+        return {
+          type: "group",
+          children: this.parseGroup().map((node) => (
+            node.type === "text" ? { ...node, text: LATEX_MATH_NUMBER_SETS[node.text] || node.text } : node
+          ))
+        };
       }
       return { type: "text", text: normalizeLatexMathCommand(command) };
     },
@@ -1053,6 +1127,77 @@ function createLatexMathParser(source) {
     }
   };
   return parser;
+}
+
+function isLatexMathFunctionNode(node) {
+  return node?.type === "text"
+    ? LATEX_MATH_FUNCTIONS.has(node.text)
+    : Boolean(node?.base) && isLatexMathFunctionNode(node.base[0]);
+}
+
+function formatLatexMathScript(nodes, characters, prefix) {
+  const value = formatLatexMathNodesAsText(nodes);
+  const compact = [...value.replace(/\s+/g, "")];
+  if (compact.every((character) => characters.has(character))) {
+    return compact.map((character) => characters.get(character)).join("");
+  }
+  return compact.length === 1 ? `${prefix}${value}` : `${prefix}(${value})`;
+}
+
+function formatLatexMathNodeAsText(node) {
+  if (node.type === "text") {
+    return /^\\[a-zA-Z]+$/.test(node.text) ? "" : node.text;
+  }
+  if (node.type === "group") {
+    return formatLatexMathNodesAsText(node.children);
+  }
+  if (node.type === "frac") {
+    const numerator = formatLatexMathNodesAsText(node.numerator);
+    const denominator = formatLatexMathNodesAsText(node.denominator);
+    const numeratorText = /^[\p{L}\p{N},]+$/u.test(numerator) ? numerator : `(${numerator})`;
+    const denominatorText = /^(?:[\d,]+|\p{L})$/u.test(denominator) ? denominator : `(${denominator})`;
+    return `${numeratorText}/${denominatorText}`;
+  }
+  if (node.type === "sqrt") {
+    const degree = node.degree?.length ? formatLatexMathScript(node.degree, LATEX_MATH_SUPERSCRIPTS, "") : "";
+    const value = formatLatexMathNodesAsText(node.value);
+    return `${degree}√${/^(?:[\d,]+|\p{L})$/u.test(value) ? value : `(${value})`}`;
+  }
+  const baseValue = formatLatexMathNodesAsText(node.base);
+  const base = node.base[0]?.type === "group" && [...baseValue].length > 1 ? `(${baseValue})` : baseValue;
+  const sub = node.sub ? formatLatexMathScript(node.sub, LATEX_MATH_SUBSCRIPTS, "_") : "";
+  const sup = node.sup ? formatLatexMathScript(node.sup, LATEX_MATH_SUPERSCRIPTS, "^") : "";
+  return `${base}${sub}${sup}`;
+}
+
+function formatLatexMathNodesAsText(nodes) {
+  let result = "";
+  let separateNext = false;
+  nodes.forEach((node) => {
+    const value = formatLatexMathNodeAsText(node);
+    if (!value) {
+      return;
+    }
+    const isSign = LATEX_MATH_SIGNS.has(value);
+    if (LATEX_MATH_RELATIONS.has(value) || (isSign && /[^\s([{]$/.test(result))) {
+      result = `${result.trimEnd()} ${value} `;
+      separateNext = false;
+      return;
+    }
+    const isFraction = node.type === "frac";
+    const followsOperand = /[\p{L}\p{N})\u2070-\u209c²³¹]$/u.test(result);
+    const opensArgument = value === "(";
+    if ((separateNext || isFraction) && followsOperand && !opensArgument && /^[\p{L}\p{N}(√]/u.test(value)) {
+      result += " ";
+    }
+    result += value;
+    separateNext = isFraction || isLatexMathFunctionNode(node);
+  });
+  return result.replace(/\s+/g, " ").trim();
+}
+
+export function formatLatexMathAsText(latex) {
+  return formatLatexMathNodesAsText(createLatexMathParser(latex).parseSequence());
 }
 
 function appendMathNodes(doc, parent, nodes) {

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   cleanExpectationHorizonLatexTask,
+  convertExpectationHorizonLatexToPlainText,
+  extractCompetenceExpectationsLatexBlock,
   extractExpectationHorizonLatexFormalData,
   findExpectationHorizonLatexItemLists,
   inspectExpectationHorizonLatexSubTasks,
@@ -327,4 +329,40 @@ test('tabular ignores alignment syntax while retaining escaped ampersands and ma
   assert.deepEqual(paragraphTexts(cleanExpectationHorizonLatexTask(source)), [
     `Teil A & Teil B – Matrix ${formula} · ☐`, 'Weitere Aussage – ☐ · ☐',
   ]);
+});
+
+test('Kompetenzerwartungen werden nur aus der nicht auskommentierten Präambel gelesen', () => {
+  const block = (content) => `\\begin{Kompetenzerwartung}\n${content}\n\\end{Kompetenzerwartung}`;
+  const lines = (source) => {
+    const { status, content } = extractCompetenceExpectationsLatexBlock(source);
+    return [status, ...content.split('\n').map((line) => line.trim()).filter(Boolean)];
+  };
+  const body = '\\begin{document}\nInhalt\n\\end{document}';
+
+  assert.deepEqual(lines(`\\documentclass{article}\r\n${block('- Thema\r\n-- Kompetenz')}\r\n${body}`), ['found', '- Thema', '-- Kompetenz']);
+  assert.deepEqual(lines(block('-- Kompetenz')), ['found', '-- Kompetenz']);
+  assert.deepEqual(lines([block('-- Erste'), block('-- Zweite'), body].join('\n')), ['found', '-- Erste', '-- Zweite']);
+  assert.deepEqual(lines([block('-- 5 \\% Anteil % Notiz\n% -- Entfällt'), body].join('\n')), ['found', '-- 5 \\% Anteil']);
+  assert.deepEqual(lines(['% \\begin{document}', block('-- Kompetenz'), body].join('\n')), ['found', '-- Kompetenz']);
+  assert.deepEqual(lines([block('-- Präambel'), '\\begin{document}', block('-- Dokument')].join('\n')), ['found', '-- Präambel']);
+  assert.deepEqual(lines(['\\begin{document}', block('-- Kompetenz')].join('\n')), ['document']);
+  assert.deepEqual(lines([block('-- Kompetenz').replace(/^/gm, '% '), body].join('\n')), ['missing']);
+  assert.deepEqual(lines(['\\begin{Kompetenzerwartung}', '-- Kompetenz', body].join('\n')), ['unclosed']);
+});
+
+test('LaTeX in Kompetenzen wird zu lesbarem Text', () => {
+  const cases = [
+    ['Reiner Text (∈, =, ⊂, ∩, ∪, ∖)', 'Reiner Text (∈, =, ⊂, ∩, ∪, ∖)'],
+    [String.raw`\textbf{Fett \emph{und $x^2$ kursiv}}`, 'Fett und x² kursiv'],
+    [String.raw`50\,\% \& A\_B \#1 5~\$ S.~5--7`, '50 % & A_B #1 5 $ S. 5–7'],
+    [String.raw`\glqq Wort\grqq{} und \enquote{Zitat}`, '„Wort“ und „Zitat“'],
+    [String.raw`\textcolor{red}{Farbe} \"Ubung \"{o}`, 'Farbe Übung ö'],
+    [String.raw`$x \in M$ und \(A\cap B=\emptyset\)`, 'x ∈ M und A ∩ B = ∅'],
+    [String.raw`$\mathbb{R}\setminus\{0\}$, $\mathbb N$`, 'ℝ ∖ {0}, ℕ'],
+    [String.raw`$\frac{a}{b}$, $2\frac{1}{2}$, $\frac{a+b}{2c}$`, 'a/b, 2 1/2, (a + b)/(2c)'],
+    [String.raw`$\sqrt{x}$, $\sqrt[3]{x+1}$`, '√x, ³√(x + 1)'],
+    [String.raw`$-3 < x \leq -1$, $a_{n+1}=a_n^{-2}$`, '-3 < x ≤ -1, aₙ₊₁ = aₙ⁻²'],
+    [String.raw`$\sin x$, $\log_2 8$, $f(x)$, $90^\circ$, $x^{Q}$`, 'sin x, log₂ 8, f(x), 90°, x^Q'],
+  ];
+  assert.deepEqual(cases.map(([source]) => convertExpectationHorizonLatexToPlainText(source)), cases.map(([, expected]) => expected));
 });

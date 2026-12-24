@@ -253,7 +253,7 @@ export function createGradesTutorialDefinition(context = {}) {
         { skipIfMissing: true }
       ),
       gradesStep(
-        'Warnungen simulieren',
+        'Versetzungswarnung simulieren',
         'Teste, welche Gesamtnote sich bei einer angenommenen weiteren Leistung ergäbe. Gespeicherte Daten verändert die Simulation nicht.',
         '[data-tutorial-anchor="grades-simulation"]',
         'gradesOverviewActions',
