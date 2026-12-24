@@ -1388,7 +1388,8 @@ export function mountWorkPhase({
     bind(button, 'click', toggleTimerSeconds);
   });
   bind(dom.workOrderDurationInput, 'input', () => {
-    applyTimerDurationFromInput({ preserveStart: true });
+    const isRunning = Boolean(getTimerState().startISO);
+    if (!isRunning) applyTimerDurationFromInput({ preserveStart: true });
   });
   bind(dom.workOrderDurationInput, 'change', () => {
     applyTimerDurationFromInput({ preserveStart: true });

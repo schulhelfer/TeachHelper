@@ -4,6 +4,7 @@ import { normalizeCourseSeatPlanRoom } from "../../shared/school-data/seatplan-t
 import {
   deleteCourseCascadeInPlace,
   getDefaultQualificationPhaseEndDates,
+  isDateInFreeRange,
   normalizeGradeCourseRelations,
   normalizeCourseGradeLevel,
   normalizePublicSchoolData,
@@ -448,8 +449,15 @@ function distinctPlannedLessons(lessons) {
   ).values()];
 }
 
+function hasUniformPlanning(block) {
+  const { isEntfall, isWrittenExam } = lessonPlanningOf(block[0]);
+  return distinctPlannedLessons(block).length <= 1 && block.every((lesson) => (
+    Boolean(lesson.isEntfall) === isEntfall && Boolean(lesson.isWrittenExam) === isWrittenExam
+  ));
+}
+
 function splitBlockByPlanning(block) {
-  if (distinctPlannedLessons(block).length <= 1) {
+  if (hasUniformPlanning(block)) {
     return [block];
   }
   const parts = [];
@@ -500,16 +508,6 @@ function pairLessonBlocksInOrder(sourceBlocks, targetBlocks) {
       .filter(isCanceledBlock)
       .map((block) => [block, canceledTargetsByWeek.get(weekOf(block))])
   ];
-}
-
-function isoInDateRange(targetIso, startIso, endIso) {
-  if (!targetIso || !startIso || !endIso) {
-    return false;
-  }
-  if (startIso <= endIso) {
-    return targetIso >= startIso && targetIso <= endIso;
-  }
-  return targetIso >= startIso || targetIso <= endIso;
 }
 
 function suggestColor(existingColors) {
@@ -3841,11 +3839,7 @@ export class WorkspaceStore {
     if (override) {
       return clamp(Number(override.value) || 0, 0, 15);
     }
-    const computed = this.calculateComputedGradeForStudentInCoursePeriod(studentId, courseId, normalizedPeriod);
-    if (computed === null) {
-      return null;
-    }
-    return clamp(Math.round(computed * 10) / 10, 0, 15);
+    return this.calculateComputedGradeForStudentInCoursePeriod(studentId, courseId, normalizedPeriod);
   }
 
   calculateComputedGradeForStudentInSubcategory(studentId, courseId, categoryId, subcategoryId) {
@@ -4648,6 +4642,7 @@ export class WorkspaceStore {
 
   applyDayOffs(schoolYearId) {
     const yearId = Number(schoolYearId);
+    const year = this.getSchoolYear(yearId);
     const ranges = this.listFreeRanges(yearId);
     const specialByDate = new Map(this.state.specialDays.map((item) => [item.dayDate, item.name]));
 
@@ -4659,7 +4654,7 @@ export class WorkspaceStore {
       lesson.cancelLabel = "";
       let freeLabel = "";
       for (const range of ranges) {
-        if (isoInDateRange(lesson.lessonDate, range.startDate, range.endDate)) {
+        if (isDateInFreeRange(lesson.lessonDate, range, year)) {
           freeLabel = range.label || "Unterrichtsfrei";
           break;
         }
@@ -4744,9 +4739,47 @@ export class WorkspaceStore {
       .sort((a, b) => a.hour - b.hour);
   }
 
+  listCourseLessonRows(schoolYearId, courseId) {
+    const year = this.getSchoolYear(schoolYearId);
+    if (!year) {
+      return [];
+    }
+    return this._buildCourseLessonRows(
+      this.listLessonsForWeek(year.id, year.startDate, year.endDate, courseId)
+    );
+  }
+
+  getCourseLessonRow(lessonId) {
+    const selected = this.state.lessons.find((item) => item.id === Number(lessonId));
+    if (!selected?.courseId) {
+      return [];
+    }
+    const { id, schoolYearId, lessonDate, courseId } = selected;
+    const dayLessons = this.listLessonsForWeek(schoolYearId, lessonDate, lessonDate, courseId);
+    return this._buildCourseLessonRows(dayLessons)
+      .find((row) => row.some((lesson) => lesson.id === id)) || [];
+  }
+
+  _listStoredCourseLessonRow(lessonId) {
+    const row = this.getCourseLessonRow(lessonId);
+    const lessonIds = new Set(row.map((lesson) => lesson.id));
+    const slotDates = new Set(row.map((lesson) => slotDateKey(lesson.slotId, lesson.lessonDate)));
+    const hoursPerDay = this.getHoursPerDay();
+    return this.state.lessons.filter((lesson) => lessonIds.has(lesson.id) || (
+      lesson.hour > hoursPerDay && slotDates.has(slotDateKey(lesson.slotId, lesson.lessonDate))
+    ));
+  }
+
   updateLessonBlock(lessonId, patch) {
-    const block = this._listStoredLessonBlock(lessonId);
-    if (block.length === 0) {
+    return this._patchLessonPlanning(this._listStoredLessonBlock(lessonId), patch);
+  }
+
+  updateCourseLessonRow(lessonId, patch) {
+    return this._patchLessonPlanning(this._listStoredCourseLessonRow(lessonId), patch);
+  }
+
+  _patchLessonPlanning(lessons, patch) {
+    if (lessons.length === 0) {
       return false;
     }
     const nextPatch = patch && typeof patch === "object" ? patch : {};
@@ -4755,7 +4788,7 @@ export class WorkspaceStore {
     const hasNotesRichText = Object.prototype.hasOwnProperty.call(nextPatch, "notesRichText");
     const hasEntfall = Object.prototype.hasOwnProperty.call(nextPatch, "isEntfall");
     const hasWritten = Object.prototype.hasOwnProperty.call(nextPatch, "isWrittenExam");
-    for (const lesson of block) {
+    for (const lesson of lessons) {
       const nextIsEntfall = hasEntfall ? Boolean(nextPatch.isEntfall) : Boolean(lesson.isEntfall);
       const nextIsWritten = hasWritten ? Boolean(nextPatch.isWrittenExam) : Boolean(lesson.isWrittenExam);
       if (hasTopic || hasEntfall || hasWritten) {
@@ -4834,6 +4867,10 @@ WorkspaceStore.prototype._buildCourseBlocks = function (lessons) {
   return blocks;
 };
 
+WorkspaceStore.prototype._buildCourseLessonRows = function (lessons) {
+  return this._buildCourseBlocks(lessons).flatMap(splitBlockByPlanning);
+};
+
 WorkspaceStore.prototype.shiftCourseTopicsForward = function (schoolYearId, courseId, startLessonId) {
   return this._shiftCourseTopics(schoolYearId, courseId, startLessonId, 1);
 };
@@ -4855,7 +4892,7 @@ WorkspaceStore.prototype._shiftCourseTopics = function (schoolYearId, courseId, 
     return { success: false, message: "Für diesen Kurs gibt es keine verfügbaren Stunden." };
   }
 
-  const blocks = this._buildCourseBlocks(lessons).flatMap(splitBlockByPlanning);
+  const blocks = this._buildCourseLessonRows(lessons);
   const startIndex = blocks.findIndex((block) => block.some((lesson) => lesson.id === Number(startLessonId)));
   if (startIndex < 0) {
     return { success: false, message: "Die ausgewählte Stunde ist nicht verfügbar." };

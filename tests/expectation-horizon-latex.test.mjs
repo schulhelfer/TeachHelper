@@ -10,6 +10,7 @@ import {
   splitExpectationHorizonLatexSubTasks,
   stripExpectationHorizonLatexComments,
 } from '../src/modules/grades/expectation-horizon-latex.js';
+import { formatLatexMathAsText } from '../src/shared/docx-template.js';
 
 function plainText(result) {
   return result.runs.map((run) => run.text).join('');
@@ -348,6 +349,62 @@ test('Kompetenzerwartungen werden nur aus der nicht auskommentierten Präambel g
   assert.deepEqual(lines(['\\begin{document}', block('-- Kompetenz')].join('\n')), ['document']);
   assert.deepEqual(lines([block('-- Kompetenz').replace(/^/gm, '% '), body].join('\n')), ['missing']);
   assert.deepEqual(lines(['\\begin{Kompetenzerwartung}', '-- Kompetenz', body].join('\n')), ['unclosed']);
+});
+
+test('Aufgabentexte behalten Sonderzeichen und den Inhalt von Auszeichnungen', () => {
+  const cases = [
+    [String.raw`25\% und 5\,\% von \#1 (A\_B, 3\,\$, \{1;2\})`, '25% und 5 % von #1 (A_B, 3 $, {1;2})'],
+    [String.raw`Ein \emph{wichtiges} und \underline{\textbf{betontes}} Wort`, 'Ein wichtiges und betontes Wort'],
+    [String.raw`\textcolor{red}{Farbe}, {\large groß} und \large{größer}`, 'Farbe, groß und größer'],
+    [String.raw`\enquote{Wert $x$} und \enquote{Wort}, \glq halb\grq{} "` + '`' + String.raw`ganz"'`, '„Wert x“ und „Wort“, ‚halb‘ „ganz“'],
+    [String.raw`\SI{120}{km}, \SI[per-mode=symbol]{50}{\kilo\meter\per\hour}, \SI{2}{\square\centi\meter}`, '120 km, 50 km/h, 2 cm²'],
+    [String.raw`Abb.~3 auf S.~5--7, a, b, \ldots{} und 20\,\textdegree C für 5\,\euro.`, 'Abb. 3 auf S. 5–7, a, b, … und 20 °C für 5 €.'],
+    [String.raw`\"Uben: Stra\ss e\unbekannt{1cm}`, 'Üben: Straße'],
+    [String.raw`\includegraphics[width=3cm]{bild} (siehe Bild) \hfill [3 BE]`, '(siehe Bild) [3 BE]'],
+    [String.raw`$1$--$3$ und [$x$]`, '1–3 und [x]'],
+  ];
+  assert.deepEqual(
+    cases.map(([source]) => plainText(cleanExpectationHorizonLatexTask(source)).replace(/\s+/g, ' ')),
+    cases.map(([, expected]) => expected)
+  );
+  assert.equal(
+    plainText(cleanExpectationHorizonLatexTask(String.raw`\begin{lsg}(a) Erst \emph{dies}\end{lsg}`, { includeSolutions: true })),
+    '(a) Erst dies'
+  );
+});
+
+test('abgesetzte Formeln bleiben Formeln', () => {
+  const formulas = (source) => cleanExpectationHorizonLatexTask(source).runs
+    .filter(({ math }) => math).map(({ text }) => formatLatexMathAsText(text));
+  assert.deepEqual(formulas(String.raw`Es gilt $$\frac{1}{2}+x$$ und $y$.`), ['1/2 + x', 'y']);
+  const aligned = cleanExpectationHorizonLatexTask(String.raw`Also:
+\begin{align*}
+  \frac{1}{2}x &= 3 \label{eq:a} \\[2mm]
+  x &= \begin{pmatrix}a&b\\c&d\end{pmatrix} \nonumber
+\end{align*}
+Fertig.`);
+  assert.deepEqual(paragraphTexts(aligned), [
+    'Also:', String.raw`\frac{1}{2}x = 3`, String.raw`x = \begin{pmatrix}a&b\\c&d\end{pmatrix}`, 'Fertig.',
+  ]);
+  assert.deepEqual(aligned.runs.map(({ math }) => math), [false, true, true, false]);
+});
+
+test('Formeln behalten eckige Klammern und Größen mit Einheiten', () => {
+  const cases = [
+    [String.raw`x \in [0;1]`, 'x ∈ [0;1]'],
+    [']0;1[', ']0;1['],
+    ['[a;b]^2', '[a;b]²'],
+    [String.raw`\sqrt[3]{x+1}`, '³√(x + 1)'],
+    [String.raw`\frac{ }{2}+\sqrt[ ]{x}`, '()/2 + √x'],
+    [String.raw`v=\SI{9,81}{\meter\per\second\squared}`, 'v = 9,81 m/s²'],
+    [String.raw`\si{\cubic\deci\meter}+\num{12}+\ang{45}`, 'dm³ + 12 + 45°'],
+  ];
+  assert.deepEqual(cases.map(([source]) => formatLatexMathAsText(source)), cases.map(([, expected]) => expected));
+});
+
+test('Themen im Klausurkopf werden zu lesbarem einzeiligem Text', () => {
+  const { topic } = extractExpectationHorizonLatexFormalData(String.raw`\Klausurkopf{9-1}{Fach}{Teil A\\Teil \emph{B} zu 50\,\% und $x^2$}{}{45}`);
+  assert.equal(topic, 'Teil A Teil B zu 50 % und x²');
 });
 
 test('LaTeX in Kompetenzen wird zu lesbarem Text', () => {

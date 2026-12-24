@@ -1,1 +1,1 @@
-globalThis.TEACHHELPER_APP_VERSION = '3';
+globalThis.TEACHHELPER_APP_VERSION = '4';

@@ -155,6 +155,23 @@ test('Planung auf einem freien Tag bleibt beim Ändern der Reihe erhalten', () =
   }
 });
 
+test('Sommerferien mit nur einem Datum gelten bis zu ihrem Ende oder ab ihrem Anfang', () => {
+  const canceledDates = (firstRange, lastRange) => {
+    const context = setup();
+    const { store, yearId } = context;
+    createSeries(context, { start: '2025-08-05', end: '2026-07-28' });
+    store.upsertFreeRange(null, yearId, 'Sommerferien', ...firstRange);
+    store.upsertFreeRange(null, yearId, 'Sommerferien', ...lastRange);
+    return store.state.lessons.filter((lesson) => lesson.canceled).map((lesson) => lesson.lessonDate).sort();
+  };
+
+  assert.deepEqual(
+    canceledDates(['', '2025-08-13'], ['2026-07-16', '']),
+    ['2025-08-05', '2025-08-12', '2026-07-21', '2026-07-28'],
+  );
+  assert.deepEqual(canceledDates(['2025-08-04', ''], ['', '2026-08-12']), []);
+});
+
 test('nicht mehr passende Planung wird vorab gezählt, ohne etwas zu verändern', () => {
   const context = setup();
   const { store, yearId, courseId } = context;
@@ -246,6 +263,37 @@ test('Verschieben bewegt eine einheitlich geplante Doppelstunde weiterhin als Ga
   assert.deepEqual(plannedRows(store), [
     `${dates[1]}/3:T1`, `${dates[1]}/4:T1`, `${dates[3]}/3:T2`, `${dates[3]}/4:T2`,
   ]);
+});
+
+test('Verschieben nutzt die freie Stunde neben einer Entfall-Stunde', () => {
+  const context = setup();
+  const { store, yearId, courseId } = context;
+  const firstSlotId = createSeries(context);
+  const secondSlotId = createSeries(context, { hour: 4 });
+  const dates = slotDates(store, firstSlotId);
+  planTopics(store, firstSlotId, [dates[0]], ['T1']);
+  plan(store, secondSlotId, dates[1], { topic: 'Entfall', isEntfall: true });
+  const [startLesson] = store.listLessonsForWeek(yearId, dates[0], dates[0], courseId);
+
+  assert.equal(store.shiftCourseTopicsForward(yearId, courseId, startLesson.id).success, true);
+  assert.deepEqual(plannedRows(store), [`${dates[1]}/3:T1`, `${dates[1]}/4:Entfall`]);
+});
+
+test('Änderungen an einer Kurszeile erreichen auch ausgeblendete Stunden', () => {
+  const context = setup();
+  const { store, courseId, yearId } = context;
+  createSeries(context, { hour: 5 });
+  const longSlotId = createSeries(context, { hour: 6, duration: 2 });
+  const [date] = slotDates(store, longSlotId);
+  const previousHours = store.getHoursPerDay();
+
+  store.setHoursPerDay(6);
+  const row = store.listCourseLessonRows(yearId, courseId)[0];
+  assert.deepEqual(row.map((lesson) => lesson.hour), [5, 6]);
+  store.updateCourseLessonRow(row[1].id, { topic: 'T1' });
+  store.setHoursPerDay(previousHours);
+
+  assert.deepEqual(plannedRows(store), [`${date}/5:T1`, `${date}/6:T1`, `${date}/7:T1`]);
 });
 
 test('Verschieben nimmt den ausgeblendeten Teil einer Doppelstunde mit', () => {

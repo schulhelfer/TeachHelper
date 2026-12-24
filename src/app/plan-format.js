@@ -10,6 +10,12 @@ function assertPlanRoot(value) {
   return value;
 }
 
+function removePortrait(student) {
+  if (!student || typeof student !== 'object') return student;
+  const { portrait, ...studentWithoutPortrait } = student;
+  return studentWithoutPortrait;
+}
+
 function normalizeSerializedPlanText(text) {
   if (typeof text !== 'string') return '';
   return text.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, '').trimStart();
@@ -98,7 +104,7 @@ export function serializePlan(plan) {
     workOrder: workPhase.workOrder,
     workOrderDurationMinutes: workPhase.workOrderDurationMinutes,
     workOrderStartISO: workPhase.workOrderStartISO,
-    students: roster.students,
+    students: roster.students.map(removePortrait),
     performanceFlairCount: groups.performanceFlairCount,
     randomPickerAutoDisableSelected: randomPicker.autoDisableSelected,
     randomPickerSpinDurationMs: normalizeRandomPickerSpinDurationMs(randomPicker.spinDurationMs),

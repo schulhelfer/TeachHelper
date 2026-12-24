@@ -162,7 +162,7 @@ function drawRankArrow(ctx, x, tipY, bottom) {
 
 function drawExplanation(ctx, value, top, markerX) {
   const lines = [
-    "Deine Leistung ist besser als die von",
+    "Deine Leistung ist mindestens so gut wie die von",
     `${formatPercentileRank(value)} % der anderen Lernenden („Prozentrang“).`
   ];
   const horizontalPadding = 18;

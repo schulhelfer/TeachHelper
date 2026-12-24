@@ -780,12 +780,14 @@ test('LaTeX-Items und BE1 lassen sich vor der Übernahme bearbeiten, auch mit ä
       'Bearbeite die zweite Aufgabe.',
       '\\liniert{\\begin{itemize}',
       ...['A', 'B', 'C', 'D', 'E'].map((name, index) => `\\item Teil ${name} (${index === 4 ? 2 : 1} BE)`),
+      '\\item Nennt \\emph{genau} 25\\,\\% (1 BE)',
       '\\end{itemize}}',
       '\\end{Aufgabe}',
     ].join('\n');
     const draft = { testTasks: [{ id: 'plain', maxBe: 4 }, { id: 'with-items', items: [
       { id: 'legacy', title: 'Teil E (3 BE)', importKey: JSON.stringify([0, 4, 'Teil E (3 BE)']), maxBe: 2 },
-    ] }], entries: { 1: { testScores: { legacy: 1.5 } } } };
+      { id: 'shortened', title: 'Nennt 25', importKey: JSON.stringify([0, 5, 'Nennt 25']), maxBe: 1 },
+    ] }], entries: { 1: { testScores: { legacy: 1.5, shortened: 1 } } } };
     const original = JSON.stringify(draft);
     const open = () => {
       const entries = app.extractExpectationHorizonLatexTaskEntries(source, { includeSolutions: false });
@@ -820,15 +822,16 @@ test('LaTeX-Items und BE1 lassen sich vor der Übernahme bearbeiten, auch mit ä
     const { gradeTasks } = app.planExpectationHorizonLatexGradeTasks(next.entries, draft, true);
     return { initial, legacyTitle, aborted, blocked, fractionalBeRejected, accepted, gradeTasks, scores: draft.entries[1].testScores };
   });
-  assert.deepEqual(result.initial, [['1', '1', '1', '1'], ['1', '1', '1', '1', '2']]);
+  assert.deepEqual(result.initial, [['1', '1', '1', '1'], ['1', '1', '1', '1', '2', '1']]);
   assert.equal(result.legacyTitle, 'Teil E');
   assert.ok(result.aborted && result.blocked && result.fractionalBeRejected && result.accepted);
   assert.deepEqual(result.gradeTasks[0].items.map(({ maxBe }) => maxBe), [1, null, 1, 1]);
   assert.equal(result.gradeTasks[0].items[0].title, 'Präzisiertes Kriterium');
   assert.equal(result.gradeTasks[0].items[0].content, undefined);
-  assert.equal(result.gradeTasks[1].items.length, 5);
+  assert.equal(result.gradeTasks[1].items.length, 6);
+  assert.equal(result.gradeTasks[1].items.find(({ id }) => id === 'shortened').title, 'Nennt genau 25 %');
   const legacy = result.gradeTasks[1].items.find(({ id }) => id === 'legacy');
   assert.equal(legacy.maxBe, 1.5);
   assert.equal(legacy.title, 'Teil E');
-  assert.deepEqual(result.scores, { legacy: 1.5 });
+  assert.deepEqual(result.scores, { legacy: 1.5, shortened: 1 });
 });

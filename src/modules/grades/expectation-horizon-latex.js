@@ -11,6 +11,42 @@ const EXPECTATION_HORIZON_LATEX_TASK_ARGUMENT_DELIMITERS = { "[": "]", "(": ")",
 const EXPECTATION_HORIZON_LATEX_CHECKBOX = /\\squareX\s*\{\s*([WF])\s*\}/;
 const EXPECTATION_HORIZON_LATEX_TEXT_CHECKBOXES = new RegExp(EXPECTATION_HORIZON_LATEX_CHECKBOX.source, "g");
 const EXPECTATION_HORIZON_LATEX_MATH_CHECKBOX = new RegExp(`^${EXPECTATION_HORIZON_LATEX_CHECKBOX.source}$`);
+const EXPECTATION_HORIZON_LATEX_FORMULA_ENVIRONMENTS = /\\begin\s*\{((?:align|flalign|gather|multline|eqnarray|equation|displaymath)\*?)\}([\s\S]*?)\\end\s*\{\1\}/g;
+const EXPECTATION_HORIZON_LATEX_FORMATTING_COMMANDS = [
+  "textbf", "textit", "textsc", "texttt", "textsf", "textrm", "textsl", "textnormal", "emph", "underline", "mbox"
+];
+const EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS = {
+  glqq: "„", grqq: "“", glq: "‚", grq: "‘", dots: "…", ldots: "…", textellipsis: "…",
+  ss: "ß", S: "§", euro: "€", texteuro: "€", textdegree: "°", par: " ", newline: " ", quad: " ", qquad: " "
+};
+const EXPECTATION_HORIZON_LATEX_SWITCHES = /\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|bf|it|bfseries|itshape|normalfont|centering|raggedright|noindent|hfill|smallskip|medskip|bigskip)(?![a-zA-Z])/g;
+const EXPECTATION_HORIZON_LATEX_CHARACTERS = { "---": "—", "--": "–", "\\-": "", "{": "", "}": "" };
+const EXPECTATION_HORIZON_LATEX_KEY_FORMATS = createExpectationHorizonLatexContentFormats([
+  "textbf", "textit", "textsc", "texttt"
+]);
+const EXPECTATION_HORIZON_LATEX_ARGUMENT_FORMATS = {
+  ...createExpectationHorizonLatexContentFormats([
+    ...EXPECTATION_HORIZON_LATEX_FORMATTING_COMMANDS, "textup", "uline", "fbox", "url", "ce"
+  ]),
+  enquote: (content) => `„${content}“`,
+  textcolor: (_color, content) => content,
+  colorbox: (_color, content) => content,
+  href: (_target, content) => content,
+  multicolumn: (_columns, _alignment, content) => content,
+  multirow: (_rows, _width, content) => content,
+  textsuperscript: (content) => formatLatexMathAsText(`{}^{${content}}`),
+  textsubscript: (content) => formatLatexMathAsText(`{}_{${content}}`),
+  SI: (number, unit) => formatLatexMathAsText(`\\SI{${number}}{${unit}}`),
+  qty: (number, unit) => formatLatexMathAsText(`\\qty{${number}}{${unit}}`),
+  si: (unit) => formatLatexMathAsText(`\\si{${unit}}`),
+  unit: (unit) => formatLatexMathAsText(`\\unit{${unit}}`),
+  num: (number) => formatLatexMathAsText(`\\num{${number}}`),
+  ang: (angle) => formatLatexMathAsText(`\\ang{${angle}}`)
+};
+
+function createExpectationHorizonLatexContentFormats(commands) {
+  return Object.fromEntries(commands.map((command) => [command, (content) => content]));
+}
 
 function findExpectationHorizonLatexMatchingBrace(text, openIndex) {
   let depth = 0;
@@ -64,7 +100,7 @@ function removeExpectationHorizonLatexEnvironmentWithContent(text, environmentNa
 
 function stripExpectationHorizonLatexEnvironmentMarkers(text, environmentName, beginReplacement = " ", endReplacement = " ") {
   const name = String(environmentName || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const beginPattern = new RegExp(`\\\\begin\\{${name}\\}(?:\\s*\\[[^\\]]*\\]|\\s*\\([^)]*\\)|\\s*\\{[^{}]*\\})*`, "g");
+  const beginPattern = new RegExp(`\\\\begin\\{${name}\\}(?:\\s*\\[[^\\]]*\\]|\\s*\\{[^{}]*\\})*`, "g");
   const endPattern = new RegExp(`\\\\end\\{${name}\\}`, "g");
   return String(text || "")
     .replace(beginPattern, beginReplacement)
@@ -93,51 +129,87 @@ export function findExpectationHorizonLatexMatchingDelimiter(text, openIndex, op
 
 function removeExpectationHorizonLatexCommandWithArguments(text, command) {
   const source = String(text || "");
-  const needle = `\\${command}`;
   let result = "";
   let cursor = 0;
-  while (cursor < source.length) {
-    const index = source.indexOf(needle, cursor);
-    if (index < 0) {
-      result += source.slice(cursor);
-      break;
-    }
-    result += source.slice(cursor, index);
-    let next = index + needle.length;
-    if (/[a-zA-Z]/.test(source[next] || "")) {
-      result += source.slice(index, next);
-      cursor = next;
+  for (const match of source.matchAll(new RegExp(`\\\\${command}(?![a-zA-Z])\\*?`, "g"))) {
+    if (match.index < cursor) continue;
+    const start = match.index + match[0].length;
+    result += `${source.slice(cursor, match.index)} `;
+    cursor = readExpectationHorizonLatexSolutionArgument(source, start)?.end
+      ?? skipExpectationHorizonLatexOptionalArguments(source, start);
+  }
+  return result + source.slice(cursor);
+}
+
+function readExpectationHorizonLatexArguments(source, start, count) {
+  const values = [];
+  let end = skipExpectationHorizonLatexOptionalArguments(source, start);
+  while (values.length < count) {
+    const openIndex = source.indexOf("{", end);
+    const closeIndex = openIndex < 0 || source.slice(end, openIndex).trim()
+      ? -1
+      : findExpectationHorizonLatexMatchingBrace(source, openIndex);
+    if (closeIndex < 0) return null;
+    values.push(source.slice(openIndex + 1, closeIndex));
+    end = closeIndex + 1;
+  }
+  return { values, end };
+}
+
+function formatExpectationHorizonLatexArgumentCommands(source, formats) {
+  const tokens = /\\(?:([a-zA-Z]+)\*?|[^\n])|\$\$?/g;
+  let result = "";
+  let cursor = 0;
+  let mathEnd = "";
+  for (const match of source.matchAll(tokens)) {
+    if (match.index < cursor) continue;
+    const [token, command] = match;
+    if (mathEnd) {
+      if (token === mathEnd) mathEnd = "";
       continue;
     }
-    if (source[next] === "*") {
-      next += 1;
+    if (token.startsWith("$") || token === "\\(" || token === "\\[") {
+      mathEnd = token === "\\(" ? "\\)" : token === "\\[" ? "\\]" : token;
+      continue;
     }
-    while (next < source.length) {
-      while (next < source.length && /\s/.test(source[next])) {
-        next += 1;
-      }
-      const char = source[next];
-      if (char === "[") {
-        const close = findExpectationHorizonLatexMatchingDelimiter(source, next, "[", "]");
-        next = close >= 0 ? close + 1 : next + 1;
-        continue;
-      }
-      if (char === "{") {
-        const close = findExpectationHorizonLatexMatchingBrace(source, next);
-        next = close >= 0 ? close + 1 : next + 1;
-        continue;
-      }
-      if (char === "(") {
-        const close = findExpectationHorizonLatexMatchingDelimiter(source, next, "(", ")");
-        next = close >= 0 ? close + 1 : next + 1;
-        continue;
-      }
-      break;
-    }
-    result += " ";
-    cursor = next;
+    if (!command || !Object.hasOwn(formats, command)) continue;
+    const format = formats[command];
+    const argument = readExpectationHorizonLatexArguments(source, match.index + token.length, format.length);
+    if (!argument) continue;
+    const values = argument.values.map((value) => formatExpectationHorizonLatexArgumentCommands(value, formats));
+    result += source.slice(cursor, match.index) + format(...values);
+    cursor = argument.end;
   }
-  return result;
+  return result + source.slice(cursor);
+}
+
+function splitExpectationHorizonLatexFormulaRows(source) {
+  const tokens = /\\(?:(begin|end)\s*\{[^{}]*\}|\\\*?(?:\[[^\]]*\])?|[a-zA-Z]+|[^\n])|[{}&]/g;
+  const rows = [""];
+  let cursor = 0;
+  let depth = 0;
+  for (const match of source.matchAll(tokens)) {
+    const [token, boundary] = match;
+    if (boundary || token === "{" || token === "}") {
+      depth += boundary === "begin" || token === "{" ? 1 : -1;
+      continue;
+    }
+    const startsRow = token.startsWith("\\\\");
+    if (depth || (!startsRow && token !== "&")) continue;
+    rows[rows.length - 1] += source.slice(cursor, match.index);
+    cursor = match.index + token.length;
+    if (startsRow) rows.push("");
+  }
+  rows[rows.length - 1] += source.slice(cursor);
+  return rows;
+}
+
+function formatExpectationHorizonLatexFormulaEnvironments(source) {
+  return source.replace(EXPECTATION_HORIZON_LATEX_FORMULA_ENVIRONMENTS, (_match, _environment, body) => (
+    splitExpectationHorizonLatexFormulaRows(body.replace(/\\(?:label|tag)\*?\s*\{[^{}]*\}|\\(?:nonumber|notag)(?![a-zA-Z])/g, ""))
+      .map((row) => `\n\\[${row}\\]\n`)
+      .join("")
+  ));
 }
 
 function normalizeExpectationHorizonLatexCellText(text, options = {}) {
@@ -198,7 +270,7 @@ export function extractExpectationHorizonLatexFormalData(text) {
     const makeupMarker = /\(\s*NT\s*\)/;
     const number = args[0].replace(makeupMarker, "").trim().match(/^(?:\d{1,2}\s*-\s*)*(\d{1,2})$/)?.[1];
     const assessmentNumber = number === undefined ? null : Number(number);
-    const topic = cleanExpectationHorizonLatexSegment(args[2].replace(/\s+/g, " "));
+    const topic = convertExpectationHorizonLatexToPlainText(args[2]);
     const examDurationMinutes = /^\d{1,3}$/.test(args[4]) && Number(args[4]) > 0 ? Number(args[4]) : null;
     const isMakeupAssessment = makeupMarker.test(args[0]);
     return assessmentNumber !== null || topic || examDurationMinutes !== null || isMakeupAssessment
@@ -590,7 +662,7 @@ function formatExpectationHorizonLatexLists(source) {
   return result + source.slice(cursor);
 }
 
-function preprocessExpectationHorizonLatexTask(text, includeSolutions = false) {
+function preprocessExpectationHorizonLatexTask(text, includeSolutions, argumentFormats) {
   let result = String(text || "")
     .replace(/\r\n?/g, "\n")
     .replace(EXPECTATION_HORIZON_LATEX_MARKER_PATTERN, "");
@@ -611,6 +683,8 @@ function preprocessExpectationHorizonLatexTask(text, includeSolutions = false) {
   result = removeExpectationHorizonLatexEnvironmentWithContent(result, "tikzpicture");
   result = stripExpectationHorizonLatexEnvironmentMarkers(result, "minipage");
   result = removeExpectationHorizonLatexCommandWithArguments(result, "includegraphics");
+  result = formatExpectationHorizonLatexFormulaEnvironments(result);
+  result = formatExpectationHorizonLatexArgumentCommands(result, argumentFormats);
   result = formatExpectationHorizonLatexTables(result);
   result = formatExpectationHorizonLatexLists(result);
   return normalizeExpectationHorizonLatexCellText(result)
@@ -630,10 +704,11 @@ function findExpectationHorizonLatexMathStart(text, cursor = 0) {
   const source = String(text || "");
   for (let index = cursor; index < source.length; index += 1) {
     if (source[index] === "$" && !isExpectationHorizonLatexEscapedAt(source, index)) {
+      const delimiter = source[index + 1] === "$" ? "$$" : "$";
       return {
         index,
-        contentStart: index + 1,
-        delimiter: "$",
+        contentStart: index + delimiter.length,
+        delimiter,
         closeChar: "$"
       };
     }
@@ -658,10 +733,10 @@ function findExpectationHorizonLatexMathEnd(text, start) {
   if (!start) {
     return null;
   }
-  if (start.delimiter === "$") {
+  if (start.closeChar === "$") {
     for (let index = start.contentStart; index < source.length; index += 1) {
-      if (source[index] === "$" && !isExpectationHorizonLatexEscapedAt(source, index)) {
-        return { index, after: index + 1 };
+      if (source.startsWith(start.delimiter, index) && !isExpectationHorizonLatexEscapedAt(source, index)) {
+        return { index, after: index + start.delimiter.length };
       }
     }
     return null;
@@ -742,30 +817,33 @@ function splitExpectationHorizonLatexSolutionSegments(text) {
   return segments;
 }
 
+function formatExpectationHorizonLatexUmlautsAndQuotes(text) {
+  return text
+    .replace(/\\"\s*(?:\{([a-zA-Z])\}|([a-zA-Z]))/g, (_match, braced, plain) => `${braced || plain}\u0308`.normalize("NFC"))
+    .replace(/"`/g, "„")
+    .replace(/"'/g, "“");
+}
+
+function formatExpectationHorizonLatexCharacter(token) {
+  return /^\\[%&_#${}]$/.test(token) ? token[1] : EXPECTATION_HORIZON_LATEX_CHARACTERS[token] ?? " ";
+}
+
 function cleanExpectationHorizonLatexSegment(text, options = {}) {
-  let result = String(text || "")
+  const formatTextCommand = (_token, command) => EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS[command];
+  const source = String(text || "")
     .replace(/\r\n?/g, "\n")
-    .replace(/\\\\\*?(?:\[[^\]]*\])?|\\(?:newline|par)(?![a-zA-Z])/g, `\n${EXPECTATION_HORIZON_LATEX_LINE_BREAK}\n`);
-  const argumentCommands = ["textbf", "textit", "textsc", "texttt"];
-  for (let pass = 0; pass < 8; pass += 1) {
-    const before = result;
-    argumentCommands.forEach((command) => {
-      result = replaceExpectationHorizonLatexCommandArgument(result, command);
-    });
-    if (result === before) {
-      break;
-    }
-  }
-  const cleaned = result
-    .replace(/\\begin\{[^}]+\}/g, " ")
-    .replace(/\\end\{[^}]+\}/g, " ")
-    .replace(EXPECTATION_HORIZON_LATEX_TEXT_CHECKBOXES, (command, status) => formatExpectationHorizonLatexCheckbox(status, options.includeSolutions))
-    .replace(/\\&/g, "&")
-    .replace(/\\glqq(?![a-zA-Z])(?:\{\})?[ \t]*/g, "„")
-    .replace(/\\grqq(?![a-zA-Z])(?:\{\})?(?:[ \t]+(?=[.,;:!?…)\]]))?/g, "“")
-    .replace(/\\[a-zA-Z]+\*?(?:\s*\[[^\]]*\]|\s*\{[^{}]*\})*/g, " ")
-    .replace(/\\./g, " ")
-    .replace(/[{}]/g, "");
+    .replace(/\\\\\*?(?:\[[^\]]*\])?|\\(?:newline|par)(?![a-zA-Z])/g, `\n${EXPECTATION_HORIZON_LATEX_LINE_BREAK}\n`)
+    .replace(/\\(?:begin|end)\{[^}]+\}/g, " ")
+    .replace(EXPECTATION_HORIZON_LATEX_TEXT_CHECKBOXES, (_command, status) => formatExpectationHorizonLatexCheckbox(status, options.includeSolutions));
+  const cleaned = formatExpectationHorizonLatexUmlautsAndQuotes(source)
+    .replace(/\\(glqq|glq)(?![a-zA-Z])(?:\{\})?[ \t]*/g, formatTextCommand)
+    .replace(/\\(ss|textdegree)(?![a-zA-Z])(?:\{\}|[ \t]+)?/g, formatTextCommand)
+    .replace(/\\(grqq|grq|l?dots|textellipsis|S|(?:text)?euro|q?quad)(?![a-zA-Z])(?:\{\})?(?:[ \t]+(?=[.,;:!?…)\]]))?/g, formatTextCommand)
+    .replace(EXPECTATION_HORIZON_LATEX_SWITCHES, " ")
+    .replace(
+      /\\([a-zA-Z]+)\*?(?:\s*\[[^\]]*\]|\s*\{[^{}]*\})*|\\(?:[^a-zA-Z\n]|(?=\n|$))|---?|[~{}]/g,
+      (token, command) => command ? " " : formatExpectationHorizonLatexCharacter(token)
+    );
   const normalized = normalizeExpectationHorizonLatexCellText(cleaned);
   if (options.trim === false && normalized) {
     const prefix = /^\s/.test(cleaned) ? " " : "";
@@ -775,30 +853,15 @@ function cleanExpectationHorizonLatexSegment(text, options = {}) {
   return normalized;
 }
 
-const EXPECTATION_HORIZON_LATEX_FORMATTING_COMMANDS = [
-  "textbf", "textit", "textsc", "texttt", "textsf", "textrm", "textsl", "textnormal", "emph", "underline", "mbox"
-];
-const EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS = {
-  glqq: "„", grqq: "“", glq: "‚", grq: "‘", dots: "…", ldots: "…", textellipsis: "…",
-  ss: "ß", S: "§", euro: "€", texteuro: "€", textdegree: "°", par: " ", newline: " ", quad: " ", qquad: " "
-};
-
 function cleanExpectationHorizonLatexPlainText(text) {
-  return text
-    .replace(/\\(?:textcolor|color|vspace|hspace|label)\*?\s*(?:\[[^\]]*\])?\{[^{}]*\}/g, "")
-    .replace(/\\"\s*(?:\{([a-zA-Z])\}|([a-zA-Z]))/g, (_match, braced, plain) => `${braced || plain}\u0308`.normalize("NFC"))
-    .replace(/"`/g, "„")
-    .replace(/"'/g, "“")
-    .replace(
-      /\\\\\*?(?:\[[^\]]*\])?|\\([a-zA-Z]+)\*?(?:\[[^\]]*\])?[ \t]*(?:\{\})?|\\([^a-zA-Z])|---?|[~{}]/g,
-      (token, command, character) => {
-        if (command) return EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS[command] ?? "";
-        if (character) return /[%&_#${}]/.test(character) ? character : character === "-" ? "" : " ";
-        if (token === "---") return "—";
-        if (token === "--") return "–";
-        return token === "{" || token === "}" ? "" : " ";
-      }
-    );
+  return formatExpectationHorizonLatexUmlautsAndQuotes(
+    text.replace(/\\(?:textcolor|color|vspace|hspace|label)\*?\s*(?:\[[^\]]*\])?\{[^{}]*\}/g, "")
+  ).replace(
+    /\\\\\*?(?:\[[^\]]*\])?|\\([a-zA-Z]+)\*?(?:\[[^\]]*\])?[ \t]*(?:\{\})?|\\[^a-zA-Z]|---?|[~{}]/g,
+    (token, command) => command
+      ? EXPECTATION_HORIZON_LATEX_TEXT_COMMANDS[command] ?? ""
+      : formatExpectationHorizonLatexCharacter(token)
+  );
 }
 
 export function convertExpectationHorizonLatexToPlainText(text) {
@@ -861,10 +924,8 @@ function appendExpectationHorizonLatexTaskRun(runs, text, options = {}) {
       && nextStart
       && !/\s$/.test(previousText)
       && !/^\s/.test(nextText)
-      && !/[\[({/„]/u.test(previousEnd)
-      && previousEnd !== "-"
-      && nextStart !== "-"
-      && !/[.,;:!?)“]/u.test(nextStart)
+      && !/[\[({/„‚–-]/u.test(previousEnd)
+      && !/[.,;:!?)\]“‘/–-]/u.test(nextStart)
       && !(previous.math && nextRun.math)
     );
     if (shouldInsertSpace) {
@@ -935,7 +996,10 @@ export function cleanExpectationHorizonLatexTask(text, options = {}) {
   let lastContentWasBlockSolution = false;
   let pendingBreak = false;
   let pendingList = "";
-  const source = preprocessExpectationHorizonLatexTask(text, includeSolutions);
+  const argumentFormats = options.matchEarlierImport === true
+    ? EXPECTATION_HORIZON_LATEX_KEY_FORMATS
+    : EXPECTATION_HORIZON_LATEX_ARGUMENT_FORMATS;
+  const source = preprocessExpectationHorizonLatexTask(text, includeSolutions, argumentFormats);
   splitExpectationHorizonLatexSolutionSegments(source).forEach((segment) => {
     const italic = includeSolutions && !segment.solution;
     const leadingBreak = segment.blockSolution !== lastContentWasBlockSolution;

@@ -5,8 +5,14 @@ export function normalizeGradeClassFlair(value) {
   return GRADE_STUDENT_CLASS_FLAIRS.includes(normalized) ? normalized : "";
 }
 
+const CALCULATED_GRADE_PRECISION = 1_000_000;
+
 function clampGrade(value, min = 0, max = 15) {
   return Math.min(max, Math.max(min, Number(value) || 0));
+}
+
+function removeFloatingPointNoise(value) {
+  return Math.round(value * CALCULATED_GRADE_PRECISION) / CALCULATED_GRADE_PRECISION;
 }
 
 export function normalizeGradeTestDisplaySystem(value, scale = "sek2") {
@@ -28,14 +34,14 @@ export function calculateWeightedGrade(items = [], { min = 0, max = 15 } = {}) {
     weightedSum += value * weight;
     weightSum += weight;
   }
-  return weightSum > 0 ? clampGrade(weightedSum / weightSum, min, max) : null;
+  return weightSum > 0 ? clampGrade(removeFloatingPointNoise(weightedSum / weightSum), min, max) : null;
 }
 
 export function combineGradePeriods(firstHalf, secondHalf, { min = 0, max = 15 } = {}) {
   const first = firstHalf === null || firstHalf === undefined ? null : Number(firstHalf);
   const second = secondHalf === null || secondHalf === undefined ? null : Number(secondHalf);
   if (Number.isFinite(first) && Number.isFinite(second)) {
-    return clampGrade((first + second) / 2, min, max);
+    return clampGrade(removeFloatingPointNoise((first + second) / 2), min, max);
   }
   if (Number.isFinite(first)) return clampGrade(first, min, max);
   if (Number.isFinite(second)) return clampGrade(second, min, max);

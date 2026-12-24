@@ -131,3 +131,65 @@ test('planning starts and edits courses and slots through the current sidebar an
   assert.equal(result.saves.filter(reason => reason === 'planning-course-name-save').length, 1);
   assert.equal(result.saves.filter(reason => reason === 'planning-slot-series-save').length, 4);
 });
+
+test('a series can be extended and a single lesson can become a series', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const markup = await fetch('/src/modules/planning/app.html').then((response) => response.text());
+    const fixture = new DOMParser().parseFromString(markup, 'text/html');
+    fixture.querySelectorAll('script').forEach((script) => script.remove());
+    document.body.replaceChildren(...fixture.body.childNodes);
+    await import('/src/modules/planning/app.js');
+    const app = window.__teachhelperPlannerApp;
+    app.getWorkspacePersistenceStatus = () => ({ presentationSupported: true, connected: true, backupConnected: true });
+    app.persistExplicitDatabaseSave = async () => true;
+    const messages = [];
+    app.showInfoMessage = async (message) => { messages.push(message); };
+    app.showConfirmMessage = async (message) => { messages.push(message); return true; };
+    const year = app.store.listSchoolYears().find((item) => item.startDate === '2026-08-01') || app.store.createSchoolYear(2026);
+    app.store.setActiveSchoolYear(year.id);
+    const courseId = app.store.createCourse(year.id, 'Kurs A');
+    const lessons = (hour) => app.store.listLessonsForWeek(year.id, '2026-09-01', '2026-12-31', courseId)
+      .filter((lesson) => lesson.hour === hour)
+      .map((lesson) => [lesson.lessonDate, lesson.topic]);
+    const edit = async (slotId, clickedDate, change) => {
+      await app.openSlotDialogForEdit(app.store.getSlot(slotId), clickedDate);
+      change(app.refs);
+      app.refs.slotDialogForm.requestSubmit();
+      for (let attempt = 0; attempt < 50 && app.refs.slotDialog.open; attempt += 1) {
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      const saved = !app.refs.slotDialog.open;
+      app.closeSlotDialog();
+      return saved;
+    };
+
+    const seriesId = app.store.createSlot(courseId, 1, 2, 1, '2026-09-14', '2026-09-28', 0, 'lesson', year.id);
+    app.store.listLessonsForWeek(year.id, '2026-09-14', '2026-09-28', courseId).forEach((lesson, index) => {
+      app.store.updateLessonBlock(lesson.id, { topic: `Thema ${index + 1}` });
+    });
+    const seriesSaved = await edit(seriesId, '2026-09-14', (refs) => { refs.slotDialogEnd.value = '2026-10-05'; });
+
+    const singleId = app.store.createSlot(courseId, 1, 4, 1, '2026-11-02', '2026-11-02', 0, 'lesson', year.id);
+    const singleSaved = await edit(singleId, '2026-11-02', (refs) => {
+      refs.slotDialogParity.value = '0';
+      refs.slotDialogParity.dispatchEvent(new Event('change', { bubbles: true }));
+      refs.slotDialogEnd.value = '2026-11-16';
+      refs.slotDialogEnd.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    await app.openSlotDialogForEdit(app.store.getSlot(app.store.listSlotsForYear(year.id)[0].id), '2026-09-14');
+    app.refs.slotDialogEnd.value = '2027-08-02';
+    const beyondSchoolYearAllowed = app.refs.slotDialogForm.checkValidity();
+    app.closeSlotDialog();
+    return { seriesSaved, series: lessons(2), singleSaved, single: lessons(4), beyondSchoolYearAllowed, messages };
+  });
+  assert.deepEqual(result, {
+    seriesSaved: true,
+    series: [['2026-09-14', 'Thema 1'], ['2026-09-21', 'Thema 2'], ['2026-09-28', 'Thema 3'], ['2026-10-05', '']],
+    singleSaved: true,
+    single: [['2026-11-02', ''], ['2026-11-09', ''], ['2026-11-16', '']],
+    beyondSchoolYearAllowed: false,
+    messages: [],
+  });
+});

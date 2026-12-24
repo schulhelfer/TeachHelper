@@ -2,14 +2,6 @@ import { detectDelimiter, parseCSV } from "../../shared/csv.js";
 import { FILE_LIMITS } from "../../shared/file-guards.js";
 import { parseGradeBeValue } from "./grade-calculations.js";
 
-export function decodeGradeBe2Csv(buffer) {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder("windows-1252").decode(buffer);
-  }
-}
-
 export function parseGradeBe2Csv(text, participantIds, tasks) {
   const source = text.replace(/^\uFEFF/, "");
   const { rows } = parseCSV(source, {

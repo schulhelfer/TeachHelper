@@ -34,6 +34,7 @@ test('BE-Notensystem bleibt je Leistung gespeichert und unabhängig von der Übe
       isGradeCourseMutationContextActive: () => true,
       isGradeCourseNavigationEventBlocked: () => false,
       canAccessGradeVault: () => true, courseAllowsGrades: () => true,
+      isGradesTopTabActive: () => true, isGradeCourseLoaded: () => true,
       getSortedGradeStudentsForNameOrder: (students) => students,
       getGradeStudentDisplayName: () => 'Testperson',
       getGradeStudentPortraitUrl: () => '', shouldShowGradeStudentPortraitPlaceholders: () => false,
@@ -92,8 +93,7 @@ test('BE-Notensystem bleibt je Leistung gespeichert und unabhängig von der Übe
     render();
     await change('[data-grades-entry-test-scale]', 'sek2');
     const changedScale = read();
-    const printContext = { assessment: app.buildGradesEntryAssessmentPreview(store.getGradeAssessment(firstId)), students: [student] };
-    const print = app.buildGradesEntryTestPrintTable(printContext);
+    const print = app.buildGradesEntryTestPrintTable(app.getGradesEntryPrintContext());
     const printedGrade = print.querySelector('tbody tr td:nth-child(2)').textContent;
     const archivedGrade = app.buildArchiveGradeBeMaskSection(course, [student], store.getGradeAssessment(firstId)).rows[0][1];
     await (await import('/tests/helpers/module-styles.mjs')).loadModuleStyles('grades');

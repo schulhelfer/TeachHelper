@@ -964,13 +964,16 @@ export class CourseRepository {
   }
 
   restoreSessionState(state) {
-    this.courseCache = new Map(state.courses.map(([id, value]) => [id, this.normalizeAndAssertGradeCourseSnapshot(id, value)]));
-    this.dirtyCourseIds = new Set(state.dirtyCourseIds);
-    this.deletedCourseIds = new Set(state.deletedCourseIds);
-    this.courseRevisions = new Map(state.courseRevisions);
-    this.confirmedStudentRemovalsByCourse = new Map(state.confirmedStudentRemovals.map(([id, values]) => [id, new Set(values)]));
-    for (const [id, text] of state.plaintextSegments) this.segmentTexts.set(id, text);
-    this.loadedCourseId = state.loadedCourseId;
+    const existingCourseIds = new Set([...this.store.state.courses.map((course) => Number(course.id)), ...this.persistedCourseIds]);
+    const isExistingCourse = (id) => existingCourseIds.has(Number(id));
+    const ofExistingCourses = (entries) => entries.filter(([id]) => isExistingCourse(id));
+    this.courseCache = new Map(ofExistingCourses(state.courses).map(([id, value]) => [id, this.normalizeAndAssertGradeCourseSnapshot(id, value)]));
+    this.dirtyCourseIds = new Set(state.dirtyCourseIds.filter(isExistingCourse));
+    this.deletedCourseIds = new Set([...state.deletedCourseIds, ...this.deletedCourseIds]);
+    this.courseRevisions = new Map([...this.courseRevisions, ...ofExistingCourses(state.courseRevisions)]);
+    this.confirmedStudentRemovalsByCourse = new Map(ofExistingCourses(state.confirmedStudentRemovals).map(([id, values]) => [id, new Set(values)]));
+    for (const [id, text] of ofExistingCourses(state.plaintextSegments)) this.segmentTexts.set(id, text);
+    this.loadedCourseId = isExistingCourse(state.loadedCourseId) ? state.loadedCourseId : null;
     this.store.replaceGradeVaultState(this.courseCache.get(this.loadedCourseId) || emptyGradeState(this.store));
     for (const [id, value] of this.courseCache) this.rememberPerformanceIndex(id, value);
   }

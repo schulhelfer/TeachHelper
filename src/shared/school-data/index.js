@@ -65,6 +65,17 @@ function normalizeNameLearningDueSummary(value = null, validCourseIds = null) {
 
 
 
+export function isDateInFreeRange(isoDate, { startDate, endDate }, schoolYear) {
+  if (startDate && endDate) {
+    return startDate <= endDate
+      ? isoDate >= startDate && isoDate <= endDate
+      : isoDate >= startDate || isoDate <= endDate;
+  }
+  const secondHalfStart = `${String(schoolYear.endDate).slice(0, 4)}-02-01`;
+  if (endDate) return endDate < secondHalfStart && isoDate <= endDate;
+  return Boolean(startDate) && startDate >= secondHalfStart && isoDate >= startDate;
+}
+
 export function normalizePublicSchoolData(rawState = null, options = {}) {
   const source = asRecord(rawState);
   const base = cloneJson(options.baseState, {

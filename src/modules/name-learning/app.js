@@ -1,6 +1,6 @@
 import { applyHintedReview, applyReview, buildDueQueue, buildHintChoices, buildRandomQueue, nextReviewMessage } from './session.js';
 import { installTutorialEntryHint } from '../../shared/tutorial-entry-hint.js';
-import { MODULE_CONTEXT_MENU_DISMISS_EVENT, NAME_LEARNING_SHELL_LAYOUT_EVENT } from '../../shell/tabs.js';
+import { MODULE_CONTEXT_MENU_DISMISS_EVENT, NAME_LEARNING_SHELL_LAYOUT_EVENT, TAB_NAME_LEARNING } from '../../shell/tabs.js';
 import { createParentMessageLink } from '../../shared/module-frame-bridge.js';
 import { createIcon } from '../../shared/icons.js';
 import { createLearnerSearchDialog, LEARNER_SEARCH_MESSAGES } from '../../shared/learner-search-dialog.js';
@@ -60,6 +60,9 @@ let contextMenuCourseId = 0;
 let visibilityRequestSequence = 0;
 let showHiddenCourses = false;
 let learnerSearchRequestSequence = 0;
+let isTabActive = false;
+let refreshRequestId = '';
+let refreshRequestSequence = 0;
 
 function post(type, detail = {}) {
   parentMessageLink.post({ type, detail });
@@ -311,6 +314,17 @@ function setGradeVaultLocked(locked) {
   if (wasLocked && !tutorialDemoActive) {
     post(DATA_REQUEST, {});
   }
+}
+
+function isPracticing() { return !refs.practice.hidden; }
+
+function applyActiveTab(activeTab) {
+  if (typeof activeTab !== 'string') return;
+  const wasActive = isTabActive;
+  isTabActive = activeTab === TAB_NAME_LEARNING;
+  if (!isTabActive || wasActive || !hasReceivedData || gradeVaultLocked || tutorialDemoActive || isPracticing()) return;
+  refreshRequestId = `name-learning-refresh-${Date.now()}-${++refreshRequestSequence}`;
+  post(DATA_REQUEST, { requestId: refreshRequestId });
 }
 
 function renderCourses() {
@@ -741,6 +755,7 @@ window.addEventListener('message', (event) => {
   if (!parentMessageLink.accepts(event)) return;
   if (event.data.type === NAME_LEARNING_SHELL_LAYOUT_EVENT) {
     document.documentElement.dataset.shellCollapsed = event.data.detail?.collapsed ? 'true' : 'false';
+    applyActiveTab(event.data.detail?.activeTab);
     return;
   }
   if (event.data.type === MODULE_CONTEXT_MENU_DISMISS_EVENT) {
@@ -782,6 +797,8 @@ window.addEventListener('message', (event) => {
       refs.status.hidden = false;
       return;
     }
+    const isRefresh = Boolean(refreshRequestId) && event.data.detail?.requestId === refreshRequestId;
+    if (isRefresh && isPracticing()) return;
     if (typeof event.data.detail?.showHiddenCourses === 'boolean') {
       showHiddenCourses = event.data.detail.showHiddenCourses;
     }
@@ -799,18 +816,15 @@ window.addEventListener('message', (event) => {
       return;
     }
     const visibilityChange = event.data.detail?.visibilityChange;
+    const shownAgainId = visibilityChange?.hidden === false ? Number(visibilityChange.courseId) : 0;
+    const knownCourseIds = new Set(courses.map((course) => course.id));
+    selectedCourses = new Set([...visibleCourseIds].filter((id) => (
+      selectedCourses.has(id) || !knownCourseIds.has(id) || id === shownAgainId
+    )));
     cards = nextCards;
     courses = nextCourses;
-    if (!hasReceivedData) {
-      selectedCourses = new Set(visibleCourseIds);
-      hasReceivedData = true;
-    } else {
-      selectedCourses = new Set([...selectedCourses].filter((id) => visibleCourseIds.has(id)));
-      if (visibilityChange?.hidden === false && visibleCourseIds.has(Number(visibilityChange.courseId))) {
-        selectedCourses.add(Number(visibilityChange.courseId));
-      }
-    }
-    if (!cards.length) showEmpty(); else renderSetup();
+    hasReceivedData = true;
+    if (cards.length || !refs.setup.hidden) renderSetup(); else showEmpty();
   }
   if (
     event.data.type === REVIEW_RESULT

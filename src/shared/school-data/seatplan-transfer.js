@@ -38,8 +38,8 @@ function studentMatchKey(student) {
 }
 
 function studentIdText(student) {
-  const id = Number(isRecord(student) ? student.id : 0) || 0;
-  return id > 0 ? String(id) : "";
+  const id = String((isRecord(student) && student.id) || "").trim();
+  return id === "0" ? "" : id;
 }
 
 function buildTargetIdsByName(targetStudents) {
@@ -52,9 +52,9 @@ function buildTargetIdsByName(targetStudents) {
   return byName;
 }
 
-function buildSourceKeysById(sourceStudents) {
+function buildKeysById(students) {
   const byId = new Map();
-  for (const student of Array.isArray(sourceStudents) ? sourceStudents : []) {
+  for (const student of Array.isArray(students) ? students : []) {
     const key = studentMatchKey(student);
     const id = studentIdText(student);
     if (key && id && !byId.has(id)) byId.set(id, key);
@@ -151,12 +151,13 @@ export function remapCourseSeatPlan({ plan, sourceStudents, targetStudents } = {
   if (!isRecord(plan)) return null;
 
   const targetIdsByName = buildTargetIdsByName(targetStudents);
-  const sourceKeysById = buildSourceKeysById(sourceStudents);
+  const targetKeysById = buildKeysById(targetStudents);
+  const sourceKeysById = buildKeysById(sourceStudents);
   const resolveTargetId = (rawId) => {
     const id = String(rawId ?? "").trim();
-    if (!id) return "";
     const key = sourceKeysById.get(id);
-    return key ? (targetIdsByName.get(key) || "") : "";
+    if (!key) return "";
+    return targetKeysById.get(id) === key ? id : (targetIdsByName.get(key) || "");
   };
 
   const takenTargetIds = new Set();

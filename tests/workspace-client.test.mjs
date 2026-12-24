@@ -56,6 +56,39 @@ test('synchronous planning edits notify clients before returning and invalidate 
   assert.notEqual(planning.data.getHoursPerDay(), 9);
 });
 
+test('status updates such as background saves keep commands valid', async (t) => {
+  const { controller, planning } = workspace(t);
+  const before = planning.getRevision();
+  controller.markChanged('shell');
+  const result = await planning.execute('apply-settings', { settings: { hoursPerDay: 9 } }, { baseRevision: before });
+  assert.equal(result.ok, true);
+  assert.equal(planning.data.getHoursPerDay(), 9);
+  const outdated = await planning.execute('apply-settings', { settings: { hoursPerDay: 7 } }, { baseRevision: before });
+  assert.equal(outdated.code, 'STALE_STATE');
+  assert.equal(planning.data.getHoursPerDay(), 9);
+});
+
+test('an entry without lessons keeps the course colour for later', async (t) => {
+  const { planning } = workspace(t);
+  const schoolYearId = planning.data.getActiveSchoolYear().id;
+  const courseId = planning.data.createCourse(schoolYearId, 'Biologie', '#3CB44B');
+  const update = async (fields) => {
+    const result = await planning.execute(
+      'update-course', { schoolYearId, courseId, fields }, { baseRevision: planning.getRevision() },
+    );
+    assert.equal(result.ok, true);
+  };
+  const { color } = planning.data.getCourse(courseId);
+  await update({ color: null, noLesson: true });
+  assert.notEqual(planning.data.getCourse(courseId).color, color);
+  await update({ name: 'Chemie' });
+  await update({ hiddenInSidebar: true });
+  assert.equal(planning.data.getCourse(courseId).previousColor, color);
+  await update({ noLesson: false });
+  assert.equal(planning.data.getCourse(courseId).color, color);
+  assert.equal(planning.data.getCourse(courseId).name, 'Chemie');
+});
+
 test('features have a fixed list of methods and no store, runtime, or save hooks', (t) => {
   const { controller, planning, grades } = workspace(t);
   assert.ok(Object.isFrozen(planning.data));

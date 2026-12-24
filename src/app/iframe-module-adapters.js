@@ -13,7 +13,7 @@ export function createIframeModuleAdapters({ frames, getBridgeController, els })
     { id: TAB_QR, role: 'qr', getFrame: frames.getQrFrame,
       initError: 'QR-Tools konnten nicht initialisiert werden.' },
     { id: TAB_NAME_LEARNING, role: 'nameLearning', getFrame: frames.getNameLearningFrame,
-      sidebarScope: SIDEBAR_WIDTH_SCOPE_PLANNING, initError: 'Planungs-Modul konnte nicht initialisiert werden.' },
+      sidebarScope: SIDEBAR_WIDTH_SCOPE_PLANNING, initError: 'Namen-Modul konnte nicht initialisiert werden.' },
     { id: TAB_GRADES, role: 'grades', getFrame: frames.getGradesFrame,
       sidebarScope: SIDEBAR_WIDTH_SCOPE_PLANNING, initError: 'Noten-Modul konnte nicht initialisiert werden.',
       errorHost: els.gradesHost, errorText: 'Noten konnten nicht geladen werden.' },

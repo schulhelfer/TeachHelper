@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDomBrowser } from './helpers/dom-browser.mjs';
+import { openGradesEntryPage } from './helpers/grades-entry-page.mjs';
 
 test('optionale Themen steuern die Einrückung und überstehen Speichern, Laden und Aufgabenzuordnung', { timeout: 60000 }, async (t) => {
   const evaluate = await openDomBrowser(t);
@@ -209,4 +210,28 @@ test('beim Ersetzen behalten nur textgleiche Kompetenzen ihre Zuordnung', { time
   assert.deepEqual(result.replaced, [{ id: 'k2', text: 'Neue' }, { id: 'k1-1', text: 'Erste' }]);
   assert.equal(result.wrongType, false);
   assert.match(result.message, /LaTeX-Datei auswählen/);
+});
+
+test('ein Klick neben den Dialog verwirft eingetippte Kompetenzerwartungen nicht', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await evaluate(openGradesEntryPage, { mode: 'test', studentCount: 1 });
+  const point = await evaluate(() => {
+    const { app } = window.gradesEntryPage;
+    app.openCompetenceExpectationsDialog({ ready: true, values: {} });
+    const dialog = app.refs.competenceExpectationsDialog;
+    dialog.querySelector('[data-competence-expectations-competence]').value = 'Neue Kompetenz';
+    const { left, top } = dialog.getBoundingClientRect();
+    return { x: left / 2, y: top / 2 };
+  });
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await evaluate.dispatchMouseEvent({ type, ...point, button: 'left', clickCount: 1 });
+  }
+  const result = await evaluate(() => {
+    const { app } = window.gradesEntryPage;
+    const dialog = app.refs.competenceExpectationsDialog;
+    const kept = [dialog.open, dialog.querySelector('[data-competence-expectations-competence]')?.value];
+    app.refs.competenceExpectationsCancelTop.click();
+    return { kept, openAfterCancel: dialog.open };
+  });
+  assert.deepEqual(result, { kept: [true, 'Neue Kompetenz'], openAfterCancel: false });
 });

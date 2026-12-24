@@ -562,7 +562,7 @@ function appendHyphenBulletNumberingDefinition(doc) {
     indent.setAttributeNS(namespace, "w:left", String(left));
     indent.setAttributeNS(namespace, "w:hanging", "283");
     pPr.append(tabs, indent);
-    level.append(start, numFmt, lvlText, suffix, pPr);
+    level.append(start, numFmt, suffix, lvlText, pPr);
     abstractNum.append(level);
   });
 
@@ -571,7 +571,9 @@ function appendHyphenBulletNumberingDefinition(doc) {
   const abstractNumIdElement = doc.createElementNS(namespace, "w:abstractNumId");
   abstractNumIdElement.setAttributeNS(namespace, "w:val", String(Math.max(0, abstractNumId)));
   num.append(abstractNumIdElement);
-  doc.documentElement.append(abstractNum, num);
+  const root = doc.documentElement;
+  root.insertBefore(num, getChildElementsByLocalName(root, "numIdMacAtCleanup")[0] || null);
+  root.insertBefore(abstractNum, getChildElementsByLocalName(root, "num")[0]);
   return Math.max(1, numId);
 }
 
@@ -738,23 +740,19 @@ function ensureHyphenBulletNumbering(entries) {
 
 function setWordTextElementText(doc, textElement, value) {
   const text = String(value ?? "").replace(/\r\n?/g, "\n");
-  if (!text.includes("\n")) {
-    textElement.textContent = text;
-    return;
-  }
   const run = textElement.parentNode;
-  if (!run) {
-    textElement.textContent = text;
+  if (!text.includes("\n") || !run) {
+    setWordTextPreserveSpace(textElement, text);
     return;
   }
   const namespace = getWordNamespace(doc);
   const lines = text.split("\n");
-  textElement.textContent = lines[0] || "";
+  setWordTextPreserveSpace(textElement, lines[0]);
   let anchor = textElement;
   lines.slice(1).forEach((line) => {
     const breakElement = doc.createElementNS(namespace, "w:br");
     const nextTextElement = doc.createElementNS(namespace, "w:t");
-    nextTextElement.textContent = line;
+    setWordTextPreserveSpace(nextTextElement, line);
     run.insertBefore(breakElement, anchor.nextSibling);
     run.insertBefore(nextTextElement, breakElement.nextSibling);
     anchor = nextTextElement;
@@ -833,6 +831,35 @@ const LATEX_MATH_SUBSCRIPTS = createLatexMathCharacterMap(
   "0123456789+-=()aehijklmnoprstuvx",
   "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ"
 );
+
+const LATEX_UNIT_PREFIXES = {
+  kilo: "k", hecto: "h", deci: "d", centi: "c", milli: "m", micro: "µ", nano: "n", mega: "M", giga: "G"
+};
+const LATEX_UNITS = {
+  ...LATEX_UNIT_PREFIXES,
+  meter: "m", metre: "m", gram: "g", kilogram: "kg", tonne: "t", liter: "l", litre: "l", hectare: "ha",
+  second: "s", minute: "min", hour: "h", day: "d", newton: "N", joule: "J", watt: "W", volt: "V", ampere: "A",
+  ohm: "Ω", pascal: "Pa", bar: "bar", hertz: "Hz", kelvin: "K", mole: "mol", celsius: "°C", degreeCelsius: "°C",
+  degree: "°", percent: "%", euro: "€", per: "/", squared: "^2", cubed: "^3"
+};
+const LATEX_UNIT_POWERS = new RegExp(
+  `\\\\(square|cubic)\\s*((?:\\\\(?:${Object.keys(LATEX_UNIT_PREFIXES).join("|")})\\s*)?\\\\[a-zA-Z]+)`,
+  "g"
+);
+const LATEX_QUANTITY_FORMATS = {
+  SI: (number, unit) => `${number} ${formatLatexUnitAsText(unit)}`,
+  qty: (number, unit) => `${number} ${formatLatexUnitAsText(unit)}`,
+  si: (unit) => formatLatexUnitAsText(unit),
+  unit: (unit) => formatLatexUnitAsText(unit),
+  num: (number) => number,
+  ang: (angle) => `${angle}°`
+};
+
+function formatLatexUnitAsText(unit) {
+  return formatLatexMathAsText(unit
+    .replace(LATEX_UNIT_POWERS, (_match, power, base) => `${base}^${power === "square" ? 2 : 3}`)
+    .replace(/\\([a-zA-Z]+)/g, (_match, name) => LATEX_UNITS[name] ?? name));
+}
 
 function createLatexMathCharacterMap(source, target) {
   const targetCharacters = [...target];
@@ -969,6 +996,7 @@ function createLatexMathParser(source) {
     parseSequence(stopChar = "") {
       const nodes = [];
       while (this.index < text.length) {
+        this.skipSpaces();
         if (stopChar && text[this.index] === stopChar) {
           this.index += 1;
           break;
@@ -1055,6 +1083,12 @@ function createLatexMathParser(source) {
       if (command === "text" || command === "mathrm" || command === "operatorname") {
         return { type: "text", text: this.readRequiredGroupText(), normal: true };
       }
+      if (Object.hasOwn(LATEX_QUANTITY_FORMATS, command)) {
+        this.parseOptionalGroup();
+        const format = LATEX_QUANTITY_FORMATS[command];
+        const parts = Array.from({ length: format.length }, () => this.readRequiredGroupText());
+        return { type: "text", text: format(...parts), normal: true };
+      }
       if (command === "mathbb") {
         return {
           type: "group",
@@ -1078,7 +1112,7 @@ function createLatexMathParser(source) {
       if (char === "\\") {
         return this.parseCommand();
       }
-      if (char === "}" || char === "]") {
+      if (char === "}") {
         return null;
       }
       this.index += 1;
@@ -1230,14 +1264,19 @@ function appendMathNode(doc, parent, node) {
   }
   if (node.type === "sqrt") {
     const radical = createMathElement(doc, "rad");
-    if (node.degree && node.degree.length) {
-      const degree = createMathElement(doc, "deg");
+    const degree = createMathElement(doc, "deg");
+    if (node.degree?.length) {
       appendMathNodes(doc, degree, node.degree);
-      radical.append(degree);
+    } else {
+      const hideDegree = createMathElement(doc, "degHide");
+      hideDegree.setAttributeNS(MATH_NAMESPACE, "m:val", "1");
+      const properties = createMathElement(doc, "radPr");
+      properties.append(hideDegree);
+      radical.append(properties);
     }
     const value = createMathElement(doc, "e");
     appendMathNodes(doc, value, node.value);
-    radical.append(value);
+    radical.append(degree, value);
     parent.append(radical);
     return;
   }
@@ -1306,11 +1345,7 @@ function applyWordRichTextParagraphSpacing(doc, properties) {
     return;
   }
   const namespace = getWordNamespace(doc);
-  let spacing = getChildElementsByLocalName(properties, "spacing")[0] || null;
-  if (!spacing) {
-    spacing = doc.createElementNS(namespace, "w:spacing");
-    properties.append(spacing);
-  }
+  const spacing = ensureWordParagraphProperty(doc, properties, "spacing");
   spacing.setAttributeNS(namespace, "w:line", "240");
   spacing.setAttributeNS(namespace, "w:lineRule", "auto");
 }
@@ -1323,18 +1358,11 @@ function createWordParagraph(doc, baseParagraphProperties = null, list = "", ric
     : doc.createElementNS(namespace, "w:pPr");
   applyWordRichTextParagraphSpacing(doc, properties);
   if (list === "hyphenBullet") {
-    Array.from(properties.children || []).forEach((child) => {
-      if (child.localName === "numPr") {
-        properties.removeChild(child);
-      }
-    });
-    const numPr = doc.createElementNS(namespace, "w:numPr");
     const ilvl = doc.createElementNS(namespace, "w:ilvl");
     ilvl.setAttributeNS(namespace, "w:val", String(clampWordListLevel(listLevel)));
     const numId = doc.createElementNS(namespace, "w:numId");
     numId.setAttributeNS(namespace, "w:val", String(richTextContext?.hyphenBulletNumId || 1));
-    numPr.append(ilvl, numId);
-    properties.append(numPr);
+    ensureWordParagraphProperty(doc, properties, "numPr").replaceChildren(ilvl, numId);
   }
   if (properties.children.length || properties.attributes.length) {
     paragraph.append(properties);
@@ -1589,6 +1617,13 @@ function createWordTableCell(doc, text, options = {}) {
   width.setAttributeNS(namespace, "w:type", widthTwips > 0 ? "dxa" : "auto");
   width.setAttributeNS(namespace, "w:w", widthTwips > 0 ? String(widthTwips) : "0");
   properties.append(width);
+  if (options.fill) {
+    const shading = doc.createElementNS(namespace, "w:shd");
+    shading.setAttributeNS(namespace, "w:val", "clear");
+    shading.setAttributeNS(namespace, "w:color", "auto");
+    shading.setAttributeNS(namespace, "w:fill", String(options.fill));
+    properties.append(shading);
+  }
   if (options.noWrap) {
     properties.append(doc.createElementNS(namespace, "w:noWrap"));
   }
@@ -1603,13 +1638,6 @@ function createWordTableCell(doc, text, options = {}) {
   const verticalAlign = doc.createElementNS(namespace, "w:vAlign");
   verticalAlign.setAttributeNS(namespace, "w:val", "center");
   properties.append(verticalAlign);
-  if (options.fill) {
-    const shading = doc.createElementNS(namespace, "w:shd");
-    shading.setAttributeNS(namespace, "w:val", "clear");
-    shading.setAttributeNS(namespace, "w:color", "auto");
-    shading.setAttributeNS(namespace, "w:fill", String(options.fill));
-    properties.append(shading);
-  }
   cell.append(properties);
   const paragraph = doc.createElementNS(namespace, "w:p");
   const paragraphProperties = doc.createElementNS(namespace, "w:pPr");
@@ -1620,7 +1648,7 @@ function createWordTableCell(doc, text, options = {}) {
   spacing.setAttributeNS(namespace, "w:after", "0");
   spacing.setAttributeNS(namespace, "w:line", "240");
   spacing.setAttributeNS(namespace, "w:lineRule", "auto");
-  paragraphProperties.append(justification, spacing);
+  paragraphProperties.append(spacing, justification);
   paragraph.append(paragraphProperties);
   const run = doc.createElementNS(namespace, "w:r");
   if (options.bold) {
@@ -1675,9 +1703,6 @@ function createWordTableReplacementElement(doc, value) {
   const justification = doc.createElementNS(namespace, "w:jc");
   justification.setAttributeNS(namespace, "w:val", "center");
   properties.append(justification);
-  const layout = doc.createElementNS(namespace, "w:tblLayout");
-  layout.setAttributeNS(namespace, "w:type", "fixed");
-  properties.append(layout);
   const borders = doc.createElementNS(namespace, "w:tblBorders");
   ["top", "start", "bottom", "end"].forEach((name) => {
     appendWordNilTableBorder(doc, borders, name);
@@ -1686,6 +1711,9 @@ function createWordTableReplacementElement(doc, value) {
     appendWordTableBorder(doc, borders, name);
   });
   properties.append(borders);
+  const layout = doc.createElementNS(namespace, "w:tblLayout");
+  layout.setAttributeNS(namespace, "w:type", "fixed");
+  properties.append(layout);
   table.append(properties);
   const tableGrid = doc.createElementNS(namespace, "w:tblGrid");
   columnWidths.forEach((widthValue) => {
@@ -2033,6 +2061,19 @@ function ensureWordProperty(doc, properties, name, following = []) {
   return property;
 }
 
+const WORD_PARAGRAPH_PROPERTY_ORDER = [
+  "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers",
+  "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku", "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE",
+  "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
+  "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle",
+  "rPr", "sectPr", "pPrChange"
+];
+
+function ensureWordParagraphProperty(doc, properties, name) {
+  const position = WORD_PARAGRAPH_PROPERTY_ORDER.indexOf(name);
+  return ensureWordProperty(doc, properties, name, WORD_PARAGRAPH_PROPERTY_ORDER.slice(position + 1));
+}
+
 function getWordTableGridWidth(table, headerCell, index, namespace) {
   const grid = getChildElementsByLocalName(table, "tblGrid")[0];
   const gridColumn = getChildElementsByLocalName(grid, "gridCol")[index];
@@ -2156,7 +2197,7 @@ function applyWordTableRowFormatting(doc, { merge, mergedRows, rowFills, getRows
     next.remove();
     getChildElementsByLocalName(cell, "p").forEach((paragraph) => {
       const paragraphProperties = ensureWordProperties(doc, paragraph, "pPr");
-      const alignment = ensureWordProperty(doc, paragraphProperties, "jc", ["textDirection", "textAlignment", "rPr", "sectPr"]);
+      const alignment = ensureWordParagraphProperty(doc, paragraphProperties, "jc");
       alignment.setAttributeNS(namespace, "w:val", "left");
     });
   });

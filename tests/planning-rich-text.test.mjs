@@ -132,6 +132,36 @@ test('Mehrere Schriftgrößen bleiben innerhalb eines Absatzes getrennt erhalten
   ]);
 });
 
+test('Zeilenumbrüche werden als eigene Zeilen gezeichnet und leere Zeilen bleiben sichtbar', () => {
+  const { root } = createRenderingDocument();
+  richText.renderPlanningRichText(root, {
+    blocks: [
+      { type: 'paragraph', children: [{ text: 'Oben\nUnten' }] },
+      { type: 'paragraph', children: [{ text: '\n' }] },
+      { type: 'paragraph', children: [{ text: 'Ende\n' }] },
+    ],
+  });
+  const lines = root.children.map(({ children }) => children.map((node) => node.tagName || node.textContent));
+  assert.deepEqual(lines, [['Oben', 'br', 'Unten'], ['br'], ['Ende', 'br', 'br']]);
+});
+
+test('Einfügen verbindet den ersten und letzten Absatz mit dem Text an der Schreibposition', () => {
+  const caret = richText.PLANNING_RICH_TEXT_CARET;
+  const paragraph = (...children) => ({ type: 'paragraph', children });
+  const insert = (blocks, inserted) => richText.insertPlanningRichTextAtCaret({ blocks }, { blocks: inserted }).blocks;
+  const list = { type: 'list', ordered: false, items: [[paragraph({ text: 'Punkt' })]] };
+
+  assert.deepEqual(insert([paragraph({ text: `Fe${caret}tt`, bold: true })], [paragraph({ text: 'x' })]), [
+    paragraph({ text: `Fex${caret}tt`, bold: true }),
+  ]);
+  assert.deepEqual(insert([paragraph({ text: `Vor${caret}Nach` })], [paragraph({ text: 'A' }), list, paragraph({ text: 'B' })]), [
+    paragraph({ text: 'VorA' }), list, paragraph({ text: `B${caret}Nach` }),
+  ]);
+  assert.deepEqual(insert([{ type: 'table', rows: [[[paragraph({ text: caret })], []]] }], [list]), [
+    { type: 'table', rows: [[[{ ...list, items: [[paragraph({ text: `Punkt${caret}` })]] }], []]] },
+  ]);
+});
+
 test('tiefe JSON-Listen werden ohne Stack Overflow normalisiert, verlinkt und als Klartext exportiert', () => {
   const normalized = richText.normalizePlanningRichText({ blocks: [deepListBlock(DEEP_NESTING, 'https://example.com')] });
   let block = normalized.blocks[0];

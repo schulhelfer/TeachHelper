@@ -260,6 +260,9 @@ function createQrApp({ root = document } = {}) {
       if (url.protocol !== 'http:' && url.protocol !== 'https:') {
         return { ok: false, reason: 'Bitte einen http- oder https-Link eingeben.' };
       }
+      if (!withScheme && url.username) {
+        return { ok: false, reason: 'Eine E-Mail-Adresse ist kein Link. Bitte eine Webadresse eingeben, zum Beispiel example.com.' };
+      }
       if (!url.hostname || !url.hostname.includes('.')) {
         return { ok: false, reason: 'Bitte einen vollständigen Link eingeben, zum Beispiel example.com.' };
       }

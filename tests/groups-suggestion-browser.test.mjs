@@ -79,6 +79,10 @@ test('der Gruppenvorschlag erhält Sperren, verteilt alle Lernenden und beachtet
       lockedSeats: ['3-3'],
       seats: { '3-3': ['01', '02'], '3-1': ['03', '04'] },
     });
+    const unclassified = await suggest(createStudents(8, (index) => ({ performanceFlair: index < 2 ? '' : 'A' })), {
+      lockedSeats: ['3-3'],
+      seats: { '3-3': ['01', '02'] },
+    });
     const partnerRuns = [];
     for (let run = 0; run < 8; run += 1) {
       partnerRuns.push(await suggest(createStudents(10, (index) => ({
@@ -89,7 +93,7 @@ test('der Gruppenvorschlag erhält Sperren, verteilt alle Lernenden und beachtet
       lockedSeats: ['1-1'],
       seats: { '1-1': ['01', '02', '03', '04'] },
     });
-    return { locked, partial, complete, mixed, partnerRuns, tooFew };
+    return { locked, partial, complete, mixed, unclassified, partnerRuns, tooFew };
   });
 
   const ids = (count) => Array.from({ length: count }, (_, index) => String(index + 1).padStart(2, '0'));
@@ -110,6 +114,9 @@ test('der Gruppenvorschlag erhält Sperren, verteilt alle Lernenden und beachtet
   assert.deepEqual(result.mixed.seats['3-1'], ['03', '04']);
   assert.equal(result.mixed.activeSeats.length, 9);
   assert.match(result.mixed.messages[0], /^Gruppe 9 mischt Leistungsstufen/);
+
+  assert.deepEqual(result.unclassified.seats['3-3'], ['01', '02']);
+  assert.deepEqual(result.unclassified.placed, ids(8));
 
   for (const run of result.partnerRuns) {
     assert.deepEqual(run.placed, ids(10));

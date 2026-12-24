@@ -100,7 +100,7 @@ test('Noteneingaben aktualisieren Defizitmarkierungen ohne Neuaufbau der Kurstab
     assert.equal(result.fractionalDeficit[index].low, true);
     assert.equal(result.fractionalDeficit[index].color, result.deficitColor);
     assert.equal(result.fractionalDeficit[index].text, '04');
-    assert.equal(result.fractionalDeficit[index].tooltip, '4,5');
+    assert.equal(result.fractionalDeficit[index].tooltip, '4,46');
     assert.equal(result.boundary[index].low, false);
     assert.equal(result.boundary[index].text, '05');
     assert.equal(result.recovered[index].low, false);

@@ -122,6 +122,31 @@ for (const mode of ['disabled', 'manual', 'disconnected', 'save-failure']) {
   });
 }
 
+test('a course deleted while the vault is locked stays deleted after unlocking and saving', async (t) => {
+  const { runtime, store, courseId } = await fixture(t);
+  const keptCourseId = store.createCourse(store.getActiveSchoolYear().id, 'Bleibender Kurs');
+  for (const id of [keptCourseId, courseId]) {
+    await runtime.runGradeCourseMutation(id, () => {
+      store.replaceGradeStudentsForCourse(id, [{ firstName: 'Neue', lastName: 'Person' }], null, {
+        confirmedRemovedStudentIds: store.listGradeStudents(id).map((student) => student.id),
+      });
+    }, { skipAutoSave: true, confirmedRemovedStudentIds: store.listGradeStudents(id).map((student) => student.id) });
+  }
+  store.setGradeVaultAutoSaveBeforeLock(false);
+  assert.equal(await runtime.handleGradeVaultAutoLockTimeout(), true);
+  await runtime.handleWorkspaceCommand({
+    command: 'delete-course', client: 'planning', payload: { courseId, destructive: true },
+  });
+  await runtime.unlockGradeVault(password);
+
+  assert.deepEqual([...runtime.dirtyCourseIds], [keptCourseId]);
+  assert.deepEqual([...runtime.deletedCourseIds], [courseId]);
+  assert.deepEqual([...runtime.courseCache.keys()], [keptCourseId]);
+  assert.equal(runtime.courseRepository.loadedCourseId, null);
+  const { segments } = await runtime.courseRepository.buildGradeCourseSegments();
+  assert.deepEqual(segments.map((segment) => segment.courseId), [keptCourseId]);
+});
+
 test('feature drafts are encrypted separately and never committed as grade changes', async (t) => {
   const { runtime } = await fixture(t);
   let draft = { text: 'Privater Entwurf', binary: new Uint8Array([1, 2]), file: new Blob(['Datei']), ids: new Set([7]) };

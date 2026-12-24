@@ -595,6 +595,14 @@ test('Roster-Auswahl, Dateinamen-Fallback und Kursimport bleiben vom Picker getr
   harness.coordinator.updateSharedRosterSelection({ source: 'groups' });
   harness.coordinator.refreshLayout();
   assert.equal(harness.elements.pills.children[1].classList.contains('is-imported'), false);
+
+  harness.coordinator.updateSharedRosterSelection({ source: 'grades', gradeCourseId: 21, gradeCourseName: 'Mathematik' });
+  harness.setRosterLabel('Chemie (Notenmodul)');
+  harness.coordinator.clearRosterSelection();
+  assert.deepEqual(
+    harness.elements.pills.children.map((pill) => pill.classList.contains('is-imported')),
+    [true, false],
+  );
 });
 
 test('Demo-Schutz, leere Kurslisten, technische Fehler und Dispose bleiben gekapselt', () => {

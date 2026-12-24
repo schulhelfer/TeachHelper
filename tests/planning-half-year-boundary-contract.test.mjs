@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { isDateInFreeRange } from '../src/shared/school-data/index.js';
 
 const appSource = await readFile(
   new URL('../src/modules/planning/app.js', import.meta.url),
@@ -38,12 +39,6 @@ const addDays = (iso, days) => {
   return toIso(value);
 };
 
-const isoInDateRange = (targetIso, startIso, endIso) => {
-  if (!targetIso || !startIso || !endIso) return false;
-  if (startIso <= endIso) return targetIso >= startIso && targetIso <= endIso;
-  return targetIso >= startIso || targetIso <= endIso;
-};
-
 const isSchoolWeekdayIso = (iso) => {
   const weekday = parseIso(iso).getDay();
   return weekday >= 1 && weekday <= 5;
@@ -51,12 +46,12 @@ const isSchoolWeekdayIso = (iso) => {
 
 const getHalfYearBreakInfo = Function(
   'addDays',
-  'isoInDateRange',
+  'isDateInFreeRange',
   'isSchoolWeekdayIso',
   'HALF_YEAR_BREAK_LABEL',
   'HALF_YEAR_BREAK_LOOKBACK_DAYS',
   `"use strict"; return ({${extractClassMethod('_getHalfYearBreakInfo')}})._getHalfYearBreakInfo;`,
-)(addDays, isoInDateRange, isSchoolWeekdayIso, 'Halbjahresferien', 60);
+)(addDays, isDateInFreeRange, isSchoolWeekdayIso, 'Halbjahresferien', 60);
 
 const isHalfYearBoundaryMarkerEnabled = Function(
   'SHOW_HALF_YEAR_BOUNDARY_MARKERS_DEFAULT',

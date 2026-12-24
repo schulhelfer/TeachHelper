@@ -1,4 +1,4 @@
-const TEACHHELPER_APP_VERSION_STAMP = '3';
+const TEACHHELPER_APP_VERSION_STAMP = '4';
 importScripts('./src/shared/app-version.js');
 
 const APP_VERSION = String(self.TEACHHELPER_APP_VERSION || 'dev');
@@ -291,7 +291,7 @@ async function precacheDeferredAssets() {
       const cache = await caches.open(pinnedCacheName(asset));
       if (await cache.match(asset)) continue;
       try {
-        await cache.add(asset);
+        await cache.add(new Request(asset, { cache: 'no-cache' }));
       } catch {
       }
     }

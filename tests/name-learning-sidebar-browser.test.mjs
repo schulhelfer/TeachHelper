@@ -13,8 +13,17 @@ async function openNameLearning(t) {
     await loaded;
     const doc = frame.contentDocument;
     const isVisible = (id) => doc.getElementById(id).getClientRects().length > 0;
+    const requests = [];
+    window.addEventListener('message', ({ data }) => {
+      if (data?.type === 'classroom:name-learning-data-request') requests.push(data.detail);
+    });
     window.names = {
       doc,
+      requests,
+      openTab: async (activeTab) => {
+        postToModule(frame, { type: 'classroom:name-learning-shell-layout', detail: { activeTab } });
+        await new Promise((done) => setTimeout(done, 50));
+      },
       card: (courseId, studentId, dueAt = 1) => ({
         courseId, courseName: `Kurs ${courseId}`, studentId, name: `Person ${studentId}`, progress: { stage: 0, dueAt },
         portrait: { mime: 'image/png', data: 'AA==' },
@@ -145,4 +154,40 @@ test('the empty due state offers random practice and moves the mode selection al
   });
   assert.deepEqual(result.empty, { mode: 'due', surface: 'empty', text: 'Keine Karten fällig' });
   assert.deepEqual(result.started, { mode: 'random', surface: 'practice', text: '' });
+});
+
+test('opening the tab reloads the cards without interrupting a running practice', { timeout: 60000 }, async (t) => {
+  const evaluate = await openNameLearning(t);
+  const result = await evaluate(async () => {
+    const { doc, card, sendData, openTab, toggleCourse, requests, view } = window.names;
+    const [courseA, courseB, courseC] = [1, 2, 3].map((id) => ({ id, name: `Kurs ${id}` }));
+    const selected = () => [...doc.querySelectorAll('#courses .sidebar-course.active .course-name')].map((node) => node.textContent);
+    const reopen = async () => {
+      const before = requests.length;
+      await openTab('grades');
+      await openTab('name-learning');
+      return requests.slice(before);
+    };
+    await openTab('name-learning');
+    await sendData({ courses: [courseA, courseB], cards: [card(1, 11), card(2, 21)] });
+    toggleCourse(2);
+    const [request, ...others] = await reopen();
+    await sendData({ ...request, courses: [courseA, courseB, courseC], cards: [card(1, 11), card(1, 12), card(2, 21), card(3, 31)] });
+    const refreshed = { others: others.length, selected: selected(), ...view() };
+
+    const [lateRequest] = await reopen();
+    doc.getElementById('start-practice').click();
+    await sendData({ ...lateRequest, courses: [courseA], cards: [card(1, 11)] });
+    const duringPractice = { requests: (await reopen()).length, ...view() };
+
+    doc.querySelector('input[name="learning-mode"][value="random"]').click();
+    const [emptyRequest] = await reopen();
+    await sendData({ ...emptyRequest, courses: [], cards: [] });
+    return { refreshed, duringPractice, emptied: { courses: doc.querySelectorAll('#courses > li').length, ...view() } };
+  });
+  assert.deepEqual(result.refreshed, {
+    others: 0, selected: ['Kurs 1', 'Kurs 3'], mode: 'due', surface: 'start', text: '3 fällige Karten',
+  });
+  assert.deepEqual(result.duringPractice, { requests: 0, mode: 'due', surface: 'practice', text: '' });
+  assert.deepEqual(result.emptied, { courses: 0, mode: 'random', surface: 'empty', text: 'Keine Karten verfügbar' });
 });

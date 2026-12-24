@@ -88,6 +88,22 @@ test('class sorting preserves the selected name order and never mutates entry or
   assert.deepEqual(ids(students), [1, 2, 3, 4, 5]);
 });
 
+test('CSV import of participants keeps the first person without a header and splits full names', () => {
+  const app = Object.create(GradesApp.prototype);
+  app.courseDialogDraft = { students: [] };
+  const importNames = (rows) => {
+    const { students, importMeta } = app.extractStudentsFromCsvRows(rows, ';');
+    return { names: students.map(({ lastName, firstName }) => [lastName, firstName]), header: importMeta.header };
+  };
+  assert.deepEqual(importNames([['Beispiel', 'Alex'], ['Muster', 'Kim']]), {
+    names: [['Beispiel', 'Alex'], ['Muster', 'Kim']], header: [],
+  });
+  assert.deepEqual(importNames([['Name'], ['Beispiel, Alex'], ['Muster, Kim']]), {
+    names: [['Beispiel', 'Alex'], ['Muster', 'Kim']], header: ['Name'],
+  });
+  assert.throws(() => importNames([['', '']]), /Keine sinnvollen CSV-Daten/);
+});
+
 test('CSV re-import keeps classes only on unique name matches and course import copies new rows', () => {
   const app = Object.create(GradesApp.prototype);
   app.courseDialogDraft = { students: [

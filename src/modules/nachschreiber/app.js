@@ -1,4 +1,4 @@
-import { assertFileSizeAtMost, FILE_LIMITS, readFileArrayBufferWithTimeout } from '../../shared/file-guards.js';
+import { assertFileSizeAtMost, FILE_LIMITS, readTextFileWithTimeout } from '../../shared/file-guards.js';
 import { dataTransferHasFiles, isCsvFile } from '../../shared/file-io.js';
 import { setIcon } from '../../shared/icons.js';
 import { NACHSCHREIBER_DEFAULT_SENDER_SETTING } from '../../shared/school-data/defaults.js';
@@ -14,14 +14,6 @@ import { createNachschreiberTutorialDemo } from './tutorial-demo.js';
 
 const germanListFormat = new Intl.ListFormat('de');
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-
-function decodeCsv(buffer) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder('windows-1252').decode(buffer);
-  }
-}
 
 function formatTime(time) {
   return time.endsWith(':00') ? time.slice(0, 5) : time;
@@ -857,9 +849,9 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
   async function readExamSource(file, type, signal) {
     if (type === 'pdf') return readPdfExamSchedule(file, { signal });
     assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, 'CSV-Datei');
-    const buffer = await readFileArrayBufferWithTimeout(file, { signal });
+    const text = await readTextFileWithTimeout(file, { signal });
     signal.throwIfAborted();
-    return { exams: parseExamSchedule(decodeCsv(buffer)), hasTimingNotes: false };
+    return { exams: parseExamSchedule(text), hasTimingNotes: false };
   }
 
   async function importFiles(files, replacementRow = null) {

@@ -531,11 +531,10 @@ export class WorkspacePersistence {
     this.fileHandle = handle;
     this.storedFileHandle = handle;
     this.fileName = String(handle.name || this.buildSyncFileSuggestedName());
+    let forgetSelection = null;
     try {
       const bytes = await retryFileRead(() => this.readHandleBytes(handle));
-      if (!reconnecting && !await this.storeHandle(HANDLE_FILE_KEY, handle)) {
-        throw new Error('Die Auswahl der Datenbankdatei konnte nicht dauerhaft gespeichert werden.');
-      }
+      if (!reconnecting) forgetSelection = await this.rememberSelectedFile(handle);
       await this.loadBytes(bytes, 'file');
     } catch (error) {
       if (!preserveBackupDirectory) {
@@ -545,6 +544,7 @@ export class WorkspacePersistence {
       this.storedFileHandle = previousStoredFileHandle;
       this.fileName = previousFileName;
       this.databaseLoaded = previousDatabaseLoaded;
+      await forgetSelection?.();
       throw error;
     }
     if (!preserveBackupDirectory) {
@@ -552,6 +552,16 @@ export class WorkspacePersistence {
       this.markChanged('shell');
     }
     return true;
+  }
+
+  async rememberSelectedFile(handle) {
+    const previousHandle = await this.loadStoredHandle(HANDLE_FILE_KEY);
+    if (!await this.storeHandle(HANDLE_FILE_KEY, handle)) {
+      throw new Error('Die Auswahl der Datenbankdatei konnte nicht dauerhaft gespeichert werden.');
+    }
+    return () => (previousHandle
+      ? this.storeHandle(HANDLE_FILE_KEY, previousHandle)
+      : this.removeStoredHandle(HANDLE_FILE_KEY));
   }
 
   async rebindLoadedFile(handle) {

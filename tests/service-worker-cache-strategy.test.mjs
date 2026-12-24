@@ -344,6 +344,8 @@ test('activation completes before optional assets are cached and a request reset
     assert.ok(deferredWrites.includes(new URL(asset, 'https://teachhelper.test').pathname), asset);
   }
   assert.equal(new Set(worker.writes).size, worker.writes.length);
+  const deferredRequests = worker.requests.filter(({ path }) => deferredWrites.includes(path));
+  assert.ok(deferredRequests.every(({ cache }) => cache === 'no-cache'));
 });
 
 async function finishDeferredCaching(worker) {

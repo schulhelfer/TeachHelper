@@ -15,9 +15,10 @@ const {
   normalizeCsvCell,
   normalizeCsvHeader,
   parseCSV,
+  readStudentNames,
   splitStudentCsvRows,
 } = await import(csvUrl);
-const { FILE_LIMITS } = await import(fileGuardsUrl);
+const { FILE_LIMITS, readTextFileWithTimeout } = await import(fileGuardsUrl);
 
 test('detectDelimiter recognizes semicolon, comma, and tab separated CSV', () => {
   assert.equal(detectDelimiter('Nachname;Vorname\nMuster;Mia'), ';');
@@ -94,4 +95,36 @@ test('splitStudentCsvRows only treats recognizable labels as a header row', () =
   assert.deepEqual(splitStudentCsvRows([['Muster'], ['Beispiel', 'Kim']]).dataRows, [['Muster'], ['Beispiel', 'Kim']]);
   assert.deepEqual(splitStudentCsvRows([['', ''], ...rows]), { headers: [], layoutRow: rows[0], dataRows: rows });
   assert.deepEqual(splitStudentCsvRows([['']]), { headers: [], layoutRow: [], dataRows: [] });
+});
+
+test('readStudentNames finds first and last names in common class list layouts', () => {
+  const people = [['Muster', 'Mia'], ['Beispiel', 'Ben']];
+  const layouts = {
+    separateColumns: 'Nachname;Vorname\nMuster;Mia\nBeispiel;Ben',
+    genericLastName: 'Klasse;Name;Vorname\n7a;Muster;Mia\n7a;Beispiel;Ben',
+    describedColumns: 'Vorname der Schülerin;Name der Schülerin\nMia;Muster\nBen;Beispiel',
+    englishColumns: 'First Name,Last Name\nMia,Muster\nBen,Beispiel',
+    quotedFullName: 'Name\n"Muster, Mia"\n"Beispiel, Ben"',
+    unquotedFullName: 'Name\nMuster, Mia\nBeispiel, Ben',
+    fullNameWithClass: 'Schüler/in;Klasse\nMuster, Mia;7a\nBen Beispiel;7a',
+    numberedFullName: 'Nr.;Vor- und Nachname\n1;Mia Muster\n2;Ben Beispiel',
+    headerless: 'Muster;Mia\nBeispiel;Ben',
+    headerlessNumbered: 'sep=;\n1;Muster;Mia\n2;Beispiel;Ben',
+    headerlessFullName: 'Mia Muster\nBen Beispiel',
+  };
+  for (const [layout, text] of Object.entries(layouts)) {
+    const { headers, names, isBlank } = readStudentNames(parseCSV(text).rows);
+    assert.deepEqual(names.map(({ first, last }) => [last, first]), people, layout);
+    assert.equal(headers.length === 0, layout.startsWith('headerless'), layout);
+    assert.equal(isBlank, false);
+  }
+  assert.deepEqual(readStudentNames(parseCSV('Mia\nBen').rows).names, [{ first: 'Mia', last: '' }, { first: 'Ben', last: '' }]);
+  assert.deepEqual(readStudentNames(parseCSV(';;\n;;').rows), { headers: [], names: [], isBlank: true });
+});
+
+test('text files are read as UTF-8 and fall back to the Windows encoding', async () => {
+  const text = 'Nachname;Vorname\nMüßig;Zoë';
+  assert.equal(await readTextFileWithTimeout(new Blob([text])), text);
+  assert.equal(await readTextFileWithTimeout(new Blob([Buffer.from(text, 'latin1')])), text);
+  assert.equal(await readTextFileWithTimeout(new Blob([Buffer.from([0x80, 0x35])])), '€5');
 });

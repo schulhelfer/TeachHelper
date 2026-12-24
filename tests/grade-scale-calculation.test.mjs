@@ -7,12 +7,14 @@ const {
   calculateGradeTestValue,
   calculateGradeTestValueFromRatio,
   calculateGradeTestMaxBeSum,
+  formatGradeTestPercentDisplay,
   GRADE_TEST_SCALE_THRESHOLDS,
 } = await loadGradesInternals([
   'calculateGradeTestRatio',
   'calculateGradeTestValue',
   'calculateGradeTestValueFromRatio',
   'calculateGradeTestMaxBeSum',
+  'formatGradeTestPercentDisplay',
   'GRADE_TEST_SCALE_THRESHOLDS',
 ]);
 
@@ -142,4 +144,14 @@ test('Sek I erreicht die Mindestpunktzahl ab einem tieferen Prozentwert', () => 
   assert.equal(gradeFor(32, 100, 'sek2'), 2);
   assert.equal(gradeFor(44, 100, 'sek1'), 4);
   assert.equal(gradeFor(44, 100, 'sek2'), 4);
+});
+
+test('die Prozentanzeige rundet ganze Prozentwerte nicht ab', () => {
+  for (let max = 0.5; max <= 120; max += 0.5) {
+    for (let earned = 0; earned <= max; earned += 0.5) {
+      const ratio = calculateGradeTestRatio([task('a', max)], { a: earned });
+      const expected = `${Math.floor((earned * 200) / (max * 2))}%`;
+      assert.equal(formatGradeTestPercentDisplay(ratio), expected, `${earned} von ${max} BE`);
+    }
+  }
 });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { isDateInFreeRange } from '../src/shared/school-data/index.js';
 
 const planningSource = await readFile(new URL('../src/modules/planning/app.js', import.meta.url), 'utf8');
 
@@ -28,17 +29,16 @@ const isSchoolWeekdayIso = (iso) => {
   const weekday = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return weekday >= 1 && weekday <= 5;
 };
-const isoInDateRange = (iso, start, end) => iso >= start && iso <= end;
 
 const getSecondSummerBreakStart = Function(
   `"use strict"; return ({${extractClassMethod('_getSecondSummerBreakStart')}})._getSecondSummerBreakStart;`,
 )();
 const findLastSchoolDayBefore = Function(
   'addDays',
-  'isoInDateRange',
+  'isDateInFreeRange',
   'isSchoolWeekdayIso',
   `"use strict"; return ({${extractClassMethod('_findLastSchoolDayBefore')}})._findLastSchoolDayBefore;`,
-)(addDays, isoInDateRange, isSchoolWeekdayIso);
+)(addDays, isDateInFreeRange, isSchoolWeekdayIso);
 const computeLessonSlotEndDefault = Function(
   'addDays',
   `"use strict"; return ({${extractClassMethod('_computeLessonSlotEndDefault')}})._computeLessonSlotEndDefault;`,

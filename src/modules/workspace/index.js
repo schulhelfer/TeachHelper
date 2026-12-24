@@ -172,6 +172,7 @@ export function createWorkspaceController({ eventTarget = null, ephemeral = fals
     },
   });
   let revision = 0;
+  let contentRevision = 0;
   let ownerHydrated = true;
   let queue = Promise.resolve();
   let disposed = false;
@@ -261,6 +262,7 @@ export function createWorkspaceController({ eventTarget = null, ephemeral = fals
   const markChanged = (scope = 'shell', snapshot = undefined) => {
     const normalizedScope = normalizeWorkspaceClient(scope);
     revision += 1;
+    if (normalizedScope !== 'shell') contentRevision = revision;
     publish(normalizedScope, snapshot);
     if (normalizedScope === 'planning') publish('grades');
     if (normalizedScope === 'grades') publish('planning');
@@ -313,11 +315,11 @@ export function createWorkspaceController({ eventTarget = null, ephemeral = fals
 
     if (
       request.baseRevision !== null
-      && request.baseRevision !== revision
+      && (request.baseRevision < contentRevision || request.baseRevision > revision)
     ) {
       return createResult(request, revision, getLifecycle(), {
         code: WORKSPACE_ERROR_STALE_STATE,
-        message: 'Der Datenstand wurde zwischenzeitlich geändert.',
+        message: 'Der Datenstand wurde zwischenzeitlich geändert. Bitte prüfe ihn und versuche es erneut.',
         data: getSnapshot(request.client),
       });
     }

@@ -122,3 +122,166 @@ test('automatic locking clears focused grade UI and restores uncommitted dialogs
   assert.equal(result.stillInteractive, true);
   assert.equal(result.transferTitle, 'Noten in Schulmanager/AbiWeb übertragen');
 });
+
+test('automatic locking restores the lists of every open grade dialog', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { openGradeVaultPage } = await import('/tests/helpers/grade-vault-page.mjs');
+    await openGradeVaultPage();
+    const { app, runtime, courseIds: [courseId], lock, unlock, nextFrame } = window.gradeVaultPage;
+    const { refs } = app;
+    try {
+      app.gradesSubView = 'entry';
+      app.gradesEntryDraft = {
+        ...app.getGradesEntryDraft(courseId),
+        mode: 'test',
+        testTasks: [{ id: 'aufgabe-1', maxBe: 10, competenceExpectationIds: ['k1'], customCompetenceText: '' }],
+        competenceExpectations: [{
+          id: 't1', topic: 'Thema A', competencies: [{ id: 'k1', text: 'Kompetenz A' }, { id: 'k2', text: 'Kompetenz B' }],
+        }],
+      };
+      app.markGradesEntryDraftDirty();
+      const withLockCycle = async (dialog, read) => {
+        const before = read();
+        const locked = await lock();
+        const hidden = !dialog.open && !document.body.textContent.includes('Musterperson');
+        await unlock();
+        await nextFrame();
+        return { before, locked, hidden, reopened: dialog.open, after: read() };
+      };
+
+      app.openCompetenceExpectationsDialog({ ready: true, values: app.gradesEntryDraft });
+      const competenceInputs = () => [...refs.competenceExpectationsList.querySelectorAll('input')];
+      competenceInputs()[1].value = 'Kompetenz A geändert';
+      refs.competenceExpectationsList.querySelector('[data-competence-expectations-add-topic]').click();
+      competenceInputs().at(-2).value = 'Thema B';
+      const competences = await withLockCycle(refs.competenceExpectationsDialog, () => competenceInputs().map((input) => input.value));
+      competenceInputs().at(-1).value = 'Kompetenz C';
+      const competencesSaved = app.saveCompetenceExpectationsDialog();
+      const savedCompetences = app.gradesEntryDraft.competenceExpectations.map((topic) => [
+        topic.topic, ...topic.competencies.map((competence) => competence.text),
+      ]);
+      const keptIds = [
+        app.gradesEntryDraft.competenceExpectations[0].id,
+        ...app.gradesEntryDraft.competenceExpectations[0].competencies.map((competence) => competence.id),
+      ];
+
+      app.openGradeTaskCompetenceDialog('aufgabe-1');
+      await nextFrame();
+      const taskOptions = () => [...refs.gradeTaskCompetenceList.querySelectorAll('[role="checkbox"]')];
+      taskOptions()[1].click();
+      refs.gradeTaskCompetenceCustom.value = 'Eigener Text';
+      const taskCompetences = await withLockCycle(refs.gradeTaskCompetenceDialog, () => ({
+        title: refs.gradeTaskCompetenceDialogTitle.textContent,
+        options: taskOptions().map((option) => [option.textContent, option.getAttribute('aria-checked')]),
+        custom: refs.gradeTaskCompetenceCustom.value,
+      }));
+      app.saveGradeTaskCompetenceDialog();
+      const [savedTask] = app.gradesEntryDraft.testTasks;
+
+      app.openGradeDeficitFollowUpDialog({
+        title: 'Leistung A',
+        courseName: 'Kurs A',
+        result: { flaggedTaskCount: 1, groups: [{ taskId: 'aufgabe-1', label: 'Aufgabe 1', students: [{ id: 1, name: 'Musterperson, Alex' }] }] },
+      });
+      const followUps = await withLockCycle(refs.gradeDeficitFollowUpDialog, () => [
+        refs.gradeDeficitFollowUpSummary.textContent,
+        ...[...refs.gradeDeficitFollowUpList.querySelectorAll('h4, li')].map((node) => node.textContent),
+      ]);
+      app.closeGradeDeficitFollowUpDialog();
+
+      app.discardGradesEntryEditSession();
+      app.gradesSubView = 'overview';
+      app.renderAll();
+      app.openGradeSimulationDialog();
+      refs.gradeSimulationValue.value = '12';
+      app.handleGradeSimulationControlChange();
+      const simulation = await withLockCycle(refs.gradeSimulationDialog, () => ({
+        value: refs.gradeSimulationValue.value,
+        rows: [...refs.gradeSimulationResult.querySelectorAll('tbody tr')].map((row) => [...row.cells].map((cell) => cell.textContent)),
+      }));
+      return {
+        competences, competencesSaved, savedCompetences, keptIds, taskCompetences,
+        savedTask: { ids: savedTask.competenceExpectationIds, custom: savedTask.customCompetenceText },
+        followUps, simulation,
+      };
+    } finally {
+      runtime.disposeGradeVaultSession();
+    }
+  });
+  const restored = (content) => ({ before: content, locked: true, hidden: true, reopened: true, after: content });
+  assert.deepEqual(result.competences, restored(['Thema A', 'Kompetenz A geändert', 'Kompetenz B', 'Thema B', '']));
+  assert.equal(result.competencesSaved, true);
+  assert.deepEqual(result.savedCompetences, [['Thema A', 'Kompetenz A geändert', 'Kompetenz B'], ['Thema B', 'Kompetenz C']]);
+  assert.deepEqual(result.keptIds, ['t1', 'k1', 'k2']);
+  assert.deepEqual(result.taskCompetences, restored({
+    title: 'Kompetenzen – Aufgabe 1',
+    options: [['Kompetenz A geändert', 'true'], ['Kompetenz B', 'true'], ['Kompetenz C', 'false']],
+    custom: 'Eigener Text',
+  }));
+  assert.deepEqual(result.savedTask, { ids: ['k1', 'k2'], custom: 'Eigener Text' });
+  assert.deepEqual(result.followUps, restored(['Leistung A · Kurs A', 'Aufgabe 1', 'Musterperson, Alex']));
+  assert.deepEqual(result.simulation, restored({ value: '12', rows: [['Musterperson, Alex', '—', '12', '—']] }));
+});
+
+test('drafts of a course deleted during the lock stay discarded after unlocking', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { openGradeVaultPage } = await import('/tests/helpers/grade-vault-page.mjs');
+    await openGradeVaultPage();
+    const { app, runtime, courseIds: [keptCourseId, deletedCourseId], lock, unlock, deleteCourse, nextFrame } = window.gradeVaultPage;
+    try {
+      app.gradesSubView = 'entry';
+      app.selectedCourseId = deletedCourseId;
+      await app.ensureGradeCourseLoaded(deletedCourseId);
+      await app.openCourseStudentsDialog(deletedCourseId);
+      app.gradesEntryDraft = { ...app.getGradesEntryDraft(deletedCourseId), title: 'Unfertige Leistung' };
+      app.markGradesEntryDraftDirty();
+      const locked = await lock();
+      await deleteCourse(deletedCourseId);
+      await unlock();
+      await nextFrame();
+      return {
+        locked,
+        selectedKeptCourse: app.selectedCourseId === keptCourseId,
+        oldDraftKept: app.gradesEntryDraft?.title === 'Unfertige Leistung',
+        draftDirty: app.gradesEntryDraftDirty,
+        dialogDraft: app.courseDialogDraft,
+        dialogOpen: app.refs.courseStudentsDialog.open,
+        unsaved: app.hasUnsavedDraft(),
+      };
+    } finally {
+      runtime.disposeGradeVaultSession();
+    }
+  });
+  assert.deepEqual(result, {
+    locked: true, selectedKeptCourse: true, oldDraftKept: false, draftDirty: false, dialogDraft: null, dialogOpen: false, unsaved: false,
+  });
+});
+
+test('automatic locking leaves the open course properties untouched', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { openGradeVaultPage } = await import('/tests/helpers/grade-vault-page.mjs');
+    await openGradeVaultPage();
+    const { app, runtime, courseIds: [courseId], lock, unlock } = window.gradeVaultPage;
+    try {
+      app.store.updateCourse(app.activeSchoolYear.id, courseId, 'Kurs A', '#336699', false, true);
+      app.openCourseDialog(courseId);
+      app.refs.courseDialogName.value = 'Kurs A neu';
+      const locked = await lock();
+      const commands = [];
+      app.executeWorkspaceCommand = async (_command, payload) => {
+        commands.push([payload.name, payload.hiddenInSidebar]);
+        return { ok: true };
+      };
+      app.persistExplicitDatabaseSave = async () => true;
+      await app.submitCourseDialog();
+      await unlock();
+      return { locked, commands, dialogOpen: app.refs.courseDialog.open, unsaved: app.hasUnsavedDraft() };
+    } finally {
+      runtime.disposeGradeVaultSession();
+    }
+  });
+  assert.deepEqual(result, { locked: true, commands: [['Kurs A neu', true]], dialogOpen: false, unsaved: false });
+});

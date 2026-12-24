@@ -5,11 +5,14 @@ import {
   assertFileSizeAtMost,
   assertJsonNestingAtMost,
   FILE_LIMITS,
+  readTextFileWithTimeout,
 } from '../../shared/file-guards.js';
-import { splitStudentCsvRows } from '../../shared/csv.js';
+import { parseCSV, readStudentNames } from '../../shared/csv.js';
+import { stripFileExtension } from '../../shared/file-io.js';
 import { findNextCourseGradeSeat } from './grade-picker-navigation.js';
 import {
   COURSE_SEATPLAN_ROOM_MAX_LENGTH,
+  remapCourseSeatPlan,
   resolveCourseSeatPlan,
 } from '../../shared/school-data/seatplan-transfer.js';
 
@@ -670,6 +673,8 @@ import {
           let pendingGradeRosterImportRequestId = '';
           let pendingCourseRosterRefresh = null;
           let courseRosterOutdated = false;
+          let incomingCourseContext = null;
+          let pendingCourseSwitchContext = null;
           let gradeRosterCourses = [];
           let gradeRosterCoursesState = 'idle';
           let gradeRosterCoursesOutdated = false;
@@ -1293,16 +1298,21 @@ import {
             if (hasUnsavedCourseSeatplanChanges()) {
               const choice = await chooseCourseSwitchAction();
               if (choice === 'save') {
-                state.pendingCourseSwitchCourseId = targetCourseId;
-                if (!requestCourseSeatplanSave()) {
-                  state.pendingCourseSwitchCourseId = 0;
-                  updateCourseSeatplanUi();
-                }
+                saveBeforeCourseSwitch(targetCourseId);
                 return;
               }
               if (choice !== 'discard') return;
             }
             startGradeRosterImport(targetCourseId);
+          }
+
+          function saveBeforeCourseSwitch(courseId, context = null) {
+            state.pendingCourseSwitchCourseId = courseId;
+            pendingCourseSwitchContext = context;
+            if (requestCourseSeatplanSave()) return;
+            state.pendingCourseSwitchCourseId = 0;
+            releaseShellChromeForUnusedGradeConfig(context);
+            updateCourseSeatplanUi();
           }
 
           function findGradeRosterCourse(courseId) {
@@ -1706,6 +1716,7 @@ import {
             if (!detail?.ok) {
               if (detail?.unlockRequired || detail?.unlockCancelled) {
                 closeGradeRosterImportMenu();
+                updateCourseSeatplanUi();
                 return;
               }
               const message = detail?.message || 'Namensliste konnte nicht importiert werden.';
@@ -1940,7 +1951,34 @@ import {
             );
           }
 
-          function applyCourseSeatplanContext(detail) {
+          async function receiveCourseSeatplanContext(detail) {
+            if (!Number(detail?.courseId || 0)) return;
+            const questionOpen = Boolean(incomingCourseContext);
+            incomingCourseContext = detail;
+            if (questionOpen) return;
+            const action = hasUnsavedCourseSeatplanChanges() ? await chooseUnsavedSeatplanAction(detail) : 'discard';
+            const context = incomingCourseContext;
+            const courseId = Number(context.courseId);
+            incomingCourseContext = null;
+            if (action === 'discard') applyCourseSeatplanContext(context);
+            else if (courseId === Number(state.courseContext?.courseId || 0)) applyCourseSeatplanContext(context, { keepWorkingPlan: true });
+            else if (action === 'save') saveBeforeCourseSwitch(courseId, context);
+            else releaseShellChromeForUnusedGradeConfig(context);
+          }
+
+          async function chooseUnsavedSeatplanAction(detail) {
+            if (Number(detail.courseId) !== Number(state.courseContext?.courseId || 0)) return chooseCourseSwitchAction();
+            const lessonPlan = resolveCourseSeatPlan(Array.isArray(detail.seatPlans) ? detail.seatPlans : [], Number(detail.lessonSlotId || 0));
+            if ((lessonPlan?.id || '') === state.selectedCourseSeatPlanId) return 'keep';
+            const discard = await confirmCourseSeatplanAction('Für diese Stunde ist ein anderer Sitzplan vorgesehen. Ungespeicherte Änderungen am angezeigten Sitzplan verwerfen?');
+            return discard ? 'discard' : 'keep';
+          }
+
+          function releaseShellChromeForUnusedGradeConfig(context) {
+            if (context?.gradeConfig && !isCourseGradeMode()) requestShellChromeCollapsed(false);
+          }
+
+          function applyCourseSeatplanContext(detail, { keepWorkingPlan = false } = {}) {
             if (!detail || typeof detail !== 'object') return;
             const courseId = Number(detail.courseId || 0);
             if (!courseId) return;
@@ -1968,7 +2006,7 @@ import {
               loadedAt: String(detail.requestedAt || new Date().toISOString()),
             };
             state.courseSeatPlans = Array.isArray(detail.seatPlans) ? detail.seatPlans : [];
-            state.selectedCourseSeatPlanId = getCourseSeatPlanForLesson()?.id || '';
+            if (!keepWorkingPlan) state.selectedCourseSeatPlanId = getCourseSeatPlanForLesson()?.id || '';
             state.showGradeStudentPortraits = detail.showGradeStudentPortraits === true;
             state.csvName = state.courseContext.courseName;
             state.pendingCourseSwitchCourseId = 0;
@@ -1980,7 +2018,11 @@ import {
             state.pendingCourseGradeSaveRequest = null;
             const wasCourseGradeMode = isCourseGradeMode();
             resetCourseGradeMode();
-            applyCoursePlanData(detail.plan && typeof detail.plan === 'object' ? detail.plan : null, state.courseContext.students);
+            if (keepWorkingPlan) {
+              applyRefreshedCourseRoster({ ...detail, contextToken, rosterToken });
+            } else {
+              applyCoursePlanData(detail.plan && typeof detail.plan === 'object' ? detail.plan : null, state.courseContext.students);
+            }
             if (gradeConfig && courseGradeConfigMatchesContext(gradeConfig, state.courseContext)) {
               adoptCourseGradeConfig({ ...gradeConfig });
               preserveCourseGradeModeOnSeatplanActivation = !seatplanTabWasActive;
@@ -1994,8 +2036,10 @@ import {
             }
             if ((wasCourseGradeMode || gradeConfig) && !isCourseGradeMode()) requestShellChromeCollapsed(false);
             updateCourseSeatplanUi();
-            setCourseSeatplanBaseline();
-            markPlanSavedAction();
+            if (!keepWorkingPlan) {
+              setCourseSeatplanBaseline();
+              markPlanSavedAction();
+            }
             refreshOutdatedCourseRoster();
           }
 
@@ -2263,10 +2307,12 @@ import {
               }
               state.pendingCourseSwitchCourseId = 0;
               updateCourseSeatplanUi();
-              if (targetCourseId) startGradeRosterImport(targetCourseId);
+              if (targetCourseId && pendingCourseSwitchContext) applyCourseSeatplanContext(pendingCourseSwitchContext);
+              else if (targetCourseId) startGradeRosterImport(targetCourseId);
               return;
             }
             state.pendingCourseSwitchCourseId = 0;
+            if (targetCourseId) releaseShellChromeForUnusedGradeConfig(pendingCourseSwitchContext);
             updateCourseSeatplanUi();
             showMessage(detail.message || 'Sitzplan konnte nicht im Notenmodul gespeichert werden.', 'error');
           }
@@ -4180,7 +4226,7 @@ import {
             }
             if (data.type === SEATPLAN_COURSE_CONTEXT_EVENT) {
               const detail = data.detail && typeof data.detail === 'object' ? data.detail : null;
-              applyCourseSeatplanContext(detail);
+              void receiveCourseSeatplanContext(detail);
               return;
             }
             if (data.type === GRADES_COURSE_SEATPLAN_SAVE_RESULT_EVENT) {
@@ -4856,24 +4902,6 @@ import {
             });
             state.seats = trimmedSeats;
           }
-          function sanitizePlanLabel(raw) {
-            if (raw === undefined || raw === null) return '';
-            const normalized = String(raw).trim();
-            if (!normalized) return '';
-            const stripped = normalized
-              .replace(/jahrgang\.?/gi, '')
-              .replace(/klasse\.?/gi, '')
-              .replace(/\s+/g, ' ')
-              .trim();
-            return stripped;
-          }
-          function extractPlanLabelFromRows(rows) {
-            if (!Array.isArray(rows) || rows.length < 2) return '';
-            const secondRow = rows[1];
-            if (!Array.isArray(secondRow) || !secondRow.length) return '';
-            return sanitizePlanLabel(secondRow[0]);
-          }
-
           function applyPerspectiveView() {
             const flipped = !!state.perspectiveFlipped;
             if (els.grid) {
@@ -4935,7 +4963,7 @@ import {
               activeSeats: activeIds,
               seats: seatSnapshot,
               mergedPairs,
-              students: state.students,
+              students: state.students.filter(Boolean).map(({ portrait, ...student }) => student),
               headers: state.headers,
               delim: state.delim,
               csvName: state.csvName || '',
@@ -5396,11 +5424,29 @@ import {
               state.lastDirectoryHandle = handle;
             }
             if (isCourseSeatplanMode()) {
-              applyCoursePlanData(data, getCourseSeatplanStudents());
-              updateCourseSeatplanUi();
+              applyPlanFileToCourse(data);
               return;
             }
             applyPlanData(data);
+          }
+
+          function applyPlanFileToCourse(data) {
+            const fileStudents = (Array.isArray(data?.students) ? data.students : []).filter(Boolean);
+            const courseStudents = getCourseSeatplanStudents();
+            const toNamedStudents = (students) => students.map(({ id, last, first }) => ({ id, lastName: last, firstName: first }));
+            const { plan, matchedCount, sourceSeatedCount } = remapCourseSeatPlan({
+              plan: { ...data, preferences: Object.fromEntries(fileStudents.map(student => [student.id, student])) },
+              sourceStudents: toNamedStudents(fileStudents),
+              targetStudents: toNamedStudents(courseStudents),
+            });
+            applyCoursePlanData({ ...plan, headers: state.headers, delim: state.delim }, courseStudents);
+            updateCourseSeatplanUi();
+            if (matchedCount < sourceSeatedCount) {
+              showMessage(
+                `${matchedCount} von ${sourceSeatedCount} Plätzen zugeordnet. Die übrigen Personen aus der Datei stehen nicht im Kurs.`,
+                'warn',
+              );
+            }
           }
 
           function dataTransferHasFiles(dt) {
@@ -5440,35 +5486,26 @@ import {
               return;
             }
             assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, 'CSV-Datei');
-            renderCsvStatus(file.name);
-            const text = await file.text();
-            let rows = parseCSV(text);
-            if (!rows.length) {
+            const { rows, delimiter } = parseCSV(await readTextFileWithTimeout(file));
+            const { headers, names, isBlank } = readStudentNames(rows);
+            if (isBlank) {
               showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' });
               return;
             }
-            const isSeparatorRow = (row) => {
-              if (!Array.isArray(row)) return false;
-              const normalized = row
-                .map(val => String(val ?? '').trim())
-                .join('')
-                .toLowerCase();
-              return /^sep\s*=/.test(normalized);
-            };
-            rows = rows.filter(row => !isSeparatorRow(row));
-            if (!rows.length) {
-              showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' });
-              return;
-            }
-            state.csvName = extractPlanLabelFromRows(rows) || '';
-            const { headers, layoutRow, dataRows } = splitStudentCsvRows(rows);
-            if (!layoutRow.length) {
-              showMessage('Nur leere Zeilen gefunden.', 'warn', { presentation: 'toast' });
-              return;
-            }
+            state.csvName = stripFileExtension(file.name);
+            updateCsvStatusDisplay();
+            state.delim = delimiter;
             state.headers = headers;
             state.performanceFlairCount = 4;
-            state.students = readStudents(dataRows, layoutRow);
+            state.students = names.map(({ first, last }, index) => ({
+              id: String(index + 1).padStart(2, '0'),
+              first,
+              last,
+              performanceFlair: '',
+              buddies: [],
+              foes: [],
+              prefersAlone: false,
+            }));
             state.seats = {};
             state.conditions.teacherDistances = {};
             state.conditions.genderMode = DEFAULT_GENDER_MODE;
@@ -5757,72 +5794,23 @@ import {
           }
 
           function minimizeGridToActiveBounds() {
-            if (!state.activeSeats.size) {
+            const coordinates = [...state.activeSeats].map(getSeatCoordinates).filter(Boolean);
+            if (!coordinates.length) {
               showMessage('Keine aktiven Sitzplätze zum Minimieren.', 'warn', { presentation: 'toast' });
               return;
             }
-            const coords = [];
-            state.activeSeats.forEach(id => {
-              const [rStr, cStr] = id.split('-');
-              const r = parseInt(rStr, 10);
-              const c = parseInt(cStr, 10);
-              if (Number.isFinite(r) && Number.isFinite(c)) {
-                coords.push({ id, r, c });
-              }
+            const rows = coordinates.map(({ row }) => row);
+            const cols = coordinates.map(({ column }) => column);
+            const firstRow = Math.min(...rows);
+            const firstCol = Math.min(...cols);
+            applyGridDimensions(Math.max(...rows) - firstRow + 1, Math.max(...cols) - firstCol + 1, {
+              rowOffset: 1 - firstRow,
+              colOffset: 1 - firstCol,
+              removedRows: new Set(),
+              removedCols: new Set(),
             });
-            if (!coords.length) {
-              showMessage('Keine gültigen Sitzplatzkoordinaten gefunden.', 'warn', { presentation: 'toast' });
-              return;
-            }
-            let minRow = Infinity;
-            let maxRow = -Infinity;
-            let minCol = Infinity;
-            let maxCol = -Infinity;
-            coords.forEach(({ r, c }) => {
-              if (r < minRow) minRow = r;
-              if (r > maxRow) maxRow = r;
-              if (c < minCol) minCol = c;
-              if (c > maxCol) maxCol = c;
-            });
-            const newRows = Math.max(1, maxRow - minRow + 1);
-            const newCols = Math.max(1, maxCol - minCol + 1);
-            const rowShift = minRow - 1;
-            const colShift = minCol - 1;
-            const remapId = (id) => {
-              if (typeof id !== 'string') return null;
-              const [rStr, cStr] = id.split('-');
-              const r = parseInt(rStr, 10);
-              const c = parseInt(cStr, 10);
-              if (!Number.isFinite(r) || !Number.isFinite(c)) return null;
-              if (r < minRow || r > maxRow || c < minCol || c > maxCol) return null;
-              const newR = r - rowShift;
-              const newC = c - colShift;
-              if (newR < 1 || newC < 1) return null;
-              return seatId(newR, newC);
-            };
-            const remapSet = (set) => {
-              const next = new Set();
-              set.forEach(id => {
-                const remapped = remapId(id);
-                if (remapped) next.add(remapped);
-              });
-              return next;
-            };
-            const remappedSeats = {};
-            Object.entries(state.seats).forEach(([id, val]) => {
-              const remapped = remapId(id);
-              if (remapped) remappedSeats[remapped] = val ?? null;
-            });
-            state.gridRows = clampGridDimension(newRows);
-            state.gridCols = clampGridDimension(newCols);
-            state.activeSeats = remapSet(state.activeSeats);
-            state.seats = remappedSeats;
-            state.dragSourceSeat = null;
-            state.dragPayloadType = null;
             if (els.gridDialogRows) els.gridDialogRows.value = state.gridRows;
             if (els.gridDialogCols) els.gridDialogCols.value = state.gridCols;
-            buildGrid();
-            refreshUnseated();
           }
 
           function gridDialogInputForEdge(edge) {
@@ -8464,140 +8452,6 @@ import {
             return ghost;
           }
 
-          function detectDelimiter(s) {
-            const candidates = [';', ',', '\t'];
-            const lines = String(s || '')
-              .split(/\r?\n/)
-              .map(line => String(line || ''))
-              .filter(line => line.trim() && !/^sep\s*=/.test(line.trim().toLowerCase()))
-              .slice(0, 8);
-            let best = ';';
-            let bestScore = -1;
-            candidates.forEach((candidate) => {
-              const pattern = candidate === '\t' ? /\t/g : new RegExp(`\\${candidate}`, 'g');
-              const score = lines.reduce((sum, line) => sum + ((line.match(pattern) || []).length), 0);
-              if (score > bestScore) {
-                best = candidate;
-                bestScore = score;
-              }
-            });
-            return best;
-          }
-          function parseCSV(text) {
-            const delim = detectDelimiter(text); state.delim = delim;
-            const maxRows = FILE_LIMITS.CSV_MAX_ROWS;
-            const maxColumns = FILE_LIMITS.CSV_MAX_COLUMNS;
-            const maxCellChars = FILE_LIMITS.CSV_MAX_CELL_CHARS;
-            const rows = [];
-            let i = 0, cur = '', inQ = false; const out = [];
-            const push = () => {
-              if (cur.length > maxCellChars) throw new Error(`CSV-Zelle ist zu lang: maximal ${maxCellChars} Zeichen.`);
-              if (out.length >= maxColumns) throw new Error(`CSV enthält zu viele Spalten: maximal ${maxColumns}.`);
-              out.push(cur);
-              cur = '';
-            };
-            const flush = () => {
-              if (rows.length >= maxRows) throw new Error(`CSV enthält zu viele Zeilen: maximal ${maxRows}.`);
-              rows.push(out.slice());
-              out.length = 0;
-            };
-            while (i < text.length) {
-              const ch = text[i++];
-              if (ch === '"') {
-                if (inQ && text[i] == '"') { cur += '"'; i++; }
-                else inQ = !inQ;
-              } else if (ch === delim && !inQ) { push(); }
-              else if ((ch === '\n') && !inQ) { push(); flush(); }
-              else if ((ch === '\r') && !inQ) { }
-              else {
-                cur += ch;
-                if (cur.length > maxCellChars) throw new Error(`CSV-Zelle ist zu lang: maximal ${maxCellChars} Zeichen.`);
-              }
-            }
-            if (cur.length > 0 || out.length > 0) { push(); flush(); }
-            return rows;
-          }
-
-          function normalizeCsvCell(value) {
-            return String(value ?? '')
-              .replace(/\uFEFF/g, '')
-              .trim();
-          }
-
-          function normalizeCsvHeader(value) {
-            return normalizeCsvCell(value).toLocaleLowerCase('de');
-          }
-
-          function splitCombinedStudentName(value) {
-            const combined = normalizeCsvCell(value);
-            if (!combined) return { first: '', last: '' };
-            if (combined.includes(',')) {
-              const [last, first] = combined.split(',');
-              return {
-                first: normalizeCsvCell(first),
-                last: normalizeCsvCell(last),
-              };
-            }
-            const parts = combined.split(/\s+/).filter(Boolean);
-            return {
-              first: normalizeCsvCell(parts.shift() || ''),
-              last: normalizeCsvCell(parts.join(' ')),
-            };
-          }
-
-          function resolveStudentColumnIndexes(headers, rows) {
-            const normalizedHeaders = Array.isArray(headers) ? headers.map(normalizeCsvHeader) : [];
-            const findIndex = aliases => normalizedHeaders.findIndex(cell => aliases.includes(cell));
-            const lastIndex = findIndex(['nachname', 'name', 'surname', 'last', 'lastname', 'familienname']);
-            const firstIndex = findIndex(['vorname', 'firstname', 'first', 'givenname', 'rufname']);
-            const combinedIndex = findIndex(['schüler', 'schueler', 'schülername', 'schuelername', 'student', 'lernende', 'lernender']);
-            if (lastIndex >= 0 || firstIndex >= 0 || combinedIndex >= 0) {
-              return { lastIndex, firstIndex, combinedIndex };
-            }
-            const sampleRow = Array.isArray(rows)
-              ? rows.find(row => Array.isArray(row) && row.some(cell => normalizeCsvCell(cell)))
-              : null;
-            const fallbackOffset = /^(\d+\.?)?$/.test(normalizedHeaders[0] ?? '') && normalizedHeaders.length >= 3 ? 1 : 0;
-            if (sampleRow && sampleRow.length >= fallbackOffset + 2) {
-              return { lastIndex: fallbackOffset, firstIndex: fallbackOffset + 1, combinedIndex: -1 };
-            }
-            if (sampleRow && sampleRow.length >= 3) {
-              return { lastIndex: 1, firstIndex: 2, combinedIndex: -1 };
-            }
-            return { lastIndex: 0, firstIndex: 1, combinedIndex: -1 };
-          }
-
-          function readStudents(rows, headers = []) {
-            const { lastIndex, firstIndex, combinedIndex } = resolveStudentColumnIndexes(headers, rows);
-            const students = [];
-            for (const r of rows) {
-              let first = '';
-              let last = '';
-              if (lastIndex >= 0 || firstIndex >= 0) {
-                last = normalizeCsvCell(r?.[lastIndex] || '');
-                first = normalizeCsvCell(r?.[firstIndex] || '');
-              }
-              if ((!last && !first) && combinedIndex >= 0) {
-                const parsed = splitCombinedStudentName(r?.[combinedIndex] || '');
-                first = parsed.first;
-                last = parsed.last;
-              }
-              if (last || first) {
-                const id = String(students.length + 1).padStart(2, '0');
-                students.push({
-                  id,
-                  first,
-                  last,
-                  performanceFlair: '',
-                  buddies: [],
-                  foes: [],
-                  prefersAlone: false
-                });
-              }
-            }
-            return students;
-          }
-
           function buildPreferenceIndex(studentById) {
             const buddySetById = new Map();
             const foeSetById = new Map();
@@ -9775,6 +9629,7 @@ import {
             if (mutableSeats.length < 2) {
               return { map: current, bestCost: currentCost, swaps: 0, rounds: 0, timeLimitHit: false, elapsedMs: 0 };
             }
+            const movableStudentIds = new Set(mutableSeats.map(id => current.get(id)).filter(Boolean));
 
             const maxRounds = Number.isInteger(options.maxRounds) ? Math.max(1, options.maxRounds) : 4;
             const maxStudents = Number.isInteger(options.maxStudents) ? Math.max(1, options.maxStudents) : Math.min(5, Math.ceil(mutableSeats.length / 3));
@@ -9789,6 +9644,7 @@ import {
 
               const scoreMap = computeIndividualScoresForMap(current, activeIds, studentById, mergedPairs, conflictCache);
               const worst = Array.from(scoreMap.entries())
+                .filter(([sid]) => movableStudentIds.has(sid))
                 .sort((a, b) => (b[1] || 0) - (a[1] || 0))
                 .slice(0, maxStudents)
                 .map(([sid]) => sid);
@@ -9858,6 +9714,8 @@ import {
             } catch (err) {
               console.error(err);
               showMessage(err?.message || 'Namensliste konnte nicht geladen werden.', 'error');
+            } finally {
+              els.file.value = '';
             }
           });
 
@@ -10302,6 +10160,10 @@ import {
             const seatSorter = (a, b) => { const [ar, ac] = a.split('-').map(Number); const [br, bc] = b.split('-').map(Number); return ar === br ? ac - bc : ar - br; };
             const activeIds = Array.from(state.activeSeats).sort(seatSorter);
             if (!activeIds.length) { showMessage('Bitte zuerst Plätze aktivieren.', 'warn', { presentation: 'toast' }); return; }
+            if (activeIds.every(id => state.seats[id])) {
+              showMessage('Keine freien aktiven Plätze verfügbar.', 'warn', { presentation: 'toast' });
+              return;
+            }
             const hadAssignments = Object.values(state.seats).some(sid => sid && sid !== 'TEACHER');
             if (hadAssignments) {
               showMessage('Beachte, dass das Vorschlagstool nur die Lernenden betrachtet, die noch keinem Sitzplatz im Raster zugewiesen wurden (nutze ggf. "Belegung zurücksetzen").', 'info');
@@ -10332,15 +10194,7 @@ import {
                 );
                 const fixedStudentIds = new Set([...fixedSeats].map(id => state.seats[id]).filter(Boolean));
 
-                let targetSeatsArr = activeIds.filter(id => id !== teacherSeatId && !fixedSeats.has(id));
-                let availableSet = new Set(targetSeatsArr);
-                if (!availableSet.size) {
-                  if (fixedSeats.size) {
-                    const freed = activeIds.filter(id => id !== teacherSeatId);
-                    availableSet = new Set(freed);
-                    fixedSeats.clear();
-                  } else { showMessage('Keine freien aktiven Plätze verfügbar.', 'warn', { presentation: 'toast' }); return; }
-                }
+                const availableSet = new Set(activeIds.filter(id => id !== teacherSeatId && !fixedSeats.has(id)));
 
                 const studentById = new Map(state.students.map(s => [s.id, s]));
                 const mergedPairs = state.mergedPairs || new Set();

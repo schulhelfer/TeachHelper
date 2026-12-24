@@ -11,7 +11,13 @@ import {
   normalizeGradeTestTasks
 } from "../../shared/school-data/grade-test-tasks.js";
 import { applyFeedbackDialog } from "../../shared/feedback-dialog.js";
-import { GRADE_STUDENT_CLASS_FLAIRS, normalizeGradeClassFlair, normalizeGradeTestDisplaySystem } from "../../shared/school-data/grades.js";
+import {
+  calculateWeightedGrade,
+  combineGradePeriods,
+  GRADE_STUDENT_CLASS_FLAIRS,
+  normalizeGradeClassFlair,
+  normalizeGradeTestDisplaySystem
+} from "../../shared/school-data/grades.js";
 import { createRosterOcrDialog, markAdjustedField } from "./roster-ocr-dialog.js";
 import {
   createDocxFromPreparedTemplate,
@@ -47,7 +53,7 @@ import {
   parseGradeBeValue,
   parseGradeValue
 } from "./grade-calculations.js";
-import { decodeGradeBe2Csv, parseGradeBe2Csv } from "./be2-csv.js";
+import { parseGradeBe2Csv } from "./be2-csv.js";
 import { installAppTooltips } from "../../shared/app-tooltips.js";
 import { installSuggestionInputs } from "../../shared/suggestion-input.js";
 import { createMessageApi } from "../../shared/messages.js";
@@ -75,9 +81,11 @@ import {
   FILE_TIMEOUTS,
   fitCanvasSize,
   readFileArrayBufferWithTimeout,
+  readTextFileWithTimeout,
   validateDocxTemplateFile,
   withTimeout
 } from "../../shared/file-guards.js";
+import { parseCSV, readStudentNames } from "../../shared/csv.js";
 import { isCsvFile } from "../../shared/file-io.js";
 import {
   COURSE_GRADE_LEVELS,
@@ -161,11 +169,7 @@ async function readValidatedDocxTemplateFile(file) {
 
 async function readValidatedLatexFileText(file) {
   assertFileSizeAtMost(file, FILE_LIMITS.LATEX_BYTES, "Die LaTeX-Datei");
-  return withTimeout(
-    () => file.text(),
-    FILE_TIMEOUTS.READ_MS,
-    "LaTeX-Datei konnte nicht rechtzeitig gelesen werden."
-  );
+  return readTextFileWithTimeout(file, { timeoutMessage: "LaTeX-Datei konnte nicht rechtzeitig gelesen werden." });
 }
 
 const HOURS_PER_DAY_DEFAULT = 8;
@@ -713,28 +717,25 @@ function normalizeGradeInteger(value, fallback = 1) {
   return Math.max(1, Math.round(normalizeGradeNumber(value, fallback)));
 }
 
+const GRADE_ASSESSMENT_DATE_TITLE_PATTERNS = [
+  /^(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{2}|\d{4})?$/,
+  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/
+];
+
 function formatGradeAssessmentDisplayTitle(title) {
   const text = normalizeGradeTextPart(title);
-  if (!text) {
-    return "";
+  const match = GRADE_ASSESSMENT_DATE_TITLE_PATTERNS
+    .map((pattern) => text.match(pattern))
+    .find(Boolean);
+  if (!match) {
+    return text;
   }
-  const dottedDateMatch = text.match(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/);
-  if (dottedDateMatch) {
-    const day = String(Number(dottedDateMatch[1]) || 0).padStart(2, "0");
-    const month = String(Number(dottedDateMatch[2]) || 0).padStart(2, "0");
-    if (day !== "00" && month !== "00") {
-      return `${day}.${month}.`;
-    }
-  }
-  const isoDateMatch = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
-  if (isoDateMatch) {
-    const day = String(Number(isoDateMatch[3]) || 0).padStart(2, "0");
-    const month = String(Number(isoDateMatch[2]) || 0).padStart(2, "0");
-    if (day !== "00" && month !== "00") {
-      return `${day}.${month}.`;
-    }
-  }
-  return text;
+  const day = match.groups.day.padStart(2, "0");
+  const month = match.groups.month.padStart(2, "0");
+  const year = (match.groups.year || "2000").padStart(4, "20");
+  const isoDate = `${year}-${month}-${day}`;
+  const date = parseIsoDate(isoDate);
+  return date && toIsoDate(date) === isoDate ? `${day}.${month}.` : text;
 }
 
 function createGradeAssessmentDisplayTitle(title) {
@@ -1138,13 +1139,22 @@ function splitGradeTestItemBeSuffix(text) {
   return value > 0 ? { text: text.slice(0, suffix.index).replace(/[\s~]+$/u, ""), maxBe: value } : { text, maxBe: null };
 }
 
+function createGradeTestItemImportSimilarKey(listIndex, itemIndex, title) {
+  const letters = title.replace(/[^\p{L}\p{N}]+/gu, "");
+  return letters ? `${listIndex}:${itemIndex}:${letters}` : "";
+}
+
 function getGradeTestItemImportSource(importKey) {
   try {
     const key = JSON.parse(importKey);
     if (Array.isArray(key) && typeof key[2] === "string") {
       const [listIndex, itemIndex, title] = key;
       const sourceTitle = splitGradeTestItemBeSuffix(title).text || `Item ${itemIndex + 1}`;
-      return { title, key: JSON.stringify([listIndex, itemIndex, sourceTitle]) };
+      return {
+        title,
+        key: JSON.stringify([listIndex, itemIndex, sourceTitle]),
+        similarKey: createGradeTestItemImportSimilarKey(listIndex, itemIndex, sourceTitle)
+      };
     }
   } catch {
     return { title: null, key: importKey };
@@ -1579,7 +1589,7 @@ function formatGradeTestPercentDisplay(ratioState = null) {
   const rawPercent = Number.isFinite(Number(ratioState?.ratio))
     ? Number(ratioState.ratio) * 100
     : Number(ratioState?.percent || 0);
-  const percent = Math.floor(clamp(rawPercent, 0, 100));
+  const percent = Math.floor(clamp(rawPercent + 0.0000001, 0, 100));
   return `${percent}%`;
 }
 
@@ -1628,10 +1638,9 @@ function calculateGradeTestAfbShares(tasks = [], courseLevel = "") {
       }
       return sum + maxBe;
     }, 0);
-  const normalizedTotal = Math.round(totalMaxBe * 2) / 2;
   const baseRows = ["I", "II", "III"].map((afb) => {
-    const be = Math.round(Number(totals[afb] || 0) * 2) / 2;
-    const ratio = normalizedTotal > 0 ? be / normalizedTotal : 0;
+    const be = totals[afb];
+    const ratio = totalMaxBe > 0 ? be / totalMaxBe : 0;
     return {
       afb,
       be,
@@ -1685,7 +1694,7 @@ function calculateGradeTestAfbShares(tasks = [], courseLevel = "") {
     };
   });
   return {
-    totalBe: normalizedTotal,
+    totalBe: totalMaxBe,
     rows,
     rules,
     ok: rules.every((rule) => rule.ok)
@@ -2291,7 +2300,10 @@ function formatGradeTooltipDecimal(value) {
     return "—";
   }
   const numeric = clamp(Number(value) || 0, 0, 15);
-  return numeric.toFixed(1).replace(".", ",");
+  const shortened = Math.round(numeric * 10) / 10;
+  const contradictsDisplayedGrade = getRoundedGradeDisplayValue(shortened) !== getRoundedGradeDisplayValue(numeric);
+  const precise = Math.floor(numeric * 100 + 0.0000001) / 100;
+  return (contradictsDisplayedGrade ? precise.toFixed(2) : shortened.toFixed(1)).replace(".", ",");
 }
 
 function normalizeGradeStudentPortrait(value) {
@@ -2961,6 +2973,7 @@ class GradesApp {
     this.gradeTaskCompetenceDialogSelectedIds = new Set();
     this.gradeTaskCompetenceDialogSyncedSelectedIds = new Set();
     this.gradeTaskCompetenceDialogRenderFrame = 0;
+    this.gradeDeficitFollowUpContent = null;
     this.gradeAccommodationDialogDraft = null;
     this.gradeExpectationHorizonCommentDialogState = null;
     this.gradeBe2ImportSession = null;
@@ -3658,15 +3671,16 @@ class GradesApp {
       })),
       titles: [...this.refs[key].querySelectorAll('h1, h2, h3')].map((node) => node.textContent),
     }));
-    if (!this.gradesEntryDraft && !this.courseDialogDraft && !this.gradeAccommodationDialogDraft && !dialogs.length) return null;
+    const courseDialogDraft = this.refs.courseDialog?.open ? null : this.courseDialogDraft;
+    if (!this.gradesEntryDraft && !courseDialogDraft && !this.gradeAccommodationDialogDraft && !dialogs.length) return null;
     const accommodation = this.gradeAccommodationDialogDraft
       ? { ...this.gradeAccommodationDialogDraft, ui: new Map() } : null;
     return structuredClone({
-      dirty: Boolean(this.gradesEntryDraftDirty || this.courseDialogDraft || accommodation || dialogs.some((dialog) => dialog.open)),
+      dirty: Boolean(this.gradesEntryDraftDirty || courseDialogDraft || accommodation || dialogs.some((dialog) => dialog.open)),
       gradesEntryDraft: this.gradesEntryDraft,
       gradesEntryDraftDirty: this.gradesEntryDraftDirty,
       gradesEntryEditSnapshot: this.gradesEntryEditSnapshot,
-      courseDialogDraft: this.courseDialogDraft,
+      courseDialogDraft,
       courseDialogRosterImportedCourseIds: this.courseDialogRosterImportedCourseIds,
       gradeAccommodationDialogDraft: accommodation,
       gradeExpectationHorizonCommentDialogState: this.gradeExpectationHorizonCommentDialogState,
@@ -3674,6 +3688,12 @@ class GradesApp {
       selectedCourseId: this.selectedCourseId,
       gradesSubView: this.gradesSubView,
       dialogs,
+      competenceExpectationsDialogRows: this.getCompetenceExpectationsDialogRows(),
+      gradeTaskCompetenceDialog: {
+        taskId: this.gradeTaskCompetenceDialogTaskId,
+        competenceExpectationIds: [...this.gradeTaskCompetenceDialogSelectedIds],
+      },
+      gradeDeficitFollowUpContent: this.gradeDeficitFollowUpContent,
       ocrDraft: this.courseOcrDialog?.captureDraft?.() || null,
       gradesTutorialSnapshot: this.gradesTutorialPresentation?.snapshot || null,
     });
@@ -3712,8 +3732,11 @@ class GradesApp {
     this.hideGradePrivacyOverlay();
     this.hideContextMenu();
     this.closeGradesEntryAnalysisDialogs();
+    this.closeGradeTaskCompetenceDialog();
+    this.invalidateGradeTaskCompetenceDialogOptionsCache();
+    this.closeGradeDeficitFollowUpDialog();
     this.discardGradesEntryEditSession();
-    this.courseDialogDraft = null;
+    if (!this.refs.courseDialog?.open) this.courseDialogDraft = null;
     this.gradeAccommodationDialogDraft = null;
     this.gradeExpectationHorizonCommentDialogState = null;
     this.courseDialogRosterImportCourses = [];
@@ -3738,26 +3761,28 @@ class GradesApp {
     }
     for (const key of [
       'gradesTable', 'gradesEntryContent', 'courseDialogStudentsList', 'courseDialogStructureList',
-      'gradeAccommodationList', 'gradeDeficitFollowUpList', 'gradeSimulationResult',
+      'gradeAccommodationList', 'gradeDeficitFollowUpSummary', 'gradeDeficitFollowUpList', 'gradeSimulationResult',
       'competenceExpectationsList', 'gradeTaskCompetenceList', 'courseGroupPhotoSelectionList', 'courseGroupPhotoStage',
     ]) this.refs[key]?.replaceChildren();
   }
 
   restoreVaultSession(state) {
-    if (!state) return;
+    if (!state || (state.selectedCourseId && !this.store.getCourse(state.selectedCourseId))) return;
     state = structuredClone(state);
     for (const key of [
-      'gradesEntryDraft', 'gradesEntryDraftDirty', 'gradesEntryEditSnapshot', 'courseDialogDraft',
+      'gradesEntryDraft', 'gradesEntryDraftDirty', 'gradesEntryEditSnapshot',
       'courseDialogRosterImportedCourseIds', 'gradeAccommodationDialogDraft',
       'gradeExpectationHorizonCommentDialogState', 'selectedGradesEntryAssessmentId',
       'selectedCourseId', 'gradesSubView',
     ]) this[key] = state[key];
     this.gradeVaultSession.loadedGradeCourseId = this.selectedCourseId;
-    if (this.courseDialogDraft) {
+    if (state.courseDialogDraft) {
+      this.courseDialogDraft = state.courseDialogDraft;
       this.renderCourseDialogStudents();
       this.renderCourseDialogStructure();
     }
     if (this.gradeAccommodationDialogDraft) this.renderGradeAccommodationDialog();
+    this.restoreVaultSessionDialogLists(state);
     for (const { key, controls, titles, open } of state.dialogs) {
       const dialog = this.refs[key];
       if (!dialog) continue;
@@ -3771,10 +3796,25 @@ class GradesApp {
       dialog.querySelectorAll('h1, h2, h3').forEach((node, index) => { node.textContent = titles[index] || ''; });
       if (open) this.openDialog(dialog);
     }
+    if (this.refs.gradeSimulationDialog?.open) this.renderGradeSimulationResults();
     if (state.gradesTutorialSnapshot) this.gradesTutorialPresentation = { snapshot: state.gradesTutorialSnapshot, dialogs: new Set() };
-    if (state.ocrDraft && this.courseDialogDraft) {
+    if (state.ocrDraft && state.courseDialogDraft) {
       this.openCourseOcrDialog();
       this.courseOcrDialog.restoreDraft(state.ocrDraft);
+    }
+  }
+
+  restoreVaultSessionDialogLists({ dialogs, competenceExpectationsDialogRows, gradeTaskCompetenceDialog, gradeDeficitFollowUpContent }) {
+    const openDialogs = new Set(dialogs.filter(({ open }) => open).map(({ key }) => key));
+    if (openDialogs.has('competenceExpectationsDialog')) {
+      this.renderCompetenceExpectationsDialogRows(competenceExpectationsDialogRows);
+    }
+    if (openDialogs.has('gradeTaskCompetenceDialog')) {
+      this.gradeTaskCompetenceDialogTaskId = gradeTaskCompetenceDialog.taskId;
+      this.renderGradeTaskCompetenceDialogSelection(gradeTaskCompetenceDialog);
+    }
+    if (openDialogs.has('gradeDeficitFollowUpDialog')) {
+      this.renderGradeDeficitFollowUpDialog(gradeDeficitFollowUpContent);
     }
   }
 
@@ -5114,9 +5154,13 @@ class GradesApp {
       }
     } else if (["seatplan-grade-config", "seatplan-grade-save", "seatplan-save", "picker-config-save"].includes(continuation?.type)) {
       const detail = continuation.detail && typeof continuation.detail === "object" ? continuation.detail : {};
+      const contextToken = String(detail.contextToken || "");
       const result = {
         requestId: String(detail.requestId || ""),
         courseId: Number(detail.courseId || 0),
+        contextToken,
+        requestContextToken: contextToken,
+        rosterToken: String(detail.rosterToken || ""),
         ok: false,
         code: "USER_CANCELLED",
         unlockCancelled: true,
@@ -5586,6 +5630,7 @@ class GradesApp {
         settings
       }, { baseRevision: this.settingsDraftRevision });
       if (!result?.ok) {
+        if (result?.code === "STALE_STATE") this.settingsDraftRevision = this.workspaceRevision;
         await this.showInfoMessage(result?.message || "Auto-Lock-Einstellungen konnten nicht gespeichert werden.", "Hinweis", { variant: "error" });
         return false;
       }
@@ -6106,6 +6151,7 @@ class GradesApp {
         destructive: true
       }, { baseRevision: this.settingsDraftRevision });
       if (!deletion?.ok) {
+        if (deletion?.code === "STALE_STATE") this.settingsDraftRevision = this.workspaceRevision;
         await this.showInfoMessage(deletion?.message || "Die Vorkommnisse konnten nicht gelöscht werden.", "Hinweis", { variant: "error" });
         return false;
       }
@@ -6115,11 +6161,13 @@ class GradesApp {
       settings: cloneJsonValue(draft, {})
     }, { baseRevision: this.settingsDraftRevision });
     if (!result?.ok) {
-      await this.showInfoMessage(result?.code === "STALE_STATE"
-        ? "Die Einstellungen wurden zwischenzeitlich geändert. Bitte prüfe sie erneut."
+      const isStale = result?.code === "STALE_STATE";
+      if (isStale) this.settingsDraftRevision = this.workspaceRevision;
+      await this.showInfoMessage(isStale
+        ? "Der Datenstand wurde zwischenzeitlich geändert. Dein Entwurf blieb erhalten; bitte prüfe ihn und speichere erneut."
         : (result?.message || "Einstellungen konnten nicht gespeichert werden."),
         "Hinweis",
-        { variant: result?.code === "STALE_STATE" ? "warn" : "error" }
+        { variant: isStale ? "warn" : "error" }
       );
       return false;
     }
@@ -7881,17 +7929,16 @@ class GradesApp {
   }
 
   getGroupPhotoRemainingStudents() {
-    const state = this.groupPhotoExtractionState;
-    const assigned = new Set(
-      (state?.selections || [])
-        .filter((item) => Number(item.studentId || 0) > 0)
-        .map((item) => Number(item.studentId))
-    );
-    return (this.courseDialogDraft?.students || []).filter((student) => {
-      const id = Number(student?.id || 0);
-      if (!id || assigned.has(id)) return false;
-      return !student.portrait;
-    });
+    const assigned = new Set((this.groupPhotoExtractionState?.selections || []).map((item) => item.student));
+    return (this.courseDialogDraft?.students || []).filter((student) => (
+      !student.portrait
+      && !assigned.has(student)
+      && Boolean(Number(student.id || 0) || buildGradeStudentDisplayName(student.lastName, student.firstName))
+    ));
+  }
+
+  getGroupPhotoPillStudent(pill) {
+    return this.courseDialogDraft?.students[Number(pill.dataset.groupPhotoStudentPill)] || null;
   }
 
   getGroupPhotoImageElement() {
@@ -7953,22 +8000,20 @@ class GradesApp {
   }
 
   getGroupPhotoFirstUnassignedSelection() {
-    return this.groupPhotoExtractionState?.selections.find((item) => !Number(item.studentId || 0)) || null;
+    return this.groupPhotoExtractionState?.selections.find((item) => !item.student) || null;
   }
 
-  assignGroupPhotoStudentToSelection(selectionId, studentId) {
+  assignGroupPhotoStudentToSelection(selectionId, student) {
     const selection = this.getGroupPhotoSelection(selectionId);
-    const id = Number(studentId || 0);
-    if (!selection || !id) return;
-    selection.studentId = id;
+    if (!selection || !student) return;
+    selection.student = student;
     this.groupPhotoExtractionState.selectedId = selection.id;
     this.renderGroupPhotoExtractionDialog();
   }
 
-  createGroupPhotoSelectionForStudent(studentId, point) {
+  createGroupPhotoSelectionForStudent(student, point) {
     const state = this.groupPhotoExtractionState;
-    const id = Number(studentId || 0);
-    if (!state?.image || !id || !point) return;
+    if (!state?.image || !student || !point) return;
     const naturalWidth = state.image.naturalWidth;
     const naturalHeight = state.image.naturalHeight;
     const size = Math.min(this.getGroupPhotoDefaultSelectionSize(), naturalWidth, naturalHeight);
@@ -7979,7 +8024,7 @@ class GradesApp {
       x: clamp(point.x - size / 2, 0, naturalWidth - size),
       y: clamp(point.y - size / 2, 0, naturalHeight - size),
       size,
-      studentId: id
+      student
     });
     state.selectedId = selectionId;
     this.renderGroupPhotoExtractionDialog();
@@ -8021,8 +8066,7 @@ class GradesApp {
         circle.style.top = `${(selection.y / state.image.naturalHeight) * 100}%`;
         circle.style.width = `${(selection.size / state.image.naturalWidth) * 100}%`;
         circle.style.height = `${(selection.size / state.image.naturalHeight) * 100}%`;
-        const student = this.courseDialogDraft?.students.find((item) => Number(item?.id || 0) === Number(selection.studentId || 0));
-        const name = student ? this.getGroupPhotoStudentLabel(student) : "";
+        const name = selection.student ? this.getGroupPhotoStudentLabel(selection.student) : "";
         circle.setAttribute("aria-label", name ? `Markierung für ${name}` : "Leere Markierung");
         const label = document.createElement("button");
         label.type = "button";
@@ -8059,7 +8103,7 @@ class GradesApp {
           const pill = document.createElement("button");
           pill.type = "button";
           pill.className = "course-group-photo-student-pill";
-          pill.dataset.groupPhotoStudentPill = String(student.id);
+          pill.dataset.groupPhotoStudentPill = String(this.courseDialogDraft.students.indexOf(student));
           pill.textContent = name;
           pill.disabled = !state.image;
           pill.setAttribute("aria-label", state.image
@@ -8159,7 +8203,7 @@ class GradesApp {
     if (!pill || !this.groupPhotoExtractionState?.image) return;
     this.groupPhotoPillDragMoved = false;
     this.groupPhotoPillDrag = {
-      studentId: Number(pill.dataset.groupPhotoStudentPill || 0),
+      student: this.getGroupPhotoPillStudent(pill),
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
@@ -8197,8 +8241,8 @@ class GradesApp {
       ? this.getGroupPhotoPointerPosition(event)
       : null;
     const target = this.getGroupPhotoSelectionAtPoint(point);
-    if (target) this.assignGroupPhotoStudentToSelection(target.id, drag.studentId);
-    else if (point) this.createGroupPhotoSelectionForStudent(drag.studentId, point);
+    if (target) this.assignGroupPhotoStudentToSelection(target.id, drag.student);
+    else if (point) this.createGroupPhotoSelectionForStudent(drag.student, point);
     else this.renderGroupPhotoDropPreview();
   }
 
@@ -8208,10 +8252,10 @@ class GradesApp {
     const draggedAway = this.groupPhotoPillDragMoved === true && event.detail > 0;
     this.groupPhotoPillDragMoved = false;
     if (draggedAway || !this.groupPhotoExtractionState?.image) return;
-    const studentId = Number(pill.dataset.groupPhotoStudentPill || 0);
+    const student = this.getGroupPhotoPillStudent(pill);
     const pending = this.getGroupPhotoFirstUnassignedSelection();
-    if (pending) this.assignGroupPhotoStudentToSelection(pending.id, studentId);
-    else this.createGroupPhotoSelectionForStudent(studentId, this.getGroupPhotoVisibleCenterPoint());
+    if (pending) this.assignGroupPhotoStudentToSelection(pending.id, student);
+    else this.createGroupPhotoSelectionForStudent(student, this.getGroupPhotoVisibleCenterPoint());
   }
 
   getGroupPhotoPointerPosition(event) {
@@ -8276,7 +8320,7 @@ class GradesApp {
       x: clamp(point.x, 0, state.image.naturalWidth - minSize),
       y: clamp(point.y, 0, state.image.naturalHeight - minSize),
       size: minSize,
-      studentId: 0
+      student: null
     });
     state.selectedId = id;
     state.drag = { type: "create", id, point, selection: null };
@@ -8433,10 +8477,9 @@ class GradesApp {
     const session = this.vaultUiGeneration || 0;
     const state = this.groupPhotoExtractionState;
     if (!state?.image || !this.courseDialogDraft) return;
-    const selections = state.selections.filter((item) => Number(item.studentId || 0) > 0);
+    const selections = state.selections.filter((item) => item.student);
     for (const selection of selections) {
-      const student = this.courseDialogDraft.students.find((item) => Number(item?.id || 0) === Number(selection.studentId));
-      if (!student) continue;
+      const { student } = selection;
       if (student.portrait && !await this.showConfirmMessage(
         `Das vorhandene Bild von ${this.getGroupPhotoStudentLabel(student)} ersetzen?`,
         { title: "Vorhandenes Bild ersetzen", okText: "Ersetzen", cancelText: "Beibehalten", dangerOk: true }
@@ -9149,6 +9192,7 @@ class GradesApp {
       }
     }
     if (!result?.ok || !targetCourseId) {
+      if (result?.code === "STALE_STATE") this.courseDialogBaseRevision = this.workspaceRevision;
       await this.showInfoMessage(result?.message || "Kursname bereits vorhanden.", "Hinweis", { variant: "warn" });
       return;
     }
@@ -9159,8 +9203,42 @@ class GradesApp {
     this.renderAll();
   }
 
-  async openCourseStudentsDialog(courseId, options = null) {
+  async loadCourseDialogDraft(course) {
+    const id = Number(course.id);
     const session = this.vaultUiGeneration || 0;
+    const isCurrentSession = () => session === (this.vaultUiGeneration || 0) && this.canAccessGradeVault();
+    if (!await this.resolveUnsavedGradesEntryNavigation({
+      targetAssessmentId: this.selectedGradesEntryAssessmentId,
+      targetCourseId: id,
+      allowSameAssessment: true,
+      validateNavigation: isCurrentSession
+    })) {
+      return null;
+    }
+    const courseChanged = Number(this.selectedCourseId || 0) !== id;
+    if (!courseChanged && this.gradesEntryDraftDirty && !this.commitVisibleGradeInputs()) {
+      return null;
+    }
+    let draft = null;
+    try {
+      this.selectedCourseId = id;
+      if (!await this.ensureGradeCourseLoaded(id)) {
+        throw new Error("Notenkurs konnte nicht geladen werden.");
+      }
+      draft = await this.buildCourseDialogDraftForCourse(course);
+    } catch (error) {
+      this.setSyncStatus(
+        error instanceof Error && error.message ? error.message : "Notenkurs konnte nicht geladen werden.",
+        true
+      );
+    }
+    if (courseChanged) {
+      this.renderAll({ visibleOnly: true });
+    }
+    return isCurrentSession() ? draft : null;
+  }
+
+  async openCourseStudentsDialog(courseId, options = null) {
     const year = this.activeSchoolYear;
     const id = Number(courseId || 0);
     if (!year || !id || !this.refs.courseStudentsDialog) {
@@ -9174,21 +9252,11 @@ class GradesApp {
     if (!course) {
       return;
     }
-    try {
-      this.selectedCourseId = id;
-      if (!await this.ensureGradeCourseLoaded(id)) {
-        throw new Error("Notenkurs konnte nicht geladen werden.");
-      }
-      const draft = await this.buildCourseDialogDraftForCourse(course);
-      if (session !== (this.vaultUiGeneration || 0) || !this.canAccessGradeVault()) return;
-      this.courseDialogDraft = draft;
-    } catch (error) {
-      this.setSyncStatus(
-        error instanceof Error && error.message ? error.message : "Notenkurs konnte nicht geladen werden.",
-        true
-      );
+    const draft = await this.loadCourseDialogDraft(course);
+    if (!draft) {
       return;
     }
+    this.courseDialogDraft = draft;
     this.learnerSearchStudentFocusId = Number(options?.studentId || 0);
     this.refs.courseStudentsDialogId.value = String(course.id);
     this.resetCourseDialogRosterImport();
@@ -9285,7 +9353,6 @@ class GradesApp {
   }
 
   async openCourseStructureDialog(courseId) {
-    const session = this.vaultUiGeneration || 0;
     const year = this.activeSchoolYear;
     const id = Number(courseId || 0);
     if (!year || !id || !this.refs.courseStructureDialog) {
@@ -9299,21 +9366,11 @@ class GradesApp {
     if (!course) {
       return;
     }
-    try {
-      this.selectedCourseId = id;
-      if (!await this.ensureGradeCourseLoaded(id)) {
-        throw new Error("Notenkurs konnte nicht geladen werden.");
-      }
-      const draft = await this.buildCourseDialogDraftForCourse(course);
-      if (session !== (this.vaultUiGeneration || 0) || !this.canAccessGradeVault()) return;
-      this.courseDialogDraft = draft;
-    } catch (error) {
-      this.setSyncStatus(
-        error instanceof Error && error.message ? error.message : "Notenkurs konnte nicht geladen werden.",
-        true
-      );
+    const draft = await this.loadCourseDialogDraft(course);
+    if (!draft) {
       return;
     }
+    this.courseDialogDraft = draft;
     this.refs.courseStructureDialogId.value = String(course.id);
     if (this.refs.courseStructureDialogTitle) {
       this.refs.courseStructureDialogTitle.textContent = `Notenstruktur · ${course.name}`;
@@ -9432,99 +9489,11 @@ class GradesApp {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  detectGradeCsvDelimiter(text) {
-    const candidates = [";", ",", "\t"];
-    const lines = String(text || "")
-      .split(/\r?\n/)
-      .map((line) => String(line || ""))
-      .filter((line) => line.trim() && !/^sep\s*=/.test(line.trim().toLowerCase()))
-      .slice(0, 8);
-    let best = ";";
-    let bestScore = -1;
-    candidates.forEach((candidate) => {
-      const score = lines.reduce((sum, line) => sum + ((line.match(new RegExp(candidate === "\t" ? "\\t" : `\\${candidate}`, "g")) || []).length), 0);
-      if (score > bestScore) {
-        best = candidate;
-        bestScore = score;
-      }
-    });
-    return best;
-  }
-
-  parseGradeCsv(text, delimiter) {
-    const rows = [];
-    const delim = delimiter || this.detectGradeCsvDelimiter(text);
-    const maxRows = FILE_LIMITS.CSV_MAX_ROWS;
-    const maxColumns = FILE_LIMITS.CSV_MAX_COLUMNS;
-    const maxCellChars = FILE_LIMITS.CSV_MAX_CELL_CHARS;
-    let i = 0;
-    let cur = "";
-    let inQuotes = false;
-    const out = [];
-    const push = () => {
-      if (cur.length > maxCellChars) {
-        throw new Error(`CSV-Zelle ist zu lang: maximal ${maxCellChars} Zeichen.`);
-      }
-      if (out.length >= maxColumns) {
-        throw new Error(`CSV enthält zu viele Spalten: maximal ${maxColumns}.`);
-      }
-      out.push(cur);
-      cur = "";
-    };
-    const flush = () => {
-      if (rows.length >= maxRows) {
-        throw new Error(`CSV enthält zu viele Zeilen: maximal ${maxRows}.`);
-      }
-      rows.push(out.slice());
-      out.length = 0;
-    };
-    while (i < text.length) {
-      const ch = text[i++];
-      if (ch === "\"") {
-        if (inQuotes && text[i] === "\"") {
-          cur += "\"";
-          i += 1;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === delim && !inQuotes) {
-        push();
-      } else if (ch === "\n" && !inQuotes) {
-        push();
-        flush();
-      } else if (ch === "\r" && !inQuotes) {
-      } else {
-        cur += ch;
-        if (cur.length > maxCellChars) {
-          throw new Error(`CSV-Zelle ist zu lang: maximal ${maxCellChars} Zeichen.`);
-        }
-      }
-    }
-    if (cur.length > 0 || out.length > 0) {
-      push();
-      flush();
-    }
-    return rows;
-  }
-
   extractStudentsFromCsvRows(rows, delimiter, fileName = "") {
-    const meaningfulRows = (rows || [])
-      .filter((row) => Array.isArray(row))
-      .filter((row) => {
-        const joined = row.map((cell) => String(cell || "").trim()).join("");
-        return joined && !/^sep\s*=/.test(joined.toLowerCase());
-      });
-    const headerIndex = meaningfulRows.findIndex((row) => row.some((cell) => String(cell || "").trim()));
-    if (headerIndex < 0) {
+    const { headers, names, isBlank } = readStudentNames(rows);
+    if (isBlank) {
       throw new Error("Keine sinnvollen CSV-Daten gefunden.");
     }
-    const header = (meaningfulRows[headerIndex] || []).map((cell) => normalizeGradeTextPart(cell));
-    const dataRows = meaningfulRows.slice(headerIndex + 1).filter((row) => row.some((cell) => String(cell || "").trim()));
-    const normalizedHeader = header.map((cell) => cell.toLocaleLowerCase("de"));
-    const findIndex = (aliases) => normalizedHeader.findIndex((cell) => aliases.includes(cell));
-    const lastIndex = findIndex(["nachname", "name", "surname", "last", "familienname"]);
-    const firstIndex = findIndex(["vorname", "firstname", "first", "givenname", "rufname"]);
-    const combinedIndex = normalizedHeader.findIndex((cell) => ["schüler", "schueler", "student", "lernende", "lernender"].includes(cell));
     const draftStudents = Array.isArray(this.courseDialogDraft?.students) ? this.courseDialogDraft.students : [];
     const existingStudents = draftStudents.length > 0
       ? draftStudents
@@ -9552,30 +9521,9 @@ class GradesApp {
     });
     duplicateNameKeys.forEach((key) => existingDataByNameKey.delete(key));
     const students = [];
-    dataRows.forEach((row) => {
-      let lastName = "";
-      let firstName = "";
-      if (lastIndex >= 0 || firstIndex >= 0) {
-        lastName = normalizeGradeTextPart(row[lastIndex] || "");
-        firstName = normalizeGradeTextPart(row[firstIndex] || "");
-      } else if (combinedIndex >= 0) {
-        const combined = normalizeGradeTextPart(row[combinedIndex] || "");
-        if (combined.includes(",")) {
-          const [last, first] = combined.split(",");
-          lastName = normalizeGradeTextPart(last);
-          firstName = normalizeGradeTextPart(first);
-        } else {
-          const parts = combined.split(/\s+/).filter(Boolean);
-          firstName = normalizeGradeTextPart(parts.shift() || "");
-          lastName = normalizeGradeTextPart(parts.join(" "));
-        }
-      } else {
-        lastName = normalizeGradeTextPart(row[0] || "");
-        firstName = normalizeGradeTextPart(row[1] || "");
-      }
-      if (!lastName && !firstName) {
-        return;
-      }
+    names.forEach(({ first, last }) => {
+      const lastName = normalizeGradeTextPart(last);
+      const firstName = normalizeGradeTextPart(first);
       const carried = existingDataByNameKey.get(buildGradeStudentNameMatchKey(lastName, firstName));
       students.push({
         id: 0,
@@ -9605,7 +9553,7 @@ class GradesApp {
       importMeta: {
         fileName: String(fileName || ""),
         delimiter: delimiter,
-        header,
+        header: headers.map((cell) => normalizeGradeTextPart(cell)),
         importedAt: new Date().toISOString(),
         replacesExisting: Boolean(this.courseDialogDraft && this.courseDialogDraft.id && this.store.listGradeStudents(this.courseDialogDraft.id).length > 0)
       }
@@ -9624,16 +9572,18 @@ class GradesApp {
     }
     try {
       assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, "CSV-Datei");
-      const text = await file.text();
+      const text = await readTextFileWithTimeout(file);
       if (session !== (this.vaultUiGeneration || 0) || this.courseDialogDraft !== draft || !this.canAccessGradeVault()) return;
-      const delimiter = this.detectGradeCsvDelimiter(text);
-      const rows = this.parseGradeCsv(text, delimiter);
+      const { rows, delimiter } = parseCSV(text);
       const result = this.extractStudentsFromCsvRows(rows, delimiter, file.name);
       this.courseDialogDraft.students = result.students;
       this.courseDialogDraft.importMeta = result.importMeta;
       this.courseDialogRosterImportedCourseIds.clear();
       this.renderCourseDialogRosterImport();
       this.renderCourseDialogStudents();
+      if (!result.importMeta.header.length) {
+        showModuleToast("Keine Kopfzeile erkannt, die erste Zeile wurde als Name übernommen.", "info", { presentation: "toast" });
+      }
     } catch (error) {
       const message = error instanceof Error && error.message
         ? error.message
@@ -11089,6 +11039,9 @@ class GradesApp {
       && !event.target.closest(".grade-picker")
       && !event.target.closest("[data-grade-override-editor='1']")
     ) {
+      if (!this.commitVisibleGradeInputs()) {
+        return;
+      }
       const activeInput = document.activeElement instanceof HTMLElement
         && document.activeElement.matches("input[data-grade-input='1']")
         ? document.activeElement
@@ -14089,9 +14042,6 @@ class GradesApp {
     if (!course) {
       return;
     }
-    if (!course.noLesson) {
-      this.selectedCourseId = id;
-    }
     const canEditGrades = this.courseAllowsGrades(course);
     const isGradesView = this.isGradesTopTabActive();
     const items = [
@@ -15158,6 +15108,7 @@ class GradesApp {
       this.clearActiveGradeAssessment();
       this.renderGradesEntryEmptyState(
         "Noch keine Teilnehmenden eingetragen",
+        "",
         { primaryAction: "manageStudents" }
       );
       return;
@@ -19001,21 +18952,26 @@ class GradesApp {
     return true;
   }
 
-  openGradeDeficitFollowUpDialog({ title = "", courseName = "", result = null } = {}) {
+  openGradeDeficitFollowUpDialog(content = {}) {
     const dialog = this.refs.gradeDeficitFollowUpDialog;
     if (!dialog) {
       return;
     }
+    this.renderGradeDeficitFollowUpDialog(content);
+    this.openDialog(dialog);
+    requestAnimationFrame(() => {
+      document.__teachhelperAppTooltipsController?.hide?.();
+    });
+  }
+
+  renderGradeDeficitFollowUpDialog({ title = "", courseName = "", result = null } = {}) {
+    this.gradeDeficitFollowUpContent = { title, courseName, result };
     const summary = [String(title || "").trim(), String(courseName || "").trim()].filter(Boolean).join(" · ");
     if (this.refs.gradeDeficitFollowUpSummary) {
       this.refs.gradeDeficitFollowUpSummary.textContent = summary;
       this.refs.gradeDeficitFollowUpSummary.hidden = !summary;
     }
     this.renderGradeDeficitFollowUpDialogList(result);
-    this.openDialog(dialog);
-    requestAnimationFrame(() => {
-      document.__teachhelperAppTooltipsController?.hide?.();
-    });
   }
 
   renderGradeDeficitFollowUpDialogList(result = null) {
@@ -19052,6 +19008,7 @@ class GradesApp {
   }
 
   closeGradeDeficitFollowUpDialog() {
+    this.gradeDeficitFollowUpContent = null;
     this.closeDialog(this.refs.gradeDeficitFollowUpDialog);
   }
 
@@ -19179,9 +19136,6 @@ class GradesApp {
       event.preventDefault();
       this.closeCompetenceExpectationsDialog();
     });
-    this.bindDialogBackdropClose(this.refs.competenceExpectationsDialog, () => {
-      this.closeCompetenceExpectationsDialog();
-    });
     this.refs.competenceExpectationsDialogForm?.addEventListener("submit", (event) => {
       event.preventDefault();
       void this.generateCompetenceExpectations();
@@ -19264,18 +19218,7 @@ class GradesApp {
     if (this.refs.competenceExpectationsLatexFile) {
       this.refs.competenceExpectationsLatexFile.value = "";
     }
-    const storedExpectations = normalizeGradeCompetenceExpectations(context.values?.competenceExpectations);
-    if (this.refs.competenceExpectationsList) {
-      this.refs.competenceExpectationsList.innerHTML = "";
-      if (storedExpectations.length) {
-        storedExpectations.forEach((item) => {
-          this.addCompetenceExpectationsTopic(item.topic, item.competencies, item.id, { focus: false });
-        });
-      } else {
-        this.addCompetenceExpectationsTopic("", [""], "", { focus: false });
-      }
-      this.ensureCompetenceExpectationsTrailingInputs();
-    }
+    this.renderCompetenceExpectationsDialogItems(context.values?.competenceExpectations);
     this.setCompetenceExpectationsStatus("");
     this.syncCompetenceExpectationsGenerateState();
     this.openDialog(this.refs.competenceExpectationsDialog);
@@ -19321,13 +19264,23 @@ class GradesApp {
     }
   }
 
-  getCompetenceExpectationsDialogEntries() {
+  getCompetenceExpectationsDialogRows() {
     return [...(this.refs.competenceExpectationsList?.querySelectorAll(".competence-expectations-topic") || [])].map((topic) => ({
-      topic: String(topic.querySelector("input[data-competence-expectations-topic]")?.value || "").trim(),
+      id: normalizeCompetenceExpectationId(topic.dataset.competenceTopicId),
+      topic: String(topic.querySelector("input[data-competence-expectations-topic]")?.value || ""),
       competencies: [...topic.querySelectorAll(".competence-expectations-competence-row")].map((row) => ({
         id: normalizeCompetenceExpectationId(row.dataset.competenceId),
-        text: String(row.querySelector("input[data-competence-expectations-competence]")?.value || "").trim()
-      })).filter(({ id, text }) => id && text)
+        text: String(row.querySelector("input[data-competence-expectations-competence]")?.value || "")
+      }))
+    }));
+  }
+
+  getCompetenceExpectationsDialogEntries() {
+    return this.getCompetenceExpectationsDialogRows().map(({ topic, competencies }) => ({
+      topic: topic.trim(),
+      competencies: competencies
+        .map(({ id, text }) => ({ id, text: text.trim() }))
+        .filter(({ id, text }) => id && text)
     }));
   }
 
@@ -19337,19 +19290,18 @@ class GradesApp {
   }
 
   renderCompetenceExpectationsDialogItems(items = []) {
+    this.renderCompetenceExpectationsDialogRows(normalizeGradeCompetenceExpectations(items));
+  }
+
+  renderCompetenceExpectationsDialogRows(rows = []) {
     const list = this.refs.competenceExpectationsList;
     if (!list) {
       return;
     }
     list.innerHTML = "";
-    const normalizedItems = normalizeGradeCompetenceExpectations(items);
-    if (normalizedItems.length) {
-      normalizedItems.forEach((item) => {
-        this.addCompetenceExpectationsTopic(item.topic, item.competencies, item.id, { focus: false });
-      });
-    } else {
-      this.addCompetenceExpectationsTopic("", [""], "", { focus: false });
-    }
+    rows.forEach((row) => {
+      this.addCompetenceExpectationsTopic(row.topic, row.competencies, row.id, { focus: false });
+    });
     this.ensureCompetenceExpectationsTrailingInputs();
   }
 
@@ -19748,6 +19700,12 @@ class GradesApp {
     this.gradeTaskCompetenceDialogSyncedSelectedIds = new Set();
   }
 
+  renderGradeTaskCompetenceDialogSelection(task) {
+    const expectations = this.getCurrentGradeTestCompetenceExpectations();
+    this.renderGradeTaskCompetenceDialogOptions(expectations);
+    this.syncGradeTaskCompetenceDialogSelection(task, expectations);
+  }
+
   syncGradeTaskCompetenceDialogSelection(task, expectations = null) {
     const selectedIds = new Set(normalizeGradeTaskCompetenceExpectationIds(task?.competenceExpectationIds, expectations));
     this.gradeTaskCompetenceDialogSelectedIds = selectedIds;
@@ -19841,10 +19799,8 @@ class GradesApp {
       cancelAnimationFrame(this.gradeTaskCompetenceDialogRenderFrame);
     }
     this.gradeTaskCompetenceDialogRenderFrame = requestAnimationFrame(() => {
-      const expectations = this.getCurrentGradeTestCompetenceExpectations();
       this.gradeTaskCompetenceDialogRenderFrame = 0;
-      this.renderGradeTaskCompetenceDialogOptions(expectations);
-      this.syncGradeTaskCompetenceDialogSelection(task, expectations);
+      this.renderGradeTaskCompetenceDialogSelection(task);
       list?.removeAttribute("aria-busy");
       if (this.refs.gradeTaskCompetenceSave) {
         this.refs.gradeTaskCompetenceSave.disabled = false;
@@ -20506,18 +20462,20 @@ class GradesApp {
     const highestScores = getHighestGradeTestScores(draft.entries);
     const candidates = entries.flatMap((entry, taskIndex) => (entry.itemSources || []).flatMap(({ lists }, unitIndex) => {
       const unit = entry.subTasks?.length ? tasks[taskIndex]?.subTasks?.[unitIndex] : tasks[taskIndex];
-      const importedItems = new Map((unit?.items || []).filter((item) => item.importKey).map((item) => {
-        const { key, title } = getGradeTestItemImportSource(item.importKey);
-        return [key, { item, title }];
-      }));
+      const importedItems = (unit?.items || []).filter((item) => item.importKey)
+        .map((item) => ({ item, ...getGradeTestItemImportSource(item.importKey) }));
       return lists.map((list, listIndex) => {
         const rows = list.items.map((source, itemIndex) => {
           const extracted = splitGradeTestItemBeSuffix(source);
-          const label = cleanExpectationHorizonLatexTask(extracted.text);
-          const sourceTitle = label.runs.map((run) => `${run.paragraphBreak ? " " : ""}${run.text}`).join("")
+          const readTitle = (options) => cleanExpectationHorizonLatexTask(extracted.text, options).runs
+            .map((run) => `${run.paragraphBreak ? " " : ""}${run.text}`).join("")
             .trim().replace(/\s+/g, " ") || `Item ${itemIndex + 1}`;
+          const sourceTitle = readTitle();
           const importKey = JSON.stringify([listIndex, itemIndex, sourceTitle]);
-          const previous = importedItems.get(importKey);
+          const similarKeys = [sourceTitle, readTitle({ matchEarlierImport: true })]
+            .map((title) => createGradeTestItemImportSimilarKey(listIndex, itemIndex, title)).filter(Boolean);
+          const previous = importedItems.findLast(({ key }) => key === importKey)
+            ?? importedItems.findLast(({ similarKey }) => similarKeys.includes(similarKey));
           const existing = previous?.item;
           const title = existing && existing.title !== previous.title ? existing.title : sourceTitle;
           const sourceContent = cleanExpectationHorizonLatexTask(extracted.text, { includeSolutions });
@@ -22287,20 +22245,10 @@ class GradesApp {
     if (normalizedPeriod === "year") {
       const h1 = this.calculateSimulatedComputedGradeForStudentInSubcategoryPeriod(studentId, courseId, categoryId, subcategoryId, "h1", simulation);
       const h2 = this.calculateSimulatedComputedGradeForStudentInSubcategoryPeriod(studentId, courseId, categoryId, subcategoryId, "h2", simulation);
-      if (h1 !== null && h2 !== null) {
-        return clamp((h1 + h2) / 2, 0, 15);
-      }
-      if (h1 !== null) {
-        return clamp(h1, 0, 15);
-      }
-      if (h2 !== null) {
-        return clamp(h2, 0, 15);
-      }
-      return null;
+      return combineGradePeriods(h1, h2);
     }
     const studentKey = Number(studentId);
-    let weightedSum = 0;
-    let weightSum = 0;
+    const weightedGrades = [];
     this.store.listGradeAssessments(courseId)
       .filter((assessment) => (
         Number(assessment.categoryId) === Number(categoryId)
@@ -22314,17 +22262,12 @@ class GradesApp {
           return;
         }
         const weight = normalizeGradeNumber(assessment.weight, 1);
-        weightedSum += Number(entry.value) * weight;
-        weightSum += weight;
+        weightedGrades.push({ value: Number(entry.value), weight });
       });
     if (this.gradeSimulationMatches(simulation, courseId, categoryId, subcategoryId, normalizedPeriod)) {
-      weightedSum += Number(simulation.value || 0);
-      weightSum += 1;
+      weightedGrades.push({ value: Number(simulation.value || 0), weight: 1 });
     }
-    if (weightSum <= 0) {
-      return null;
-    }
-    return clamp(weightedSum / weightSum, 0, 15);
+    return calculateWeightedGrade(weightedGrades);
   }
 
   calculateSimulatedGradeForStudentInSubcategoryPeriod(studentId, courseId, categoryId, subcategoryId, period, simulation) {
@@ -22348,16 +22291,7 @@ class GradesApp {
     if (normalizedPeriod === "year") {
       const h1 = this.calculateSimulatedGradeForStudentInCategoryPeriod(studentId, courseId, categoryId, "h1", simulation);
       const h2 = this.calculateSimulatedGradeForStudentInCategoryPeriod(studentId, courseId, categoryId, "h2", simulation);
-      if (h1 !== null && h2 !== null) {
-        return clamp((h1 + h2) / 2, 0, 15);
-      }
-      if (h1 !== null) {
-        return clamp(h1, 0, 15);
-      }
-      if (h2 !== null) {
-        return clamp(h2, 0, 15);
-      }
-      return null;
+      return combineGradePeriods(h1, h2);
     }
     const structure = this.store.getGradeStructureForPeriod(
       courseId,
@@ -22379,8 +22313,7 @@ class GradesApp {
         simulation
       );
     }
-    let weightedSum = 0;
-    let weightSum = 0;
+    const weightedGrades = [];
     (category.subcategories || []).forEach((subcategory) => {
       const partial = this.calculateSimulatedGradeForStudentInSubcategoryPeriod(
         studentId,
@@ -22394,13 +22327,9 @@ class GradesApp {
         return;
       }
       const weight = normalizeGradeStructureWeight(subcategory.weight, 1);
-      weightedSum += partial * weight;
-      weightSum += weight;
+      weightedGrades.push({ value: partial, weight });
     });
-    if (weightSum <= 0) {
-      return null;
-    }
-    return clamp(weightedSum / weightSum, 0, 15);
+    return calculateWeightedGrade(weightedGrades);
   }
 
   calculateSimulatedGradeForStudentInCategoryPeriod(studentId, courseId, categoryId, period, simulation) {
@@ -22417,37 +22346,23 @@ class GradesApp {
     if (normalizedPeriod === "year") {
       const h1 = this.calculateSimulatedGradeForStudentInCoursePeriod(studentId, courseId, "h1", simulation);
       const h2 = this.calculateSimulatedGradeForStudentInCoursePeriod(studentId, courseId, "h2", simulation);
-      if (h1 !== null && h2 !== null) {
-        return clamp((h1 + h2) / 2, 0, 15);
-      }
-      if (h1 !== null) {
-        return clamp(h1, 0, 15);
-      }
-      if (h2 !== null) {
-        return clamp(h2, 0, 15);
-      }
-      return null;
+      return combineGradePeriods(h1, h2);
     }
     const structure = this.store.getGradeStructureForPeriod(
       courseId,
       normalizedPeriod,
       this.store.getGradeStudentPerformanceFlair(studentId, courseId)
     );
-    let weightedSum = 0;
-    let weightSum = 0;
+    const weightedGrades = [];
     (Array.isArray(structure.categories) ? structure.categories : []).forEach((category) => {
       const partial = this.calculateSimulatedGradeForStudentInCategoryPeriod(studentId, courseId, category.id, normalizedPeriod, simulation);
       if (partial === null) {
         return;
       }
       const weight = normalizeGradeStructureWeight(category.weight, 1);
-      weightedSum += partial * weight;
-      weightSum += weight;
+      weightedGrades.push({ value: partial, weight });
     });
-    if (weightSum <= 0) {
-      return null;
-    }
-    return clamp(weightedSum / weightSum, 0, 15);
+    return calculateWeightedGrade(weightedGrades);
   }
 
   calculateSimulatedGradeForStudentInCoursePeriod(studentId, courseId, period, simulation) {
@@ -22456,11 +22371,7 @@ class GradesApp {
     if (override) {
       return clamp(Number(override.value) || 0, 0, 15);
     }
-    const computed = this.calculateSimulatedComputedGradeForStudentInCoursePeriod(studentId, courseId, normalizedPeriod, simulation);
-    if (computed === null) {
-      return null;
-    }
-    return clamp(Math.round(computed * 10) / 10, 0, 15);
+    return this.calculateSimulatedComputedGradeForStudentInCoursePeriod(studentId, courseId, normalizedPeriod, simulation);
   }
 
   hasGradeSimulationBlockingOverride(studentId, courseId, simulation) {
@@ -25297,7 +25208,7 @@ class GradesApp {
       this.requireGradeBe2ImportContext(session);
       if (!isCsvFile(file)) throw new Error("Bitte eine CSV-Datei auswählen.");
       assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, "CSV-Datei");
-      const buffer = await readFileArrayBufferWithTimeout(file, { signal: session.controller.signal });
+      const text = await readTextFileWithTimeout(file, { signal: session.controller.signal });
       if (this.gradeBe2ImportSession !== session) return;
       const context = this.requireGradeBe2ImportContext(session);
       const maxInputs = new Map([...context.table.querySelectorAll("input[data-grade-test-task-field='maxBe']")]
@@ -25307,7 +25218,7 @@ class GradesApp {
         const hasPendingMax = input && (input.getAttribute("aria-invalid") === "true" || parseGradeBeValue(input.value).value !== task.maxBe);
         return hasPendingMax ? { ...task, maxBe: null } : task;
       });
-      const scores = parseGradeBe2Csv(decodeGradeBe2Csv(buffer), participantIds, tasks);
+      const scores = parseGradeBe2Csv(text, participantIds, tasks);
       const changed = this.applyGradeBe2Import(context, tasks, scores);
       this.closeGradeBe2ImportDialog();
       const message = changed
@@ -28955,10 +28866,7 @@ class GradesApp {
   }
 
   getGradesEntryPrintEntry(context, student) {
-    if (context.assessment) {
-      return this.store.getGradeEntry(student.id, context.assessment.id);
-    }
-    const entries = context.draft && typeof context.draft.entries === "object" ? context.draft.entries : {};
+    const { entries } = context.values;
     return Object.prototype.hasOwnProperty.call(entries, student.id)
       ? normalizeGradeDraftEntry(entries[student.id])
       : null;
@@ -30129,11 +30037,33 @@ class GradesApp {
       if (this.isTestGradeInput(input) && this.isSegmentControlInteractionPending()) {
         return;
       }
-      if (this.gradePickerState.input === input && this.gradePickerState.open) {
+      const picker = this.gradePickerState;
+      if (
+        picker.open
+        && picker.input === input
+        && (document.activeElement === input || picker.container?.contains(document.activeElement))
+      ) {
         return;
       }
       this.commitGradeCellInput(input);
     }, 0);
+  }
+
+  applyActivePickerValueToGradeOverride(input) {
+    const picker = this.gradePickerState;
+    if (!picker.open || picker.mode !== "override" || picker.activeIndex < 0) {
+      return;
+    }
+    const value = this.formatCurrentGradeInput(picker.values[picker.activeIndex], { pedagogical: true });
+    if (value === input.value) {
+      return;
+    }
+    input.value = value;
+    this.activeGradeOverrideContext = this.normalizeGradeOverrideEditorContext({
+      ...this.activeGradeOverrideContext,
+      draftValue: value,
+      dirty: true
+    });
   }
 
   handleGradeOverrideDialogInputKeyDown(event) {
@@ -30157,32 +30087,12 @@ class GradesApp {
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (this.gradePickerState.open && this.gradePickerState.mode === "override" && this.gradePickerState.activeIndex >= 0) {
-        input.value = this.formatCurrentGradeInput(
-          this.gradePickerState.values[this.gradePickerState.activeIndex],
-          { pedagogical: true }
-        );
-        this.activeGradeOverrideContext = this.normalizeGradeOverrideEditorContext({
-          ...this.activeGradeOverrideContext,
-          draftValue: input.value,
-          dirty: true
-        });
-      }
+      this.applyActivePickerValueToGradeOverride(input);
       this.submitGradeOverrideDialog({ input, close: true });
       return;
     }
     if (event.key === "Tab") {
-      if (this.gradePickerState.open && this.gradePickerState.mode === "override" && this.gradePickerState.activeIndex >= 0) {
-        input.value = this.formatCurrentGradeInput(
-          this.gradePickerState.values[this.gradePickerState.activeIndex],
-          { pedagogical: true }
-        );
-        this.activeGradeOverrideContext = this.normalizeGradeOverrideEditorContext({
-          ...this.activeGradeOverrideContext,
-          draftValue: input.value,
-          dirty: true
-        });
-      }
+      this.applyActivePickerValueToGradeOverride(input);
       const valid = this.submitGradeOverrideDialog({ input, close: false });
       if (!valid) {
         event.preventDefault();
@@ -30422,20 +30332,15 @@ class GradesApp {
     }
     const students = this.store.listGradeStudents(courseId)
       .filter((student) => !student?.isPlaceholder && Number(student?.id || 0) > 0);
-    let values = [];
-    if (assessmentId) {
-      values = students.map((student) => this.store.getGradeEntry(student.id, assessmentId)?.value);
-    } else {
-      const draft = this.getGradesEntryDraft(courseId);
-      const entries = draft && typeof draft.entries === "object" ? draft.entries : {};
-      values = students.map((student) => {
-        const entry = Object.prototype.hasOwnProperty.call(entries, student.id)
-          ? normalizeGradeDraftEntry(entries[student.id])
-          : null;
-        return entry?.value;
-      });
-    }
-    const averageValue = calculateGradeEntryAverage(values);
+    const isOpenAssessment = Number(this.selectedGradesEntryAssessmentId || 0) === Number(assessmentId);
+    let draft = null;
+    if (!assessmentId) draft = this.getGradesEntryDraft(courseId);
+    else if (isOpenAssessment) draft = this.getGradesEntryAssessmentDraft(this.store.getGradeAssessment(assessmentId));
+    const averageValue = calculateGradeEntryAverage(students.map((student) => (
+      draft
+        ? normalizeGradeDraftEntry(draft.entries?.[student.id])
+        : this.store.getGradeEntry(student.id, assessmentId)
+    )?.value));
     const selector = assessmentId
       ? `[data-grade-entry-average="1"][data-assessment-id="${Number(assessmentId)}"]`
       : `[data-grade-entry-average="1"][data-grade-draft-average="1"]`;
@@ -30621,19 +30526,15 @@ class GradesApp {
       const nextEntries = {
         ...(draft && typeof draft.entries === "object" ? draft.entries : {})
       };
-      if (parsed.value === null) {
-        const previousEntry = normalizeGradeDraftEntry(nextEntries[studentId]);
-        if (previousEntry.checked === true) {
-          nextEntries[studentId] = {
-            ...previousEntry,
-            value: null
-          };
-        } else {
-          delete nextEntries[studentId];
-        }
+      const previousEntry = normalizeGradeDraftEntry(nextEntries[studentId]);
+      if (previousEntry.value === parsed.value) {
+        return true;
+      }
+      if (parsed.value === null && previousEntry.checked !== true) {
+        delete nextEntries[studentId];
       } else {
         nextEntries[studentId] = {
-          ...normalizeGradeDraftEntry(nextEntries[studentId]),
+          ...previousEntry,
           value: parsed.value
         };
       }
@@ -30642,7 +30543,7 @@ class GradesApp {
         entries: nextEntries
       };
       this.markGradesEntryDraftDirty();
-      this.refreshVisibleGradeEntryAverage(null);
+      this.refreshVisibleGradeEntryAverage(assessmentId || null);
       return true;
     }
     if (!this.store.setGradeEntry(studentId, assessmentId, parsed.value === null ? "" : parsed.value)) {
@@ -31181,17 +31082,7 @@ class GradesApp {
     if (!(input instanceof HTMLInputElement) || !context) {
       return;
     }
-    if (this.gradePickerState.open && this.gradePickerState.mode === "override" && this.gradePickerState.activeIndex >= 0) {
-      input.value = this.formatCurrentGradeInput(
-        this.gradePickerState.values[this.gradePickerState.activeIndex],
-        { pedagogical: true }
-      );
-      this.activeGradeOverrideContext = this.normalizeGradeOverrideEditorContext({
-        ...this.activeGradeOverrideContext,
-        draftValue: input.value,
-        dirty: true
-      });
-    }
+    this.applyActivePickerValueToGradeOverride(input);
     const valid = this.submitGradeOverrideDialog({ input, close: false });
     if (!valid) {
       return;
@@ -32258,7 +32149,7 @@ class GradesApp {
       year.id,
       id,
       hasField("name") ? String(fields.name || "") : String(course.name || ""),
-      hasField("color") ? fields.color : course.color,
+      hasField("color") ? fields.color : (course.noLesson ? null : course.color),
       hasField("noLesson") ? Boolean(fields.noLesson) : Boolean(course.noLesson),
       hasField("hiddenInSidebar") ? Boolean(fields.hiddenInSidebar) : Boolean(course.hiddenInSidebar),
       hasField("subject") ? String(fields.subject || "") : String(course.subject || ""),

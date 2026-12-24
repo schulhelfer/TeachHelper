@@ -20,8 +20,10 @@ import { installTutorialEntryHint } from "../../shared/tutorial-entry-hint.js";
 import { installTouchLongPress } from "../../shared/touch-long-press.js";
 import { createIcon, createSidebarRowLabel, setIcon } from "../../shared/icons.js";
 import {
+  PLANNING_RICH_TEXT_CARET,
   PLANNING_RICH_TEXT_COLORS,
   createPlanningRichTextFromPlainText,
+  insertPlanningRichTextAtCaret,
   linkifyPlanningRichText,
   planningRichTextFromClipboard,
   planningRichTextFromElement,
@@ -30,6 +32,7 @@ import {
   renderPlanningRichText
 } from "../../shared/planning-rich-text.js";
 import {
+  isDateInFreeRange,
   normalizeCourseGradeLevel,
   QUALIFICATION_PHASE_END_DATE_KEYS
 } from "../../shared/school-data/index.js";
@@ -91,6 +94,7 @@ const BACKUP_ENABLED_DEFAULT = true;
 const BACKUP_INTERVAL_DEFAULT_DAYS = 7;
 const SHOW_HIDDEN_SIDEBAR_COURSES_DEFAULT = false;
 const ARCHIVE_LOCKED_TOOLTIP = "Notenmodul ist gesperrt";
+const ARCHIVE_NOTES_PREVIEW_LENGTH = 160;
 const HALF_YEAR_BREAK_LABEL = "Halbjahresferien";
 const HALF_YEAR_END_WEEK_TOOLTIP = "Letzter Schultag vor den Halbjahresferien – Ende des 1. Halbjahres";
 const HALF_YEAR_END_COURSE_TOOLTIP = "Letzter Termin im 1. Halbjahr – danach beginnt das 2. Halbjahr";
@@ -477,6 +481,12 @@ function defaultHolidayRangeForRow(startYear, label, occurrence = 0) {
   return [fallback[0] || null, fallback[1] || null];
 }
 
+function shortenArchiveNotes(notes) {
+  const characters = [...notes];
+  if (characters.length <= ARCHIVE_NOTES_PREVIEW_LENGTH) return notes;
+  return `${characters.slice(0, ARCHIVE_NOTES_PREVIEW_LENGTH).join("").trimEnd()}…`;
+}
+
 function overrideTopicForFlags(topic, isEntfall, isWrittenExam) {
   const text = String(topic || "").trim();
   const lowered = text.toLowerCase();
@@ -487,16 +497,6 @@ function overrideTopicForFlags(topic, isEntfall, isWrittenExam) {
     return lowered.startsWith(WRITTEN_EXAM_TOPIC.toLowerCase()) ? text : WRITTEN_EXAM_TOPIC;
   }
   return text;
-}
-
-function isoInDateRange(targetIso, startIso, endIso) {
-  if (!targetIso || !startIso || !endIso) {
-    return false;
-  }
-  if (startIso <= endIso) {
-    return targetIso >= startIso && targetIso <= endIso;
-  }
-  return targetIso >= startIso || targetIso <= endIso;
 }
 
 function suggestColor(existingColors) {
@@ -740,7 +740,7 @@ function seedTutorialDemoStore(store) {
     const hasDayOff = [0, 1, 2, 3, 4].some((offset) => {
       const date = addDays(weekStart, offset);
       return store.listFreeRanges(year.id).some((range) => (
-        isoInDateRange(date, range.startDate, range.endDate)
+        isDateInFreeRange(date, range, year)
       )) || store.listSpecialDays().some((day) => day.dayDate === date);
     });
     if (hasDayOff) return false;
@@ -1029,7 +1029,9 @@ class PlanningApp {
     this.pendingMessageDialogResolver = null;
     this.pendingMessageDialogMode = null;
     this.pendingEntfallLessonId = null;
+    this.pendingEntfallSource = "week";
     this.pendingTopicLessonId = null;
+    this.pendingTopicSource = "week";
     this.inlineTopicLessonId = null;
     this.inlineTopicDraft = "";
     this.courseDialogDraft = null;
@@ -2166,12 +2168,14 @@ class PlanningApp {
         { baseRevision: this.settingsDraftRevision }
       );
       if (!result?.ok) {
+        const isStale = result?.code === "STALE_STATE";
+        if (isStale) this.settingsDraftRevision = this.workspaceRevision;
         await this.showInfoMessage(
-          result?.code === "STALE_STATE"
-            ? "Die Einstellungen wurden zwischenzeitlich geändert. Dein Entwurf blieb erhalten; bitte prüfe ihn erneut."
+          isStale
+            ? "Der Datenstand wurde zwischenzeitlich geändert. Dein Entwurf blieb erhalten; bitte prüfe ihn und speichere erneut."
             : (result?.message || "Einstellungen konnten nicht gespeichert werden."),
           "Hinweis",
-          { variant: result?.code === "STALE_STATE" ? "warn" : "error" }
+          { variant: isStale ? "warn" : "error" }
         );
         return false;
       }
@@ -3536,6 +3540,7 @@ class PlanningApp {
           bulk: true
         }, { baseRevision: this.courseDialogBaseRevision });
         ok = Boolean(commandResult?.ok);
+        if (commandResult?.code === "STALE_STATE") this.courseDialogBaseRevision = this.workspaceRevision;
       } else {
         ok = this.store.updateCourse(year.id, id, name, color, noLesson, hiddenInSidebar, subject, gradeLevel);
       }
@@ -3561,6 +3566,7 @@ class PlanningApp {
           bulk: true
         }, { baseRevision: this.courseDialogBaseRevision });
         created = commandResult?.ok ? Number(commandResult.data?.courseId || 0) : null;
+        if (commandResult?.code === "STALE_STATE") this.courseDialogBaseRevision = this.workspaceRevision;
       } else {
         try {
           created = this.store.createCourse(year.id, name, color, noLesson, hiddenInSidebar, subject, gradeLevel);
@@ -3872,16 +3878,29 @@ class PlanningApp {
     return defaults.has(String(name || "").trim().toLowerCase());
   }
 
-  openEntfallDialog(lessonId) {
+  getPlannedLessons(lessonId, source = "week") {
+    return source === "course"
+      ? this.store.getCourseLessonRow(lessonId)
+      : this.store.getLessonBlock(lessonId);
+  }
+
+  updatePlannedLessons(lessonId, source, patch) {
+    return source === "course"
+      ? this.store.updateCourseLessonRow(lessonId, patch)
+      : this.store.updateLessonBlock(lessonId, patch);
+  }
+
+  openEntfallDialog(lessonId, source = "week") {
     const lesson = this.store.getLessonById(lessonId);
     if (!lesson || !this.refs.entfallDialog) {
       return;
     }
-    const block = this.store.getLessonBlock(lesson.id);
+    const block = this.getPlannedLessons(lesson.id, source);
     if (block.length === 0 || block.every((entry) => entry.canceled)) {
       return;
     }
     this.pendingEntfallLessonId = lesson.id;
+    this.pendingEntfallSource = source;
     this.refs.entfallDialogReason.value = "";
     this.openDialog(this.refs.entfallDialog);
     this.refs.entfallDialogReason.focus();
@@ -3903,7 +3922,7 @@ class PlanningApp {
     }
     const reason = String(this.refs.entfallDialogReason.value || "").trim();
     const topic = reason ? `${ENTFALL_TOPIC_DEFAULT} (${reason})` : ENTFALL_TOPIC_DEFAULT;
-    this.store.updateLessonBlock(lessonId, {
+    this.updatePlannedLessons(lessonId, this.pendingEntfallSource, {
       topic,
       isEntfall: true,
       isWrittenExam: false
@@ -3915,12 +3934,12 @@ class PlanningApp {
     this.renderCourseTimeline();
   }
 
-  openTopicDialog(lessonId) {
+  openTopicDialog(lessonId, source = "week") {
     const lesson = this.store.getLessonById(lessonId);
     if (!lesson || !this.refs.topicDialog) {
       return false;
     }
-    const block = this.store.getLessonBlock(lesson.id);
+    const block = this.getPlannedLessons(lesson.id, source);
     if (block.length === 0) {
       return false;
     }
@@ -3949,6 +3968,7 @@ class PlanningApp {
       hourLabel
     ].filter(Boolean);
     this.pendingTopicLessonId = lesson.id;
+    this.pendingTopicSource = source;
     if (this.refs.topicDialogLesson) {
       this.refs.topicDialogLesson.value = String(lesson.id);
     }
@@ -4039,7 +4059,7 @@ class PlanningApp {
       ? notes
       : createPlanningRichTextFromPlainText(notes ?? fallbackText);
     renderPlanningRichText(editor, linkifyPlanningRichText(documentValue, fallbackText), fallbackText);
-    if (selectionOffsets !== null) {
+    if (selectionOffsets) {
       this.restoreTopicDialogNotesSelection(selectionOffsets.start, selectionOffsets.end);
     }
     this.updateTopicDialogRichTextToolbar();
@@ -4161,27 +4181,45 @@ class PlanningApp {
   insertTopicDialogNotesRichText(html, text) {
     const editor = this.refs.topicDialogNotes;
     const selection = window.getSelection?.();
-    if (!editor || !selection) {
+    const inserted = planningRichTextFromClipboard(html, text);
+    const isEmpty = inserted.blocks.every((block) => block.type === "paragraph" && !block.children.length);
+    if (!editor || !selection || isEmpty) {
       return;
     }
-    let range = selection.rangeCount ? selection.getRangeAt(0) : null;
-    if (!range || !editor.contains(range.commonAncestorContainer)) {
-      range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
+    if (!selection.rangeCount || !editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+      selection.selectAllChildren(editor);
+      selection.collapseToEnd();
     }
-    range.deleteContents();
-    const temporary = document.createElement("div");
-    renderPlanningRichText(temporary, linkifyPlanningRichText(planningRichTextFromClipboard(html, text), text), text);
-    const fragment = document.createDocumentFragment();
-    const lastNode = temporary.lastChild;
-    while (temporary.firstChild) fragment.append(temporary.firstChild);
-    if (!lastNode) return;
-    range.insertNode(fragment);
-    range.setStartAfter(lastNode);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    if (!selection.isCollapsed) {
+      document.execCommand("delete");
+    }
+    selection.getRangeAt(0).insertNode(document.createTextNode(PLANNING_RICH_TEXT_CARET));
+    this.renderTopicDialogNotesEditor(insertPlanningRichTextAtCaret(this.getTopicDialogNotesRichText(), inserted));
+    this.placeTopicDialogNotesCaret();
+  }
+
+  placeTopicDialogNotesCaret() {
+    const walker = document.createTreeWalker(this.refs.topicDialogNotes, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.data.includes(PLANNING_RICH_TEXT_CARET)) {
+      node = walker.nextNode();
+    }
+    if (!node) {
+      return;
+    }
+    const offset = node.data.indexOf(PLANNING_RICH_TEXT_CARET);
+    node.deleteData(offset, PLANNING_RICH_TEXT_CARET.length);
+    const selection = window.getSelection();
+    if (node.data) {
+      selection.collapse(node, offset);
+      return;
+    }
+    const isEmptyLine = !node.nextSibling && (!node.previousSibling || node.previousSibling.nodeName === "BR");
+    const placeholder = isEmptyLine ? document.createElement("br") : null;
+    const parent = node.parentNode;
+    const index = [...parent.childNodes].indexOf(node);
+    node.replaceWith(...(placeholder ? [placeholder] : []));
+    selection.collapse(parent, index);
   }
 
   openTopicDialogNoteLink(event) {
@@ -4194,13 +4232,11 @@ class PlanningApp {
     window.open(target.href, "_blank", "noopener,noreferrer");
   }
 
-  applyTopicDialogTextSize(value) {
+  wrapTopicDialogSelectedText(className) {
     const editor = this.refs.topicDialogNotes;
-    const size = [12, 14, 16, 18, 22].includes(Number(value)) ? Number(value) : 16;
-    if (!editor || !this.restoreTopicDialogNotesSelectionRange()) return false;
     const selection = window.getSelection?.();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-    if (!range || range.collapsed || !editor.contains(range.commonAncestorContainer)) return false;
+    if (!editor || !range || range.collapsed || !editor.contains(range.commonAncestorContainer)) return false;
 
     const textNodes = [];
     const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
@@ -4217,12 +4253,18 @@ class PlanningApp {
       textRange.setStart(textNode, start);
       textRange.setEnd(textNode, end);
       const wrapper = document.createElement("span");
-      wrapper.className = `planning-rich-size-${size}`;
+      wrapper.className = className;
       wrapper.append(textRange.extractContents());
       textRange.insertNode(wrapper);
     });
     this.rememberTopicDialogNotesSelection();
     return textNodes.length > 0;
+  }
+
+  applyTopicDialogTextSize(value) {
+    const size = [12, 14, 16, 18, 22].includes(Number(value)) ? Number(value) : 16;
+    if (!this.refs.topicDialogNotes || !this.restoreTopicDialogNotesSelectionRange()) return false;
+    return this.wrapTopicDialogSelectedText(`planning-rich-size-${size}`);
   }
 
   ensureTopicDialogNotesSelection() {
@@ -4358,27 +4400,11 @@ class PlanningApp {
 
   applyTopicDialogTextColor(color = "") {
     const editor = this.refs.topicDialogNotes;
-    const nextColor = Object.hasOwn(PLANNING_RICH_TEXT_COLORS, String(color)) ? String(color) : "";
+    const nextColor = Object.hasOwn(PLANNING_RICH_TEXT_COLORS, String(color)) ? String(color) : "default";
     if (!editor) return;
     this.restoreTopicDialogNotesSelectionRange();
     editor.focus();
-    const selection = window.getSelection?.();
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-    if (!range || range.collapsed || !editor.contains(range.commonAncestorContainer)) return;
-    const fragment = range.extractContents();
-    fragment.querySelectorAll("[class*='planning-rich-color-']").forEach((node) => {
-      [...node.classList].filter((className) => className.startsWith("planning-rich-color-")).forEach((className) => node.classList.remove(className));
-      if (!node.classList.length) node.removeAttribute("class");
-    });
-    const wrapper = document.createElement("span");
-    wrapper.className = `planning-rich-color-${nextColor || "default"}`;
-    wrapper.append(fragment);
-    range.insertNode(wrapper);
-    const nextRange = document.createRange();
-    nextRange.selectNodeContents(wrapper);
-    selection.removeAllRanges();
-    selection.addRange(nextRange);
-    this.rememberTopicDialogNotesSelection();
+    if (!this.wrapTopicDialogSelectedText(`planning-rich-color-${nextColor}`)) return;
     this.normalizeTopicDialogNotesEditor({ restoreSelection: true });
     this.topicDialogRichTextSelectionLocked = false;
     this.setTopicDialogColorPaletteOpen(false);
@@ -4438,7 +4464,7 @@ class PlanningApp {
       this.closeTopicDialog();
       return;
     }
-    const block = this.store.getLessonBlock(lessonId);
+    const block = this.getPlannedLessons(lessonId, this.pendingTopicSource);
     if (block.length === 0) {
       this.closeTopicDialog();
       return;
@@ -4452,7 +4478,7 @@ class PlanningApp {
     if (!(isEntfall || isWritten)) {
       patch.topic = String(this.refs.topicDialogInput.value || "").trim();
     }
-    this.store.updateLessonBlock(lessonId, patch);
+    this.updatePlannedLessons(lessonId, this.pendingTopicSource, patch);
     await this.persistExplicitDatabaseSave("planning-topic-save");
     this.selectedLessonId = lessonId;
     this.closeTopicDialog();
@@ -4938,7 +4964,7 @@ class PlanningApp {
     const specialDays = new Set(this.store.listSpecialDays().map((item) => String(item.dayDate || "")));
     let candidate = addDays(endExclusiveIso || addDays(year.endDate, 1), -1);
     while (candidate >= year.startDate) {
-      const inFreeRange = ranges.some((item) => isoInDateRange(candidate, item.startDate, item.endDate));
+      const inFreeRange = ranges.some((item) => isDateInFreeRange(candidate, item, year));
       if (isSchoolWeekdayIso(candidate) && !inFreeRange && !specialDays.has(candidate)) {
         return candidate;
       }
@@ -4995,7 +5021,7 @@ class PlanningApp {
       if (candidate < year.startDate) {
         break;
       }
-      const isFree = ranges.some((item) => isoInDateRange(candidate, item.startDate, item.endDate));
+      const isFree = ranges.some((item) => isDateInFreeRange(candidate, item, year));
       if (isSchoolWeekdayIso(candidate) && !isFree && !specialDates.has(candidate)) {
         lastSchoolDayIso = candidate;
         break;
@@ -5182,9 +5208,9 @@ class PlanningApp {
     const slotEnd = slot.endDate || year.endDate;
     this.slotDialogStartMinIso = null;
     this.refs.slotDialogStart.min = slotStart;
-    this.refs.slotDialogStart.max = slotEnd;
+    this.refs.slotDialogStart.max = year.endDate;
     this.refs.slotDialogEnd.min = slotStart;
-    this.refs.slotDialogEnd.max = slotEnd;
+    this.refs.slotDialogEnd.max = year.endDate;
     if (clickedDate && clickedDate >= slotStart && clickedDate <= slotEnd) {
       this.refs.slotDialogEditScope.value = "from";
       this.refs.slotDialogEditFromDate.value = clickedDate;
@@ -5833,7 +5859,6 @@ class PlanningApp {
         event.clipboardData?.getData("text/html") || "",
         event.clipboardData?.getData("text/plain") || ""
       );
-      this.normalizeTopicDialogNotesEditor({ restoreSelection: true });
     });
 
     this.refs.topicDialogNotes?.addEventListener("blur", () => {
@@ -6802,7 +6827,7 @@ class PlanningApp {
       if (notesEditButton) {
         const lessonId = Number(notesEditButton.dataset.lessonId || 0);
         if (lessonId) {
-          this.openTopicDialog(lessonId);
+          this.openTopicDialog(lessonId, "course");
         }
         return;
       }
@@ -7754,7 +7779,7 @@ class PlanningApp {
     if (!lesson) {
       return;
     }
-    const block = this.store.getLessonBlock(lesson.id);
+    const block = this.getPlannedLessons(lesson.id, source);
     if (block.length === 0) {
       return;
     }
@@ -7807,7 +7832,7 @@ class PlanningApp {
               if (!text) {
                 return;
               }
-              this.store.updateLessonBlock(lesson.id, {
+              this.updatePlannedLessons(lesson.id, source, {
                 topic: text
               });
               this.renderWeekSection();
@@ -7819,7 +7844,7 @@ class PlanningApp {
             label: "Detailplanung bearbeiten",
             disabled: !editable,
             handler: () => {
-              this.openTopicDialog(lesson.id);
+              this.openTopicDialog(lesson.id, source);
             }
           },
           {
@@ -7839,13 +7864,13 @@ class PlanningApp {
             disabled: !editable || isNoLesson,
             handler: async () => {
               if (isWritten) {
-                this.store.updateLessonBlock(lesson.id, {
+                this.updatePlannedLessons(lesson.id, source, {
                   topic: "",
                   isEntfall: false,
                   isWrittenExam: false
                 });
               } else {
-                this.store.updateLessonBlock(lesson.id, {
+                this.updatePlannedLessons(lesson.id, source, {
                   topic: WRITTEN_EXAM_TOPIC,
                   isEntfall: false,
                   isWrittenExam: true
@@ -7861,13 +7886,13 @@ class PlanningApp {
             disabled: !editable,
             handler: async () => {
               if (isEntfall) {
-                this.store.updateLessonBlock(lesson.id, {
+                this.updatePlannedLessons(lesson.id, source, {
                   topic: "",
                   isEntfall: false,
                   isWrittenExam: false
                 });
               } else {
-                this.openEntfallDialog(lesson.id);
+                this.openEntfallDialog(lesson.id, source);
                 return;
               }
               this.renderWeekSection();
@@ -8396,8 +8421,7 @@ class PlanningApp {
   }
 
   buildArchivePlanningCourseSection(year, course) {
-    const lessons = this.store.listLessonsForWeek(year.id, year.startDate, year.endDate, course.id);
-    const blocks = this._buildCourseTableBlocks(lessons);
+    const blocks = this.store.listCourseLessonRows(year.id, course.id);
     if (!blocks.length) {
       return [{
         type: "note",
@@ -8451,7 +8475,7 @@ class PlanningApp {
         ? String(topLesson.hour || "")
         : `${topLesson.hour || ""}-${lastLesson.hour || ""}`,
       topicText,
-      notes.join("\n"),
+      notes.map(shortenArchiveNotes).join("\n"),
       flags.join(", ")
     ];
   }
@@ -8524,7 +8548,7 @@ class PlanningApp {
         parts.push("Klausur");
       }
       if (notes) {
-        parts.push(notes);
+        parts.push(shortenArchiveNotes(notes));
       }
       return parts.filter(Boolean).join(" - ");
     }).join("\n");
@@ -8667,7 +8691,7 @@ class PlanningApp {
       year.id,
       id,
       hasField("name") ? String(fields.name || "") : String(course.name || ""),
-      hasField("color") ? fields.color : course.color,
+      hasField("color") ? fields.color : (course.noLesson ? null : course.color),
       hasField("noLesson") ? Boolean(fields.noLesson) : Boolean(course.noLesson),
       hasField("hiddenInSidebar") ? Boolean(fields.hiddenInSidebar) : Boolean(course.hiddenInSidebar),
       hasField("subject") ? String(fields.subject || "") : String(course.subject || ""),
@@ -9984,7 +10008,7 @@ class PlanningApp {
     const specialByDate = new Map(this.store.listSpecialDays().map((item) => [item.dayDate, item.name]));
     const dayOffByIso = new Map();
     days.forEach((dayIso) => {
-      const range = ranges.find((item) => isoInDateRange(dayIso, item.startDate, item.endDate));
+      const range = ranges.find((item) => isDateInFreeRange(dayIso, item, year));
       const label = range ? String(range.label || "Unterrichtsfrei") : specialByDate.get(dayIso);
       if (label) dayOffByIso.set(dayIso, { label: String(label), kind: range ? "holiday" : "special" });
     });
@@ -10133,7 +10157,10 @@ class PlanningApp {
     if (!lessonId) {
       return false;
     }
-    this.store.updateLessonBlock(lessonId, {
+    if (input.value === input.defaultValue) {
+      return true;
+    }
+    this.store.updateCourseLessonRow(lessonId, {
       topic: input.value
     });
     this.renderWeekSection();
@@ -10200,48 +10227,15 @@ class PlanningApp {
     }
 
     if (targetLessonId) {
+      const targetRowLessonId = Number(this.store.getCourseLessonRow(targetLessonId)[0]?.id || 0);
       const nextInput = this.getCourseTopicInputs().find((candidate) => (
-        Number(candidate.dataset.lessonId || 0) === targetLessonId
+        Number(candidate.dataset.lessonId || 0) === targetRowLessonId
       ));
       nextInput?.focus();
     } else {
       boundaryTarget?.focus();
     }
     return true;
-  }
-
-  _buildCourseTableBlocks(lessons) {
-    const lessonsByDate = new Map();
-    for (const lesson of lessons) {
-      if (!lessonsByDate.has(lesson.lessonDate)) {
-        lessonsByDate.set(lesson.lessonDate, []);
-      }
-      lessonsByDate.get(lesson.lessonDate).push(lesson);
-    }
-
-    const blocks = [];
-    const orderedDates = [...lessonsByDate.keys()].sort((a, b) => a.localeCompare(b));
-    for (const dateIso of orderedDates) {
-      const dayLessons = lessonsByDate.get(dateIso).sort((a, b) => a.hour - b.hour);
-      let currentBlock = [];
-      let lastHour = null;
-
-      for (const lesson of dayLessons) {
-        if (lastHour === null || lesson.hour === lastHour + 1) {
-          currentBlock.push(lesson);
-        } else {
-          blocks.push(currentBlock);
-          currentBlock = [lesson];
-        }
-        lastHour = lesson.hour;
-      }
-
-      if (currentBlock.length > 0) {
-        blocks.push(currentBlock);
-      }
-    }
-
-    return blocks;
   }
 
   renderCourseTimeline() {
@@ -10263,9 +10257,8 @@ class PlanningApp {
     this.refs.courseTitle.style.setProperty("--course-color", normalizeCourseColor(course.color, Boolean(course.noLesson)));
 
     this.store.ensureLessonsForYear(year.id);
-    const lessons = this.store.listLessonsForWeek(year.id, year.startDate, year.endDate, course.id);
-    const blocks = this._buildCourseTableBlocks(lessons);
-    const performanceLookup = this.buildWeekPerformanceLookup(lessons);
+    const blocks = this.store.listCourseLessonRows(year.id, course.id);
+    const performanceLookup = this.buildWeekPerformanceLookup(blocks.flat());
 
     const thead = document.createElement("thead");
     thead.replaceChildren((() => {
@@ -10335,8 +10328,6 @@ class PlanningApp {
       } else if (topics.size === 1) {
         rawTopic = [...topics][0];
         displayTopic = rawTopic;
-      } else if (topics.size > 1) {
-        displayTopic = "Mehrere Themen";
       }
 
       const isEntfall = block.some((lesson) => lesson.isEntfall);
@@ -10406,7 +10397,7 @@ class PlanningApp {
         const input = document.createElement("input");
         input.className = "course-topic-input";
         input.type = "text";
-        input.value = rawTopic;
+        input.defaultValue = rawTopic;
         input.maxLength = 240;
         input.dataset.lessonId = String(firstLessonId);
         input.dataset.isEntfall = isEntfall ? "1" : "0";

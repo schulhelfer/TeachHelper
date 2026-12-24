@@ -103,7 +103,7 @@ test('module layouts preserve active-tab payloads, initial roster and vault acce
     h.bridge.applyModuleShellLayout(id, { activeTab: 'seatplan' });
     const layout = h.calls.filter(([module, method]) => module === id && method === 'layout').at(-1)[2];
     assert.equal(layout.collapsed, true);
-    assert.equal(Object.hasOwn(layout, 'activeTab'), ['grades', 'planning', 'seatplan'].includes(id));
+    assert.equal(Object.hasOwn(layout, 'activeTab'), id !== 'qr');
     if (Object.hasOwn(layout, 'activeTab')) assert.equal(layout.activeTab, 'seatplan');
   }
   assert.equal(h.calls.find(([id, method]) => id === 'seatplan' && method === 'roster')[2].students[0].first, 'Ada');
@@ -182,6 +182,27 @@ test('shell workspace changes mark the seatplan course pills as outdated', () =>
   h.bridge.dispose();
   h.dispatch(workspaceMessages.WORKSPACE_STATE_EVENT, { scope: 'shell' });
   assert.deepEqual(outdatedCalls(), ['seatplan']);
+});
+
+test('seatplan requests refused during hydration keep the tokens that identify the open course', () => {
+  const h = createHarness({ ready: false });
+  const request = { requestId: 'request-1', courseId: 9, contextToken: 'context-a', rosterToken: 'roster-a' };
+  for (const [requestType, resultType] of [
+    [tabs.SEATPLAN_COURSE_SAVE_REQUEST_EVENT, tabs.GRADES_COURSE_SEATPLAN_SAVE_RESULT_EVENT],
+    [tabs.SEATPLAN_COURSE_GRADE_CONFIG_REQUEST_EVENT, tabs.GRADES_COURSE_GRADE_CONFIG_RESULT_EVENT],
+    [tabs.SEATPLAN_COURSE_GRADE_SAVE_REQUEST_EVENT, tabs.GRADES_COURSE_GRADE_SAVE_RESULT_EVENT],
+  ]) {
+    const results = [];
+    h.view.addEventListener(resultType, (event) => results.push(event.detail));
+    h.documentBus.dispatchEvent(new CustomEvent(requestType, { detail: request }));
+    assert.equal(results.length, 1);
+    const { ok, requestId, courseId, contextToken, requestContextToken, rosterToken } = results[0];
+    assert.deepEqual(
+      { ok, requestId, courseId, contextToken, requestContextToken, rosterToken },
+      { ok: false, ...request, requestContextToken: request.contextToken },
+    );
+  }
+  h.bridge.dispose();
 });
 
 test('disposal cancels deferred mounts, frame retries, listeners and pending leave requests', async () => {

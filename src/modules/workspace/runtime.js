@@ -1249,7 +1249,7 @@ export class WorkspaceRuntime {
       if (!current) throw new Error('Kurs nicht gefunden.');
       const fields = payload.fields && typeof payload.fields === 'object' ? payload.fields : payload;
       const value = (name, fallback) => Object.prototype.hasOwnProperty.call(fields, name) ? fields[name] : fallback;
-      if (!this.store.updateCourse(schoolYearId, courseId, value('name', current.name), value('color', current.color), value('noLesson', current.noLesson), value('hiddenInSidebar', current.hiddenInSidebar), value('subject', current.subject), value('gradeLevel', current.gradeLevel))) {
+      if (!this.store.updateCourse(schoolYearId, courseId, value('name', current.name), value('color', current.noLesson ? null : current.color), value('noLesson', current.noLesson), value('hiddenInSidebar', current.hiddenInSidebar), value('subject', current.subject), value('gradeLevel', current.gradeLevel))) {
         throw new Error('Kurs konnte nicht aktualisiert werden.');
       }
       if (Object.prototype.hasOwnProperty.call(fields, 'hiddenInNameLearning')) {

@@ -9,10 +9,11 @@ const ROSTERS = {
   header: 'Nachname;Vorname\nAdler;Anna\nBerg;Ben',
   combinedHeader: 'Schüler/in;Klasse\nAdler, Anna;7a',
 };
+const WINDOWS_ROSTER = [...Buffer.from('Nachname;Vorname\nMüßig;Jörg', 'latin1')];
 
-test('Namenslisten ohne Kopfzeile behalten die erste Person', { timeout: 60000 }, async (t) => {
+test('Namenslisten behalten alle Personen und Umlaute und lassen sich erneut importieren', { timeout: 60000 }, async (t) => {
   const evaluate = await openDomBrowser(t);
-  const result = await evaluate(async (rosters) => {
+  const result = await evaluate(async ({ rosters, windowsRoster }) => {
     const wait = (delay) => new Promise((resolve) => window.setTimeout(resolve, delay));
     const waitFor = async (read, label) => {
       const deadline = performance.now() + 10000;
@@ -48,7 +49,8 @@ test('Namenslisten ohne Kopfzeile behalten die erste Person', { timeout: 60000 }
     const planStatus = status();
 
     const imported = {};
-    for (const [key, content] of Object.entries(rosters)) {
+    const contents = Object.entries({ ...rosters, windows: new Uint8Array(windowsRoster) });
+    for (const [key, content] of contents) {
       const previousToasts = toasts().length;
       selectFile(document.getElementById('csv'), content, `${key}.csv`, 'text/csv');
       await waitFor(() => status() === key, `CSV was not imported: ${key}`);
@@ -59,6 +61,7 @@ test('Namenslisten ohne Kopfzeile behalten die erste Person', { timeout: 60000 }
       imported[key] = [...document.querySelectorAll('#preferences-tbody .name-cell')].map((node) => node.textContent);
       document.getElementById('preferences-cancel').click();
     }
+    const shellFileCanBeChosenAgain = document.getElementById('csv').value === '';
 
     const frame = document.createElement('iframe');
     frame.src = '/src/modules/seatplan/app.html';
@@ -66,11 +69,21 @@ test('Namenslisten ohne Kopfzeile behalten die erste Person', { timeout: 60000 }
     document.body.append(frame);
     const input = await waitFor(() => frame.contentDocument?.querySelector('#app #csv'), 'Seat plan did not load');
     await wait(300);
-    selectFile(input, rosters.headerless, 'headerless.csv', 'text/csv');
-    await waitFor(() => frame.contentDocument.querySelectorAll('#unseated [data-sid]').length > 0, 'Seat plan roster missing');
-    const seatplanNames = [...frame.contentDocument.querySelectorAll('#unseated [data-sid]')].map((node) => node.textContent.trim());
-    return { planStatus, imported, seatplanNames };
-  }, ROSTERS);
+    const readSeatplanRoster = async (content, expectedCount) => {
+      selectFile(input, content, 'Sitzplanliste.csv', 'text/csv');
+      const nodes = () => [...frame.contentDocument.querySelectorAll('#unseated [data-sid]')];
+      await waitFor(() => nodes().length === expectedCount, 'Seat plan roster missing');
+      await wait(30);
+      return nodes().map((node) => node.textContent.trim());
+    };
+    const seatplanNames = await readSeatplanRoster(rosters.headerless, 3);
+    const seatplanLabel = frame.contentDocument.getElementById('csv-status').textContent;
+    const seatplanWindowsNames = await readSeatplanRoster(new Uint8Array(windowsRoster), 1);
+    return {
+      planStatus, imported, shellFileCanBeChosenAgain, seatplanNames, seatplanLabel, seatplanWindowsNames,
+      seatplanFileCanBeChosenAgain: input.value === '',
+    };
+  }, { rosters: ROSTERS, windowsRoster: WINDOWS_ROSTER });
 
   assert.equal(result.planStatus, 'Lerngruppe');
   assert.deepEqual(result.imported, {
@@ -78,9 +91,12 @@ test('Namenslisten ohne Kopfzeile behalten die erste Person', { timeout: 60000 }
     headerlessNumbered: ['Anna Adler', 'Ben Berg'],
     headerlessTemplate: ['Anna Adler', 'Ben Berg'],
     header: ['Anna Adler', 'Ben Berg'],
-    combinedHeader: result.imported.combinedHeader,
+    combinedHeader: ['Anna Adler'],
+    windows: ['Jörg Müßig'],
   });
-  assert.equal(result.imported.combinedHeader.length, 1);
   assert.equal(result.seatplanNames.length, 3);
   assert.ok(result.seatplanNames.some((name) => name.includes('Anna')), result.seatplanNames.join(' | '));
+  assert.equal(result.seatplanLabel, 'Sitzplanliste');
+  assert.match(result.seatplanWindowsNames[0], /Jörg/);
+  assert.ok(result.shellFileCanBeChosenAgain && result.seatplanFileCanBeChosenAgain);
 });

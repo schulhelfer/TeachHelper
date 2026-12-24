@@ -714,6 +714,23 @@ test('a reconnect whose load fails does not keep the file connected', async () =
   assert.deepEqual(handle.read(), bytes);
 });
 
+for (const remembered of ['an earlier file', 'no file']) {
+  test(`selecting an unreadable file keeps ${remembered} remembered for the next start`, async () => {
+    const { runtime, handle } = await seedDatabase();
+    const stored = new Map(remembered === 'no file' ? [] : [['sync-file', handle]]);
+    runtime.persistence.storeHandle = async (key, value) => { stored.set(key, value); return true; };
+    runtime.persistence.loadStoredHandle = async (key) => stored.get(key) || null;
+    runtime.persistence.removeStoredHandle = async (key) => stored.delete(key);
+    const wrongFile = createFileHandle('andere-datei.json');
+    wrongFile.setBytes(new TextEncoder().encode('{"kein":"Container"}'));
+
+    await assert.rejects(() => runtime.acceptWorkspaceSyncFileHandle(wrongFile));
+    assert.deepEqual([...stored], remembered === 'no file' ? [] : [['sync-file', handle]]);
+    assert.equal(runtime.fileHandle, handle);
+    assert.equal(runtime.databaseLoaded, true);
+  });
+}
+
 test('startup reconnect retries a temporarily missing database without asking for permission', async () => {
   const { handle } = await seedDatabase();
   const { runtime } = createRuntime();

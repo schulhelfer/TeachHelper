@@ -264,6 +264,14 @@ test('automatic roster discovery uses a read-only workspace summary', () => {
   assert.doesNotMatch(request, /withTemporaryGradeCourse/);
 });
 
+const courseDialogLoading = {
+  loadCourseDialogDraft: Function(
+    `"use strict"; return ({${extractClassMethod('loadCourseDialogDraft')}}).loadCourseDialogDraft;`,
+  )(),
+  async resolveUnsavedGradesEntryNavigation() { return true; },
+  renderAll() {},
+};
+
 test('opening roster management creates its draft from the requested course snapshot', async () => {
   const openCourseStudentsDialog = Function(
     `"use strict"; return ({${extractClassMethod('openCourseStudentsDialog')}}).openCourseStudentsDialog;`,
@@ -271,6 +279,7 @@ test('opening roster management creates its draft from the requested course snap
   const calls = [];
   const course = { id: 8, name: '8a' };
   const harness = {
+    ...courseDialogLoading,
     activeSchoolYear: { id: 1 },
     refs: { courseStudentsDialog: {}, courseStudentsDialogId: { value: '' } },
     canAccessGradeVault() { return true; },
@@ -308,6 +317,7 @@ test('opening grade structure management creates its draft from the requested co
   const calls = [];
   const course = { id: 8, name: '8a' };
   const harness = {
+    ...courseDialogLoading,
     activeSchoolYear: { id: 1 },
     refs: {
       courseStructureDialog: {},

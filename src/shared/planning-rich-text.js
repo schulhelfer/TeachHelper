@@ -23,7 +23,16 @@ export const PLANNING_RICH_TEXT_COLORS = Object.freeze({
   gray: "#334155"
 });
 
+export const PLANNING_RICH_TEXT_CARET = "<\u{F0000}>";
+
 const TEXT_MARKS = ["bold", "italic", "underline"];
+const FONT_SIZE_UNIT_PIXELS = Object.freeze({ pt: 4 / 3, em: 16, rem: 16, "%": 0.16 });
+const IGNORED_TAGS = new Set(["style", "script", "title", "meta", "link", "template", "noscript"]);
+const BLOCK_TAGS = new Set([
+  "address", "article", "aside", "blockquote", "caption", "center", "dd", "details", "div", "dl", "dt",
+  "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr",
+  "li", "main", "nav", "p", "pre", "section", "summary", "tbody", "td", "tfoot", "th", "thead", "tr"
+]);
 
 function textNode(value, marks = {}) {
   const text = normalizePlanningNoteText(value);
@@ -53,6 +62,12 @@ function normaliseInlines(value) {
   return result;
 }
 
+function normaliseParagraph(children) {
+  const inlines = normaliseInlines(children);
+  const isBlank = /^[ \t]*\n?[ \t]*$/u.test(inlines.map(({ text }) => text).join(""));
+  return { type: "paragraph", children: isBlank ? [] : inlines };
+}
+
 function normaliseBlocks(value) {
   const blocks = [];
   const stack = [{ type: "blocks", source: Array.isArray(value) ? value : [], target: blocks, index: 0 }];
@@ -63,7 +78,7 @@ function normaliseBlocks(value) {
       const raw = frame.source[frame.index++];
       if (!raw || typeof raw !== "object") continue;
       if (raw.type === "paragraph") {
-        frame.target.push({ type: "paragraph", children: normaliseInlines(raw.children) });
+        frame.target.push(normaliseParagraph(raw.children));
         continue;
       }
       if (raw.type === "list" && (raw.ordered === true || raw.ordered === false)) {
@@ -194,7 +209,8 @@ function readStyleSize(element) {
   if (classSize) return Number(classSize.slice("planning-rich-size-".length));
   const htmlSize = Number(element.getAttribute?.("size"));
   if (fontSizeMap[htmlSize]) return fontSizeMap[htmlSize];
-  const parsed = Number.parseFloat(element.style?.fontSize || "");
+  const [, amount, unit] = String(element.style?.fontSize || "").match(/^([\d.]+)(pt|r?em|%)?/u) || [];
+  const parsed = Number.parseFloat(amount) * (FONT_SIZE_UNIT_PIXELS[unit] || 1);
   return PLANNING_RICH_TEXT_SIZES.reduce((closest, candidate) =>
     Math.abs(candidate - parsed) < Math.abs(closest - parsed) ? candidate : closest, 14);
 }
@@ -206,119 +222,163 @@ function readColorName(element) {
     .find(Boolean) || "";
 }
 
-function collectInlineNodes(node, marks = {}, target = []) {
-  const stack = [{ node, marks }];
-  while (stack.length) {
-    const current = stack.pop();
-    if (current.node.nodeType === Node.TEXT_NODE) {
-      const value = textNode(current.node.textContent, current.marks);
-      if (value) target.push(value);
-      continue;
-    }
-    if (current.node.nodeType !== Node.ELEMENT_NODE) continue;
-    const tag = current.node.tagName.toLowerCase();
-    const nextMarks = { ...current.marks };
-    if (["b", "strong"].includes(tag)) nextMarks.bold = true;
-    if (["i", "em"].includes(tag)) nextMarks.italic = true;
-    if (tag === "u") nextMarks.underline = true;
-    if (["span", "font"].includes(tag) && (current.node.style?.fontSize || current.node.hasAttribute("size") || current.node.className?.includes("planning-rich-size-"))) nextMarks.size = readStyleSize(current.node);
-    if (tag === "span" && current.node.className?.includes("planning-rich-color-")) nextMarks.color = readColorName(current.node);
-    if (tag === "a" && isAllowedPlanningNoteLink(current.node.getAttribute("href"))) nextMarks.link = current.node.getAttribute("href");
-    if (tag === "br") {
-      const value = textNode("\n", nextMarks);
-      if (value) target.push(value);
-      continue;
-    }
-    const children = current.node.childNodes || [];
-    for (let index = children.length - 1; index >= 0; index -= 1) stack.push({ node: children[index], marks: nextMarks });
-  }
-  return target;
+function readInlineMarks(node, tag, marks) {
+  const next = { ...marks };
+  const { fontWeight, fontStyle, fontSize, textDecorationLine } = node.style || {};
+  if (["b", "strong"].includes(tag)) next.bold = true;
+  if (["i", "em"].includes(tag)) next.italic = true;
+  if (tag === "u" || (tag !== "a" && !marks.link && textDecorationLine?.includes("underline"))) next.underline = true;
+  if (fontWeight) next.bold = /^(?:bold|bolder|[6-9]00)$/u.test(fontWeight);
+  if (fontStyle) next.italic = /^(?:italic|oblique)/u.test(fontStyle);
+  if (["span", "font"].includes(tag) && (fontSize || node.hasAttribute("size") || node.className?.includes("planning-rich-size-"))) next.size = readStyleSize(node);
+  if (tag === "span" && node.className?.includes("planning-rich-color-")) next.color = readColorName(node);
+  if (tag === "a" && isAllowedPlanningNoteLink(node.getAttribute("href"))) next.link = node.getAttribute("href");
+  return next;
 }
 
-function collectBlocks(nodes) {
+function readWhitespaceMode(node, tag, inherited) {
+  if (inherited === "editor") return inherited;
+  const whiteSpace = node.style?.whiteSpace || node.style?.whiteSpaceCollapse;
+  if (!whiteSpace) return tag === "pre" ? "preserve" : inherited;
+  return /^(?:pre|break-spaces)/u.test(whiteSpace) ? "preserve" : "collapse";
+}
+
+function readListItems(list) {
+  const items = [];
+  [...list.children].forEach((child) => {
+    const tag = child.tagName.toLowerCase();
+    if (tag === "li") items.push([...child.childNodes]);
+    else if (["ul", "ol"].includes(tag) && items.length) items.at(-1).push(child);
+    else if (!IGNORED_TAGS.has(tag)) items.push([child]);
+  });
+  return items;
+}
+
+function readTableCells(table) {
+  const sections = ["thead", "tbody", "tfoot"].map((section) => `:scope > ${section} > tr`);
+  return [...table.querySelectorAll([...sections, ":scope > tr"].join(", "))].map((row) => (
+    [...row.children]
+      .filter((cell) => ["td", "th"].includes(cell.tagName.toLowerCase()))
+      .map((cell) => [...cell.childNodes])
+  ));
+}
+
+function appendTextToFlow(flow, value, marks, whitespace) {
+  let text = normalizePlanningNoteText(value);
+  if (whitespace === "editor") text = text.replace(/\n/gu, " ");
+  if (whitespace === "collapse") {
+    text = text.replace(/[ \t\n\f]+/gu, " ");
+    if (/^$|[ \n]$/u.test(flow.children.at(-1)?.text ?? "")) text = text.replace(/^ /u, "");
+  }
+  const node = textNode(text, marks);
+  if (node) flow.children.push(node);
+}
+
+function closeFlowParagraph(flow, whitespace) {
+  const children = flow.children;
+  flow.children = [];
+  const last = children.at(-1);
+  if (!last || children.every(({ text }) => /^[ \t]*$/u.test(text))) return;
+  last.text = last.text.replace(whitespace === "collapse" ? / ?\n?$/u : /\n$/u, "");
+  flow.target.push({ type: "paragraph", children });
+}
+
+function collectBlocks(nodes, whitespace) {
   const blocks = [];
-  const stack = [{ type: "nodes", source: [...nodes], target: blocks, index: 0 }];
+  const createFrame = (source, target, frameMarks, frameWhitespace) => ({
+    nodes: [...source], index: 0, marks: frameMarks, whitespace: frameWhitespace,
+    flow: { target, children: [] }, isBlock: true
+  });
+  const stack = [createFrame(nodes, blocks, {}, whitespace)];
   while (stack.length) {
     const frame = stack.at(-1);
-    if (frame.type === "nodes") {
-      if (frame.index >= frame.source.length) { stack.pop(); continue; }
-      const node = frame.source[frame.index++];
-      if (node.nodeType === Node.TEXT_NODE) {
-        const children = collectInlineNodes(node);
-        if (children.length) frame.target.push({ type: "paragraph", children });
-        continue;
-      }
-      if (node.nodeType !== Node.ELEMENT_NODE) continue;
-      const tag = node.tagName.toLowerCase();
-      if (["ul", "ol"].includes(tag)) {
-        const source = [...node.children].filter((child) => child.tagName.toLowerCase() === "li");
-        const items = source.map(() => []);
-        stack.push({ type: "commitList", target: frame.target, ordered: tag === "ol", items });
-        stack.push({ type: "listItems", source, items, index: 0 });
-        continue;
-      }
-      if (tag === "table") {
-        const source = [...node.querySelectorAll(":scope > tbody > tr, :scope > thead > tr, :scope > tr")]
-          .map((row) => [...row.children].filter((cell) => ["td", "th"].includes(cell.tagName.toLowerCase())));
-        const rows = source.map((row) => row.map(() => []));
-        stack.push({ type: "commitTable", target: frame.target, rows });
-        stack.push({ type: "tableCells", source, rows, rowIndex: 0, cellIndex: 0 });
-        continue;
-      }
-      const children = collectInlineNodes(node);
-      if (["p", "div", "h1", "h2", "h3", "h4", "blockquote"].includes(tag) || children.length) {
-        frame.target.push({ type: "paragraph", children });
-      }
+    if (frame.commit) {
+      stack.pop();
+      frame.commit();
       continue;
     }
-    if (frame.type === "listItems") {
-      if (frame.index >= frame.source.length) { stack.pop(); continue; }
-      const index = frame.index++;
-      stack.push({ type: "nodes", source: [...frame.source[index].childNodes], target: frame.items[index], index: 0 });
+    const { flow } = frame;
+    if (frame.index >= frame.nodes.length) {
+      stack.pop();
+      if (frame.isBlock) closeFlowParagraph(flow, frame.whitespace);
       continue;
     }
-    if (frame.type === "tableCells") {
-      while (frame.rowIndex < frame.source.length && frame.cellIndex >= frame.source[frame.rowIndex].length) {
-        frame.rowIndex += 1;
-        frame.cellIndex = 0;
-      }
-      if (frame.rowIndex >= frame.source.length) { stack.pop(); continue; }
-      const rowIndex = frame.rowIndex;
-      const cellIndex = frame.cellIndex++;
-      stack.push({ type: "nodes", source: [...frame.source[rowIndex][cellIndex].childNodes], target: frame.rows[rowIndex][cellIndex], index: 0 });
+    const node = frame.nodes[frame.index++];
+    if (node.nodeType === Node.TEXT_NODE) {
+      appendTextToFlow(flow, node.textContent, frame.marks, frame.whitespace);
       continue;
     }
-    stack.pop();
-    if (frame.type === "commitList") {
-      if (frame.items.length) frame.target.push({ type: "list", ordered: frame.ordered, items: frame.items });
-    } else if (frame.rows.length) frame.target.push({ type: "table", rows: frame.rows });
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const tag = node.tagName.toLowerCase();
+    if (IGNORED_TAGS.has(tag)) continue;
+    if (tag === "br") {
+      if (!node.className?.includes("Apple-interchange-newline")) flow.children.push(textNode("\n", frame.marks));
+      continue;
+    }
+    const marks = readInlineMarks(node, tag, frame.marks);
+    const nodeWhitespace = readWhitespaceMode(node, tag, frame.whitespace);
+    if (["ul", "ol", "table"].includes(tag)) {
+      closeFlowParagraph(flow, frame.whitespace);
+      const isTable = tag === "table";
+      const sources = isTable ? readTableCells(node) : [readListItems(node)];
+      const rows = sources.map((row) => row.map(() => []));
+      stack.push({
+        commit: () => {
+          if (isTable && rows.length) flow.target.push({ type: "table", rows });
+          if (!isTable && rows[0].length) flow.target.push({ type: "list", ordered: tag === "ol", items: rows[0] });
+        }
+      });
+      const entries = sources.flatMap((row, rowIndex) => row.map((source, index) => (
+        createFrame(source, rows[rowIndex][index], marks, nodeWhitespace)
+      )));
+      entries.reverse().forEach((entry) => stack.push(entry));
+      continue;
+    }
+    const isBlock = BLOCK_TAGS.has(tag);
+    if (isBlock) closeFlowParagraph(flow, frame.whitespace);
+    stack.push({ nodes: [...node.childNodes], index: 0, marks, whitespace: nodeWhitespace, flow, isBlock });
   }
   return blocks;
 }
 
 export function planningRichTextFromElement(element, fallbackText = "") {
   if (!element) return createPlanningRichTextFromPlainText(fallbackText);
-  return normalizePlanningRichText({ version: PLANNING_RICH_TEXT_VERSION, blocks: collectBlocks(element.childNodes) }, fallbackText);
+  return normalizePlanningRichText({
+    version: PLANNING_RICH_TEXT_VERSION,
+    blocks: collectBlocks(element.childNodes, "editor")
+  }, fallbackText);
+}
+
+function createLineNodes(text, documentRef) {
+  return text.split("\n").flatMap((line, index) => [
+    ...(index ? [documentRef.createElement("br")] : []),
+    ...(line ? [documentRef.createTextNode(line)] : [])
+  ]);
 }
 
 function appendInline(parent, inline, documentRef) {
-  let node = documentRef.createTextNode(inline.text);
+  let nodes = createLineNodes(inline.text, documentRef);
+  const wrap = (tagName, className = "") => {
+    const element = documentRef.createElement(tagName);
+    if (className) element.className = className;
+    element.append(...nodes);
+    nodes = [element];
+    return element;
+  };
   if (inline.link) {
-    const link = documentRef.createElement("a");
-    link.className = "planning-note-link";
+    const link = wrap("a", "planning-note-link");
     link.href = inline.link;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.referrerPolicy = "no-referrer";
     link.contentEditable = "false";
-    link.append(node); node = link;
   }
-  if (inline.underline) { const wrap = documentRef.createElement("u"); wrap.append(node); node = wrap; }
-  if (inline.italic) { const wrap = documentRef.createElement("em"); wrap.append(node); node = wrap; }
-  if (inline.bold) { const wrap = documentRef.createElement("strong"); wrap.append(node); node = wrap; }
-  if (inline.size) { const wrap = documentRef.createElement("span"); wrap.className = `planning-rich-size-${inline.size}`; wrap.append(node); node = wrap; }
-  if (Object.hasOwn(inline, "color")) { const wrap = documentRef.createElement("span"); wrap.className = `planning-rich-color-${inline.color || "default"}`; wrap.append(node); node = wrap; }
-  parent.append(node);
+  if (inline.underline) wrap("u");
+  if (inline.italic) wrap("em");
+  if (inline.bold) wrap("strong");
+  if (inline.size) wrap("span", `planning-rich-size-${inline.size}`);
+  if (Object.hasOwn(inline, "color")) wrap("span", `planning-rich-color-${inline.color || "default"}`);
+  parent.append(...nodes);
 }
 
 function appendBlocks(parent, blocks, documentRef) {
@@ -327,8 +387,8 @@ function appendBlocks(parent, blocks, documentRef) {
     const { parent: target, block } = stack.pop();
     if (block.type === "paragraph") {
       const paragraph = documentRef.createElement("p");
-      if (!block.children.length) paragraph.append(documentRef.createElement("br"));
-      else block.children.forEach((inline) => appendInline(paragraph, inline, documentRef));
+      block.children.forEach((inline) => appendInline(paragraph, inline, documentRef));
+      if (/^$|\n$/u.test(block.children.at(-1)?.text ?? "")) paragraph.append(documentRef.createElement("br"));
       target.append(paragraph);
       continue;
     }
@@ -392,7 +452,60 @@ export function planningRichTextFromClipboard(html, text) {
   if (!html || typeof document === "undefined") return createPlanningRichTextFromPlainText(text);
   const template = document.createElement("template");
   template.innerHTML = html;
-  return normalizePlanningRichText({ version: PLANNING_RICH_TEXT_VERSION, blocks: collectBlocks(template.content.childNodes) }, text);
+  return normalizePlanningRichText({
+    version: PLANNING_RICH_TEXT_VERSION,
+    blocks: collectBlocks(template.content.childNodes, "collapse")
+  }, text);
+}
+
+function findCaretParagraph(blocks) {
+  const stack = [blocks];
+  while (stack.length) {
+    const container = stack.pop();
+    for (let index = 0; index < container.length; index += 1) {
+      const block = container[index];
+      if (block.type === "list") block.items.forEach((item) => stack.push(item));
+      else if (block.type === "table") block.rows.forEach((row) => row.forEach((cell) => stack.push(cell)));
+      else if (block.children.some(({ text }) => text.includes(PLANNING_RICH_TEXT_CARET))) return { container, index };
+    }
+  }
+  return null;
+}
+
+function lastListParagraph(block) {
+  let current = block;
+  while (current?.type === "list") current = current.items.at(-1)?.at(-1);
+  return current?.type === "paragraph" ? current : null;
+}
+
+export function insertPlanningRichTextAtCaret(value, inserted) {
+  const documentValue = normalizePlanningRichText(value);
+  const position = findCaretParagraph(documentValue.blocks);
+  if (!position) return documentValue;
+  const { container, index } = position;
+  const { children } = container[index];
+  const caretIndex = children.findIndex(({ text }) => text.includes(PLANNING_RICH_TEXT_CARET));
+  const { text: caretText, link: _link, ...caretMarks } = children[caretIndex];
+  const [textBefore, textAfter] = caretText.split(PLANNING_RICH_TEXT_CARET);
+  const before = [...children.slice(0, caretIndex), { ...caretMarks, text: textBefore }];
+  const after = [{ ...caretMarks, text: textAfter }, ...children.slice(caretIndex + 1)];
+  const caret = { ...caretMarks, text: PLANNING_RICH_TEXT_CARET };
+  const paragraph = (inlines) => ({ type: "paragraph", children: inlines });
+  const hasText = (inlines) => inlines.some(({ text }) => text);
+
+  const blocks = inserted.blocks.map((block) => (block.type === "paragraph"
+    ? paragraph(block.children.map((inline) => ({ ...caretMarks, ...inline })))
+    : block));
+  const startsWithText = blocks[0].type === "paragraph";
+  if (startsWithText) blocks[0] = paragraph([...before, ...blocks[0].children]);
+  else if (hasText(before)) blocks.unshift(paragraph(before));
+  const last = blocks.at(-1);
+  const listEnd = hasText(after) ? null : lastListParagraph(last);
+  if (last.type === "paragraph") blocks[blocks.length - 1] = paragraph([...last.children, caret, ...after]);
+  else if (listEnd) listEnd.children.push(caret);
+  else blocks.push(paragraph([caret, ...after]));
+  container.splice(index, 1, ...blocks);
+  return normalizePlanningRichText(documentValue);
 }
 
 export function linkifyPlanningRichText(value, fallbackText = "") {

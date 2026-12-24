@@ -60,13 +60,24 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
       bells = 0;
       return state;
     };
-    const setDuration = (minutes) => {
-      const input = document.getElementById('work-order-duration');
-      input.value = String(minutes);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+    const durationInput = document.getElementById('work-order-duration');
+    const typeDuration = (minutes) => {
+      durationInput.value = String(minutes);
+      durationInput.dispatchEvent(new Event('input', { bubbles: true }));
     };
-    setDuration(10);
+    const setDuration = (minutes) => {
+      typeDuration(minutes);
+      durationInput.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    typeDuration(10);
     document.getElementById('timer-work-order-start').click();
+    setStart(8);
+    observe();
+    typeDuration(4);
+    const firstDigit = observe();
+    setDuration(45);
+    const changedWhileRunning = { ...observe(), minutes: store.getState().durationMinutes };
+    setDuration(10);
     setStart(11);
     const expired = observe();
     type('Während des Alarms');
@@ -105,9 +116,11 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
     await settle();
     const withDevice = { openedStreams, startDisabledWhileStarting };
     controller.dispose();
-    return { expired, typedWhileRinging, typedAfterDismissal, extended, expiredAgain, oldPlan, withoutDevice, withDevice };
+    return { firstDigit, changedWhileRunning, expired, typedWhileRinging, typedAfterDismissal, extended, expiredAgain, oldPlan, withoutDevice, withDevice };
   });
 
+  assert.deepEqual(result.firstDigit, { alarm: false, rang: false });
+  assert.deepEqual(result.changedWhileRunning, { alarm: false, rang: false, minutes: 45 });
   assert.deepEqual(result.expired, { alarm: true, rang: true });
   assert.equal(result.typedWhileRinging.alarm, true);
   assert.deepEqual(result.typedAfterDismissal, { alarm: false, rang: false });

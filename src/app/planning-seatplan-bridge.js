@@ -202,9 +202,13 @@ export function createPlanningSeatplanBridge({
   const dispatchBlockedResult = (type, detail = null) => {
     const source = detail && typeof detail === 'object' ? detail : {};
     const lifecycle = refreshWorkspaceLifecycle();
+    const contextToken = String(source.contextToken || '');
     const result = {
       requestId: String(source.requestId || ''),
       courseId: Number(source.courseId || 0) || null,
+      contextToken,
+      requestContextToken: contextToken,
+      rosterToken: String(source.rosterToken || ''),
       ...(source.mode === 'seatplan-refresh' ? { mode: source.mode } : {}),
       returnTab: String(source.returnTab || ''),
       ok: false,
@@ -480,7 +484,7 @@ export function createPlanningSeatplanBridge({
     const controller = moduleControllers[id]?.();
     if (!controller) return;
     const detail = { collapsed: getChromeCollapsed() };
-    if (id === TAB_GRADES || id === TAB_SEATPLAN || id === TAB_PLANNING) detail.activeTab = activeTab;
+    if ([TAB_GRADES, TAB_SEATPLAN, TAB_PLANNING, TAB_NAME_LEARNING].includes(id)) detail.activeTab = activeTab;
     controller.applyShellLayout?.(detail);
   }
 

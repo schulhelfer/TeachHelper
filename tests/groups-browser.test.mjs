@@ -373,3 +373,76 @@ test('Groups preserves touch movement, suggestion rules, locked assignments, and
   assert.ok(Number.parseFloat(result.expandedScale) > 0);
   assert.ok(Number.parseFloat(result.collapsedScale) > 0);
 });
+
+test('Groups keeps performance classes until the conditions are saved and restores saved sizes and members', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  assert.equal(await bootGroups(evaluate, `conditions-${Date.now()}`), true);
+  const result = await evaluate(async () => {
+    const wait = (delay = 0) => new Promise(done => window.setTimeout(done, delay));
+    const importPlan = async (sizes) => {
+      const plan = {
+        version: 1,
+        grid: { rows: 1, cols: 2 },
+        activeSeats: ['1-1', '1-2'],
+        lockedSeats: [],
+        seats: { '1-1': ['01', '02'], '1-2': ['unknown'] },
+        seatTopics: {},
+        students: ['A', 'D', 'B', 'C', 'A', 'B'].map((performanceFlair, index) => ({
+          id: `0${index + 1}`, first: 'Person', last: String(index + 1), performanceFlair, buddies: [], foes: [], randomWeight: 1,
+        })),
+        performanceFlairCount: 4,
+        ...sizes,
+      };
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([JSON.stringify(plan)], 'plan.json', { type: 'application/json' }));
+      const input = document.getElementById('import-plan-file');
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      while (input.files.length) await wait(10);
+      await wait(30);
+      return [document.getElementById('min-group-size').value, document.getElementById('max-group-size').value];
+    };
+    const smallerSizes = await importPlan({ minGroupSize: 1, maxGroupSize: 2 });
+    const largerSizes = await importPlan({ minGroupSize: 4, maxGroupSize: 6 });
+    const loadedMembers = [...document.querySelectorAll('#groups-grid .seat-chip')].map(node => node.dataset.sid);
+
+    const conditions = () => ({
+      count: document.getElementById('performance-flair-count-input').value,
+      second: document.querySelector('select[data-student-id="02"][data-preference="performance-flair"]').value,
+    });
+    const cardClasses = () => [...document.querySelectorAll('#groups-grid .seat-chip-flair')].map(node => node.textContent);
+    const change = (node, value) => {
+      node.value = value;
+      node.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const open = () => document.getElementById('group-seat-preferences').click();
+    const save = () => document.getElementById('preferences-form').requestSubmit();
+
+    open();
+    change(document.getElementById('performance-flair-count-input'), '2');
+    const reduced = conditions();
+    document.getElementById('preferences-cancel').click();
+    open();
+    const afterCancel = { ...conditions(), cards: cardClasses() };
+    change(document.querySelector('select[data-student-id="02"][data-preference="performance-flair"]'), 'C');
+    save();
+    const afterSave = cardClasses();
+    open();
+    change(document.getElementById('performance-flair-count-input'), '2');
+    save();
+    const afterReducing = cardClasses();
+    open();
+    return { smallerSizes, largerSizes, loadedMembers, reduced, afterCancel, afterSave, afterReducing, reopened: conditions() };
+  });
+
+  assert.deepEqual(result, {
+    smallerSizes: ['1', '2'],
+    largerSizes: ['4', '6'],
+    loadedMembers: ['01', '02'],
+    reduced: { count: '2', second: '' },
+    afterCancel: { count: '4', second: 'D', cards: ['A', 'D'] },
+    afterSave: ['A', 'C'],
+    afterReducing: ['A'],
+    reopened: { count: '2', second: '' },
+  });
+});

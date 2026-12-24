@@ -276,3 +276,19 @@ test('workspace storage grades with the bonus rule and round trips the bonus fla
   assert.equal(reopened.getGradeEntry(student.id, assessmentId).value,
     calculateGradeTestValue([{ id: 'a', maxBe: 25 }], { a: 18 }));
 });
+
+test('AFB shares of tasks covering two levels add up to the whole', () => {
+  const shares = calculateGradeTestAfbShares([
+    { id: 'one', maxBe: 2.5, afb: 'I/II' },
+    { id: 'two', maxBe: 2.5, afb: 'II/III' },
+    { id: 'three', maxBe: 5, afb: 'II' },
+  ]);
+  assert.deepEqual(shares.rows.map((row) => row.percent), [12.5, 75, 12.5]);
+  assert.equal(shares.totalBe, 10);
+  const narrowLead = calculateGradeTestAfbShares([
+    { id: 'one', maxBe: 0.5, afb: 'I/II' },
+    { id: 'two', maxBe: 2.5, afb: 'II/III' },
+  ]);
+  assert.deepEqual(narrowLead.rows.map((row) => row.percent), [8.3, 50, 41.7]);
+  assert.equal(narrowLead.rules.find((rule) => rule.id === 'afb-ii-largest').ok, true);
+});

@@ -162,14 +162,22 @@ test('Rastervorschau fügt an jeder sichtbaren Kante Zeilen und Spalten hinzu od
   await evaluate.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
 
   const minimum = await evaluate(() => {
-    const { query, open, button, dimensions, savedCellCount } = window.gridDialogTest;
+    const { query, open, button, dimensions, savedCellCount, seats } = window.gridDialogTest;
     const escaped = !query('#grid-dialog').open && savedCellCount() === 20;
     open();
     button('left').click();
     query('#grid-dialog-minimum').click();
     const closed = !query('#grid-dialog').open;
+    const merged = [...query('#grid').querySelectorAll('.grid-link.merged')].map(link => [link.dataset.a, link.dataset.b]);
     open();
-    return { escaped, closed, dimensions: dimensions(), cells: savedCellCount() };
+    return { escaped, closed, dimensions: dimensions(), cells: savedCellCount(), seats: seats(), merged };
   });
-  assert.deepEqual(minimum, { escaped: true, closed: true, dimensions: [3, 4], cells: 12 });
+  assert.deepEqual(minimum, {
+    escaped: true,
+    closed: true,
+    dimensions: [3, 4],
+    cells: 12,
+    seats: [['1-1', 'TEACHER'], ['1-3', null], ['3-3', 'a'], ['3-4', 'b']],
+    merged: [['3-3', '3-4']],
+  });
 });

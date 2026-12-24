@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWorkspacePublicApi } from '../src/modules/workspace/public-api.js';
 import { WorkspaceStore } from '../src/modules/workspace/store.js';
+import { calculateWeightedGrade, combineGradePeriods } from '../src/shared/school-data/grades.js';
+import { loadGradesInternals } from './helpers/grades-module.mjs';
 
 const FLAIR = 'P1';
 const PERIODS = ['h1', 'h2', 'year'];
@@ -133,4 +135,53 @@ test('a locked grade area exposes no overview values', () => {
   access.allowed = false;
   const values = data.calculateGradeOverviewValues(courseId, students.map(({ id }) => id), columns);
   assert.ok(values.flat().every((value) => value === null || value.total === 0));
+});
+
+test('course totals keep their exact value so that only the display rounds to whole points', () => {
+  const store = new WorkspaceStore();
+  const courseId = store.createCourse(store.getActiveSchoolYear().id, 'Testkurs');
+  const categories = () => [
+    { name: 'Bereich 1', weight: 60, subcategories: [] },
+    { name: 'Bereich 2', weight: 40, subcategories: [] },
+  ];
+  store.saveGradeStructure(courseId, { h1: categories(), h2: categories() });
+  store.replaceGradeStudentsForCourse(courseId, [{ firstName: 'Person', lastName: 'Test' }]);
+  const [student] = store.listGradeStudents(courseId);
+  const addGrades = (halfYear, categoryIndex, values) => values.forEach((value, index) => {
+    const title = `${halfYear}-${categoryIndex}-${index}`;
+    store.createGradeAssessment(courseId, {
+      title, halfYear, mode: 'grade', weight: 1, subcategoryId: null,
+      categoryId: store.getGradeStructure(courseId).periodCategories[halfYear][categoryIndex].id,
+    });
+    const assessment = store.listGradeAssessments(courseId).find((item) => item.title === title);
+    store.setGradeEntry(student.id, assessment.id, String(value));
+  });
+  addGrades('h1', 0, [4]);
+  addGrades('h1', 1, [5, 5, 5, 5, 6]);
+  addGrades('h2', 0, [4]);
+  addGrades('h2', 1, [5]);
+
+  const total = (period) => store.calculateGradeForStudentInCoursePeriod(student.id, courseId, period);
+  assert.equal(total('h1'), 4.48);
+  assert.equal(total('h2'), 4.4);
+  assert.equal(total('year'), 4.44);
+});
+
+test('the calculated value next to a grade never rounds to a different grade', async () => {
+  const { formatGradeTooltipDecimal, formatGradeDisplayForSystem } = await loadGradesInternals([
+    'formatGradeTooltipDecimal', 'formatGradeDisplayForSystem',
+  ]);
+  assert.deepEqual(
+    [4.44, 4.46, 1.45, 4.499999, 4.5, 7.35, 12, null].map((value) => formatGradeTooltipDecimal(value)),
+    ['4,4', '4,46', '1,45', '4,49', '4,5', '7,4', '12,0', '—'],
+  );
+  for (let hundredths = 0; hundredths <= 1500; hundredths += 1) {
+    const shown = formatGradeTooltipDecimal(hundredths / 100);
+    assert.equal(Math.round(Number(shown.replace(',', '.'))), Number(formatGradeDisplayForSystem(hundredths / 100)), shown);
+  }
+});
+
+test('fractional weights do not push a mean below its exact half point', () => {
+  assert.equal(calculateWeightedGrade([{ value: 2, weight: 2.2 }, { value: 11, weight: 1.4 }]), 5.5);
+  assert.equal(combineGradePeriods(4 + 1 / 7, 4 + 6 / 7), 4.5);
 });

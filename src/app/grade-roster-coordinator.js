@@ -531,6 +531,12 @@ export function createGradeRosterCoordinator({
       : '';
   };
 
+  const clearRosterSelection = () => {
+    selectedCourseId = 0;
+    selectedCourseName = '';
+    renderCoursePills();
+  };
+
   const getPickerStudents = (fallbackStudents) => pickerBinding?.students || fallbackStudents;
 
   const getPickerAutoDisableSelected = (fallbackValue) => (
@@ -590,6 +596,7 @@ export function createGradeRosterCoordinator({
     requestCourses,
     refreshOutdatedCourses,
     updateSharedRosterSelection,
+    clearRosterSelection,
     getPickerBinding,
     getPickerStudents,
     getPickerAutoDisableSelected,

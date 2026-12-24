@@ -83,9 +83,10 @@ function createHarness(inputs) {
     ...courseNavigationMethods,
     refs: { courseTable: table },
     store: {
-      updateLessonBlock(lessonId, patch) {
+      updateCourseLessonRow(lessonId, patch) {
         updates.push({ lessonId, patch });
       },
+      getCourseLessonRow: (lessonId) => [{ id: lessonId }],
     },
     renderWeekSection() {},
     renderLessonSection() {},

@@ -100,6 +100,15 @@ export async function readFileArrayBufferWithTimeout(file, options = {}) {
   );
 }
 
+export async function readTextFileWithTimeout(file, options = {}) {
+  const buffer = await readFileArrayBufferWithTimeout(file, options);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buffer);
+  }
+}
+
 async function readFileHeader(file, byteLength = 8, options = {}) {
   if (!file || typeof file.slice !== "function") {
     throw createFileValidationError("Datei konnte nicht gelesen werden.");

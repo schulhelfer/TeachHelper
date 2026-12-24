@@ -252,6 +252,7 @@ test('file actions resolve late controllers and preserve picker confirmation, re
     getPickerSpinDurationMs: () => 8000,
     confirmPickerBindingReplacement: async () => { calls.push(['confirm']); return allowReplacement; },
     clearPickerBinding: () => calls.push(['clear']),
+    clearRosterSelection: () => calls.push(['unselect', classroom.csvName]),
   };
   assert.equal(actions.getSuggestedPlanFileName(), 'Kurs 7 (Picker)');
   const text = JSON.stringify({
@@ -279,7 +280,7 @@ test('file actions resolve late controllers and preserve picker confirmation, re
   assert.deepEqual(calls, [
     ['confirm'], ['clear'],
     ['groups', { '1-1': ['01'] }, { restoreSeatAssignments: true }],
-    ['work', 'Recherche'], ['render'],
+    ['work', 'Recherche'], ['render'], ['unselect', 'Import'],
   ]);
   await actions.handlePlanImportAction();
   assert.deepEqual(calls.at(-1), ['picker', handle]);
@@ -292,4 +293,58 @@ test('file actions resolve late controllers and preserve picker confirmation, re
   coordinator.getPickerSpinDurationMs = (fallback) => fallback;
   await actions.downloadSeatPlan();
   assert.equal(exported.at(-1).randomPickerSpinDurationMs, 6500);
+});
+
+test('picker files contain neither portraits nor the groups of another class', async (t) => {
+  const exported = [];
+  installWindow(t, { showSaveFilePicker: async () => ({
+    createWritable: async () => ({
+      write: async (blob) => exported.push(JSON.parse(await blob.text())),
+      close: async () => {},
+    }),
+  }) });
+  const createStudents = (...entries) => entries.map(([id, last]) => ({
+    id, last, first: 'Person', portrait: { mime: 'image/webp', data: 'QUJD' },
+  }));
+  const groupStudents = createStudents(['1', 'A'], ['2', 'B']);
+  let courseStudents = createStudents(['1', 'C'], ['2', 'D']);
+  const actions = createClassroomFileActions({
+    ...createResources(),
+    documentRef: new EventTarget(),
+    els: {},
+    shellActionDialog: { prompt: async () => 'Pickerstand' },
+    showMessage: () => {},
+    getActiveTab: () => TAB_RANDOM_PICKER,
+    isRandomPickerTabActive: () => true,
+    getClassroomState: () => ({
+      getState: () => ({ students: groupStudents, headers: [], delim: ',', csvName: 'Andere Klasse' }),
+      isDemoActive: () => false,
+    }),
+    getGroupsController: () => ({ getPlanState: () => ({
+      activeSeats: ['1-1', '1-2'], lockedSeats: ['1-1'], seats: { '1-1': ['1', '2'], '1-2': [] }, seatTopics: { '1-1': 'Recherche' },
+    }) }),
+    getWorkPhaseController: () => null,
+    getGradeRosterCoordinator: () => ({
+      getPickerBinding: () => ({ courseName: 'Testkurs' }),
+      getPickerStudents: () => courseStudents,
+      getPickerAutoDisableSelected: (fallback) => fallback,
+      getPickerSpinDurationMs: (fallback) => fallback,
+    }),
+    getAutoDisableSelected: () => false,
+  });
+
+  await actions.downloadSeatPlan();
+  courseStudents = groupStudents;
+  await actions.downloadSeatPlan();
+
+  assert.deepEqual(exported.map(({ students, seats, lockedSeats, seatTopics }) => ({ students, seats, lockedSeats, seatTopics })), [
+    {
+      students: [{ id: '1', last: 'C', first: 'Person' }, { id: '2', last: 'D', first: 'Person' }],
+      seats: {}, lockedSeats: [], seatTopics: { '1-1': 'Recherche' },
+    },
+    {
+      students: [{ id: '1', last: 'A', first: 'Person' }, { id: '2', last: 'B', first: 'Person' }],
+      seats: { '1-1': ['1', '2'], '1-2': [] }, lockedSeats: ['1-1'], seatTopics: { '1-1': 'Recherche' },
+    },
+  ]);
 });

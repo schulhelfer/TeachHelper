@@ -1,7 +1,7 @@
 import { createPlanSnapshot } from './plan-format.js';
 import { loadPlan, pickPlanFile, savePlan } from './plan-persistence.js';
-import { assertFileSizeAtMost, FILE_LIMITS } from '../shared/file-guards.js';
-import { normalizeCsvCell, normalizeCsvHeader, parseCSV, splitStudentCsvRows } from '../shared/csv.js';
+import { assertFileSizeAtMost, FILE_LIMITS, readTextFileWithTimeout } from '../shared/file-guards.js';
+import { parseCSV, readStudentNames } from '../shared/csv.js';
 import {
   dataTransferHasFiles,
   isCsvFile,
@@ -17,6 +17,19 @@ import {
 import { clampPerformanceFlairCount } from '../modules/groups/index.js';
 import { TAB_RANDOM_PICKER } from '../shell/tabs.js';
 import { RANDOM_PICKER_SPIN_DURATION_MS, normalizeRandomPickerSpinDurationMs } from '../shared/random-picker-settings.js';
+import { buildStudentNameMatchKey } from '../shared/school-data/seatplan-transfer.js';
+
+function mapNamesById(students) {
+  return new Map(students.map(({ id, last, first }) => [String(id), buildStudentNameMatchKey(last, first)]));
+}
+
+function dropGroupsOfOtherClass(groupsPlan, groupStudents, rosterStudents) {
+  const groupNames = mapNamesById(groupStudents);
+  const rosterNames = mapNamesById(rosterStudents);
+  const isSameClass = Object.values(groupsPlan.seats || {}).flat()
+    .every(id => groupNames.has(id) && groupNames.get(id) === rosterNames.get(id));
+  return isSameClass ? groupsPlan : { ...groupsPlan, seats: {}, lockedSeats: [] };
+}
 
 export function createClassroomFileActions({
   documentRef: document,
@@ -101,7 +114,9 @@ export function createClassroomFileActions({
         delimiter: classroom.delim,
         csvName: rosterName,
       },
-      groups: groupsPlanState,
+      groups: pickerBinding
+        ? dropGroupsOfOtherClass(groupsPlanState, classroom.students, rosterStudents)
+        : groupsPlanState,
       randomPicker: {
         autoDisableSelected,
         spinDurationMs: isRandomPickerTabActive()
@@ -266,77 +281,8 @@ export function createClassroomFileActions({
       });
     }
     updateCsvStatusDisplay();
+    getGradeRosterCoordinator()?.clearRosterSelection();
     return true;
-  }
-
-  function splitCombinedStudentName(value) {
-    const combined = normalizeCsvCell(value);
-    if (!combined) return { first: '', last: '' };
-    if (combined.includes(',')) {
-      const [last, first] = combined.split(',');
-      return {
-        first: normalizeCsvCell(first),
-        last: normalizeCsvCell(last),
-      };
-    }
-    const parts = combined.split(/\s+/).filter(Boolean);
-    return {
-      first: normalizeCsvCell(parts.shift() || ''),
-      last: normalizeCsvCell(parts.join(' ')),
-    };
-  }
-
-  function resolveStudentColumnIndexes(headers, rows) {
-    const normalizedHeaders = Array.isArray(headers) ? headers.map(normalizeCsvHeader) : [];
-    const findIndex = aliases => normalizedHeaders.findIndex(cell => aliases.includes(cell));
-    const lastIndex = findIndex(['nachname', 'name', 'surname', 'last', 'lastname', 'familienname']);
-    const firstIndex = findIndex(['vorname', 'firstname', 'first', 'givenname', 'rufname']);
-    const combinedIndex = findIndex(['schüler', 'schueler', 'schülername', 'schuelername', 'student', 'lernende', 'lernender']);
-    if (lastIndex >= 0 || firstIndex >= 0 || combinedIndex >= 0) {
-      return { lastIndex, firstIndex, combinedIndex };
-    }
-    const sampleRow = Array.isArray(rows)
-      ? rows.find(row => Array.isArray(row) && row.some(cell => normalizeCsvCell(cell)))
-      : null;
-    const fallbackOffset = /^(\d+\.?)?$/.test(normalizedHeaders[0] ?? '') && normalizedHeaders.length >= 3 ? 1 : 0;
-    if (sampleRow && sampleRow.length >= fallbackOffset + 2) {
-      return { lastIndex: fallbackOffset, firstIndex: fallbackOffset + 1, combinedIndex: -1 };
-    }
-    if (sampleRow && sampleRow.length >= 3) {
-      return { lastIndex: 1, firstIndex: 2, combinedIndex: -1 };
-    }
-    return { lastIndex: 0, firstIndex: 1, combinedIndex: -1 };
-  }
-
-  function readStudents(rows, headers = []) {
-    const { lastIndex, firstIndex, combinedIndex } = resolveStudentColumnIndexes(headers, rows);
-    const students = [];
-    for (const r of rows) {
-      let first = '';
-      let last = '';
-      if (lastIndex >= 0 || firstIndex >= 0) {
-        last = normalizeCsvCell(r?.[lastIndex] || '');
-        first = normalizeCsvCell(r?.[firstIndex] || '');
-      }
-      if ((!last && !first) && combinedIndex >= 0) {
-        const parsed = splitCombinedStudentName(r?.[combinedIndex] || '');
-        first = parsed.first;
-        last = parsed.last;
-      }
-      if (last || first) {
-        const id = String(students.length + 1).padStart(2, '0');
-        students.push({
-          id,
-          first,
-          last,
-          performanceFlair: '',
-          buddies: [],
-          foes: [],
-          randomWeight: RANDOM_PICKER_DEFAULT_WEIGHT
-        });
-      }
-    }
-    return students;
   }
 
   function updateCsvStatusDisplay() {
@@ -370,23 +316,18 @@ export function createClassroomFileActions({
     if (!file) return;
     assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, 'CSV-Datei');
     const guessedLabel = sanitizeExportFileName(stripFileExtension(file.name));
-    const text = await file.text();
-    const parsedCsv = parseCSV(text);
-    let rows = parsedCsv.rows;
-    if (!rows.length) { showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' }); return; }
-    const isSeparatorRow = (row) => {
-      if (!Array.isArray(row)) return false;
-      const normalized = row
-        .map(val => String(val ?? '').trim())
-        .join('')
-        .toLowerCase();
-      return /^sep\s*=/.test(normalized);
-    };
-    rows = rows.filter(row => !isSeparatorRow(row));
-    if (!rows.length) { showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' }); return; }
-    const { headers, layoutRow, dataRows } = splitStudentCsvRows(rows);
-    if (!layoutRow.length) { showMessage('Nur leere Zeilen gefunden.', 'warn', { presentation: 'toast' }); return; }
-    const students = readStudents(dataRows, layoutRow);
+    const { rows, delimiter } = parseCSV(await readTextFileWithTimeout(file));
+    const { headers, names, isBlank } = readStudentNames(rows);
+    if (isBlank) { showMessage('Keine Daten gefunden.', 'warn', { presentation: 'toast' }); return; }
+    const students = names.map(({ first, last }, index) => ({
+      id: String(index + 1).padStart(2, '0'),
+      first,
+      last,
+      performanceFlair: '',
+      buddies: [],
+      foes: [],
+      randomWeight: RANDOM_PICKER_DEFAULT_WEIGHT,
+    }));
     const replacesPickerBinding = isRandomPickerTabActive()
       && Boolean(getGradeRosterCoordinator()?.getPickerBinding?.());
     if (replacesPickerBinding && !await getGradeRosterCoordinator().confirmPickerBindingReplacement()) {
@@ -395,7 +336,7 @@ export function createClassroomFileActions({
     if (replacesPickerBinding) getGradeRosterCoordinator().clearPickerBinding();
     getClassroomState().updateState({
       headers,
-      delim: parsedCsv.delimiter,
+      delim: delimiter,
       csvName: guessedLabel || getClassroomState().getState().csvName,
       performanceFlairCount: 4,
       students,
@@ -459,6 +400,8 @@ export function createClassroomFileActions({
           scope: 'csv-import',
           source: 'file-input',
         });
+      } finally {
+        els.file.value = '';
       }
     });
 

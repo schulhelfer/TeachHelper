@@ -117,6 +117,7 @@ export function mountGroups({
     staticDisposers.push(() => target.removeEventListener(type, handler, options));
   };
   let groupState = createGroupsState();
+  let preferencesPerformanceFlairCount = clampPerformanceFlairCount(getPerformanceFlairCount());
   const state = new Proxy({}, {
     get(_target, property) {
       if (property === 'students') {
@@ -404,13 +405,6 @@ export function mountGroups({
     if (firstRank < 0 || secondRank < 0) return null;
     return Math.abs(firstRank - secondRank);
   }
-  function sanitizePerformanceFlairCountInStudents(count = state.performanceFlairCount, students = state.students) {
-    if (!Array.isArray(students)) return;
-    students.forEach((student) => {
-      if (!student || typeof student !== 'object') return;
-      student.performanceFlair = sanitizePerformanceFlairForCount(student.performanceFlair, count);
-    });
-  }
   function formatPerformanceFlairRangeLabel(count = state.performanceFlairCount) {
     const normalizedCount = clampPerformanceFlairCount(count, 4);
     return `A-${getPerformanceFlairLabel(normalizedCount - 1)}`;
@@ -448,7 +442,7 @@ export function mountGroups({
       draft.set(sid, {
         buddies: Array.from({ length: PREFERENCE_SLOT_COUNT }, (_, index) => student.buddies?.[index] || ''),
         foes: Array.from({ length: PREFERENCE_SLOT_COUNT }, (_, index) => student.foes?.[index] || ''),
-        performanceFlair: sanitizePerformanceFlairForCount(student.performanceFlair),
+        performanceFlair: sanitizePerformanceFlairForCount(student.performanceFlair, preferencesPerformanceFlairCount),
       });
     });
     return draft;
@@ -469,7 +463,7 @@ export function mountGroups({
       }
       const entry = draft.get(sid);
       if (select.dataset.preference === 'performance-flair') {
-        entry.performanceFlair = sanitizePerformanceFlairForCount(select.value);
+        entry.performanceFlair = sanitizePerformanceFlairForCount(select.value, preferencesPerformanceFlairCount);
         return;
       }
       const slot = Number(select.dataset.prefSlot);
@@ -481,6 +475,10 @@ export function mountGroups({
       }
     });
     return draft;
+  }
+  function openSeatPreferences() {
+    preferencesPerformanceFlairCount = clampPerformanceFlairCount(state.performanceFlairCount);
+    buildSeatPreferencesTable();
   }
   function buildSeatPreferencesTable(draft = null) {
     if (!els.preferencesTableBody) return;
@@ -533,13 +531,16 @@ export function mountGroups({
     placeholder.value = '';
     placeholder.textContent = '-';
     select.appendChild(placeholder);
-    getAllowedPerformanceFlairs().forEach((flair) => {
+    getAllowedPerformanceFlairs(preferencesPerformanceFlairCount).forEach((flair) => {
       const option = doc.createElement('option');
       option.value = flair;
       option.textContent = flair;
       select.appendChild(option);
     });
-    select.value = sanitizePerformanceFlairForCount(draft?.performanceFlair ?? student.performanceFlair);
+    select.value = sanitizePerformanceFlairForCount(
+      draft?.performanceFlair ?? student.performanceFlair,
+      preferencesPerformanceFlairCount,
+    );
     const wrap = doc.createElement('div');
     wrap.className = 'select-wrap';
     wrap.appendChild(select);
@@ -601,7 +602,7 @@ export function mountGroups({
       refreshPreferenceOptionsForStudent(sid);
     });
   }
-  function buildPerformanceFlairSummaryStats(draft = null, count = state.performanceFlairCount) {
+  function buildPerformanceFlairSummaryStats(draft = null, count = preferencesPerformanceFlairCount) {
     const flairs = getAllowedPerformanceFlairs(count);
     const counts = new Map(flairs.map((flair) => [flair, 0]));
     let unassigned = 0;
@@ -664,29 +665,16 @@ export function mountGroups({
     countInput.id = 'performance-flair-count-input';
     countInput.inputMode = 'numeric';
     countInput.maxLength = 3;
-    countInput.value = String(clampPerformanceFlairCount(state.performanceFlairCount));
+    countInput.value = String(preferencesPerformanceFlairCount);
     countInput.dataset.performanceFlairCountInput = '1';
     countInput.setAttribute('aria-label', 'Anzahl an Leistungsklassen');
     countControl.appendChild(countInput);
 
     els.preferencesPerformanceSummary.appendChild(countControl);
   }
-  function applyPerformanceFlairCount(nextValue, draft = null) {
-    const nextCount = clampPerformanceFlairCount(nextValue);
-    state.performanceFlairCount = nextCount;
-    sanitizePerformanceFlairCountInStudents(nextCount);
-    if (draft instanceof Map) {
-      draft.forEach((entry) => {
-        if (!entry || typeof entry !== 'object') return;
-        entry.performanceFlair = sanitizePerformanceFlairForCount(entry.performanceFlair, nextCount);
-      });
-      buildSeatPreferencesTable(draft);
-      return;
-    }
-    buildSeatPreferencesTable();
-  }
   function savePreferencesFromForm() {
     if (!els.preferencesTableBody) return;
+    state.performanceFlairCount = preferencesPerformanceFlairCount;
     const selects = els.preferencesTableBody.querySelectorAll('select[data-student-id][data-pref-type]');
     const performanceSelects = els.preferencesTableBody.querySelectorAll('select[data-student-id][data-preference="performance-flair"]');
     const buddyMap = new Map();
@@ -715,6 +703,7 @@ export function mountGroups({
       applyPreferenceSlots(student, foeSlots, 'foe');
       student.performanceFlair = flairMap.get(student.id) || '';
     });
+    renderSeats();
   }
   function applyPreferenceSlots(student, slots, variant) {
     const entries = [];
@@ -2068,15 +2057,15 @@ export function mountGroups({
           .map((studentId) => sanitizePerformanceFlairForCount(studentById.get(studentId)?.performanceFlair))
           .filter(Boolean)
       );
-      if (flairSet.size !== 1) {
+      if (flairSet.size > 1) {
         showMessage(
           `${formatGroupSuggestionSeatLabel(seatId, state.activeSeatOrder)} mischt Leistungsstufen. Entsperre oder bereinige die Gruppe zuerst.`,
           'warn'
         );
         return null;
       }
-      const flair = [...flairSet][0];
-      lockedCounts.set(flair, (lockedCounts.get(flair) || 0) + occupants.length);
+      const [flair] = flairSet;
+      if (flair) lockedCounts.set(flair, (lockedCounts.get(flair) || 0) + occupants.length);
     }
     const remainingCounts = new Map(allowedFlairs.map((flair) => [flair, 0]));
     state.students.forEach((student) => {
@@ -2533,8 +2522,10 @@ export function mountGroups({
     state.gridCols = planCols !== null
       ? clampGridDimension(Math.max(planCols, requiredCols))
       : clampGridDimension(Math.max(currentCols, requiredCols));
-    state.minGroupSize = clampMinGroupSize(data.minGroupSize ?? state.minGroupSize);
+    const minGroupSize = data.minGroupSize ?? state.minGroupSize;
+    state.minGroupSize = 1;
     state.maxGroupSize = clampMaxGroupSize(data.maxGroupSize ?? state.maxGroupSize);
+    state.minGroupSize = clampMinGroupSize(minGroupSize);
     const fallbackActiveOrder = Array.from(buildFullActiveSet(state.gridRows, state.gridCols));
     const nextActiveOrder = activeSeatOrder.length
       ? activeSeatOrder
@@ -2546,10 +2537,11 @@ export function mountGroups({
       .map(id => sanitizeSeatIdWithinLimit(id))
       .filter(id => id && state.activeSeats.has(id));
     state.lockedSeats = restoreSeatAssignments ? new Set(sanitizedLocks) : new Set();
+    const knownStudentIds = new Set(state.students.map(student => String(student.id)));
     state.seats = {};
     state.activeSeats.forEach(id => {
-      state.seats[id] = restoreSeatAssignments && seatAssignments.has(id)
-        ? ensureSeatList(seatAssignments.get(id))
+      state.seats[id] = restoreSeatAssignments
+        ? ensureSeatList(seatAssignments.get(id)).filter(studentId => knownStudentIds.has(studentId))
         : [];
     });
     const topics = {};
@@ -2594,12 +2586,14 @@ export function mountGroups({
     const parsed = Number.parseInt(trimmed, 10);
     if (!/^[0-9]+$/.test(trimmed) || parsed < 2 || parsed > MAX_PERFORMANCE_FLAIR_COUNT) {
       showMessage(`Bitte eine Zahl zwischen 2 und ${MAX_PERFORMANCE_FLAIR_COUNT} eingeben.`, 'warn', { presentation: 'toast' });
-      target.value = String(clampPerformanceFlairCount(state.performanceFlairCount));
+      target.value = String(preferencesPerformanceFlairCount);
       target.focus();
       target.select();
       return true;
     }
-    applyPerformanceFlairCount(parsed, readSeatPreferencesDraftFromForm());
+    const draft = readSeatPreferencesDraftFromForm();
+    preferencesPerformanceFlairCount = parsed;
+    buildSeatPreferencesTable(draft);
     return true;
   }
 
@@ -2643,7 +2637,7 @@ export function mountGroups({
     handleRosterReplacement,
     getPlanState,
     restorePlanState,
-    renderPreferences: buildSeatPreferencesTable,
+    renderPreferences: openSeatPreferences,
     savePreferences: savePreferencesFromForm,
     handlePreferencesChange,
     handlePerformanceFlairCountChange,

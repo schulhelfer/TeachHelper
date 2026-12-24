@@ -1,14 +1,28 @@
 import { ensurePdfLibLoaded } from '../../shared/pdf-vendor.js';
 import { PLANNING_RICH_TEXT_COLORS } from '../../shared/planning-rich-text.js';
 
+const UNPRINTABLE_CHARACTERS = /[^\n\x20-\x7E\u00A0-\u00AC\u00AE-\u00FFŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™]/gu;
+const CHARACTER_SUBSTITUTES = Object.freeze({
+  ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', ħ: 'h', Ħ: 'H', ŧ: 't', Ŧ: 'T', ı: 'i', ə: 'e', Ə: 'E', ẞ: 'SS',
+  '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2015': '—', '\u2212': '-',
+  '\u02BB': '‘', '\u02BC': '’', '\uF0B7': '•', '●': '•', '▪': '•',
+  '→': '->', '⇒': '=>', '←': '<-', '↔': '<->', '≤': '<=', '≥': '>=',
+});
+
+function replaceUnprintableCharacter(character) {
+  if (/\s/u.test(character)) return ' ';
+  if (/[\p{M}\p{Cc}\p{Cf}]/u.test(character)) return '';
+  if (CHARACTER_SUBSTITUTES[character]) return CHARACTER_SUBSTITUTES[character];
+  const isLetter = /[\p{Lu}\p{Ll}\p{Lt}]/u.test(character);
+  const baseCharacters = isLetter ? character.normalize('NFKD').replace(/\p{M}/gu, '') : character;
+  return baseCharacters.replace(UNPRINTABLE_CHARACTERS, '?');
+}
+
 function sanitizePdfText(value) {
   return String(value ?? '')
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u2010-\u2015]/g, '-')
-    .replace(/\u2026/g, '...')
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g, '?');
+    .normalize('NFC')
+    .replace(UNPRINTABLE_CHARACTERS, replaceUnprintableCharacter);
 }
 
 function sanitizeFileName(value, fallback = 'Teachhelper-Archiv') {
@@ -40,6 +54,8 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
   const pageHeight = 595.28;
   const margin = 30;
   const contentWidth = pageWidth - margin * 2;
+  const pageTitleHeight = 22;
+  const contentHeight = pageHeight - margin * 2 - pageTitleHeight;
   let page = null;
   let y = 0;
   let pageNumber = 0;
@@ -67,18 +83,29 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
     page.drawText(String(pageNumber), {
       x: pageWidth - margin - 20, y, size: 8, font, color: colors.muted,
     });
-    y -= 22;
+    y -= pageTitleHeight;
   };
 
   const ensureSpace = (height) => {
-    if (!page || y - height < margin) {
-      addPage();
-      return true;
-    }
-    return false;
+    if (!page || y - height < margin) addPage();
   };
 
-  const wrapText = (value, maxWidth, size, activeFont = font, maxLines = 4) => {
+  const keepOnOnePage = (height) => {
+    if (height <= contentHeight) ensureSpace(height);
+  };
+
+  const splitToWidth = (text, maxWidth, size, activeFont) => {
+    if (activeFont.widthOfTextAtSize(text, size) <= maxWidth) return [text];
+    const pieces = [''];
+    for (const character of text) {
+      const next = pieces.at(-1) + character;
+      if (next.length > 1 && activeFont.widthOfTextAtSize(next, size) > maxWidth) pieces.push(character);
+      else pieces[pieces.length - 1] = next;
+    }
+    return pieces;
+  };
+
+  const wrapText = (value, maxWidth, size, activeFont = font, maxLines = Infinity) => {
     const lines = [];
     for (const paragraph of sanitizePdfText(value || '').split('\n')) {
       const words = paragraph.split(/\s+/).filter(Boolean);
@@ -89,11 +116,13 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
       let line = '';
       for (const word of words) {
         const next = line ? `${line} ${word}` : word;
-        if (activeFont.widthOfTextAtSize(next, size) <= maxWidth || !line) line = next;
-        else {
-          lines.push(line);
-          line = word;
+        if (activeFont.widthOfTextAtSize(next, size) <= maxWidth) {
+          line = next;
+          continue;
         }
+        if (line) lines.push(line);
+        lines.push(...splitToWidth(word, maxWidth, size, activeFont));
+        line = lines.pop();
       }
       lines.push(line);
     }
@@ -104,7 +133,7 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
   };
 
   const drawLines = (lines, x, topY, size, activeFont = font, color = colors.text, lineHeight = size + 2) => {
-    lines.forEach((line, index) => page.drawText(sanitizePdfText(line), {
+    lines.forEach((line, index) => page.drawText(line, {
       x,
       y: topY - (index + 1) * lineHeight,
       size,
@@ -123,11 +152,15 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
   };
 
   const drawParagraph = (text) => {
-    const lines = wrapText(text, contentWidth, 9, font, 8);
-    const height = Math.max(18, lines.length * 11 + 4);
-    ensureSpace(height);
-    drawLines(lines, margin, y, 9, font, colors.text, 11);
-    y -= height;
+    const lineHeight = 11;
+    const lines = wrapText(text, contentWidth, 9);
+    keepOnOnePage(lines.length * lineHeight);
+    lines.forEach((line) => {
+      ensureSpace(lineHeight);
+      drawLines([line], margin, y, 9, font, colors.text, lineHeight);
+      y -= lineHeight;
+    });
+    y -= Math.max(4, 18 - lines.length * lineHeight);
   };
 
   const fontForRichInline = (inline) => {
@@ -143,21 +176,23 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
     (Array.isArray(children) ? children : []).forEach((inline) => {
       const size = Number(inline?.size) || baseSize;
       const activeFont = fontForRichInline(inline);
-      String(inline?.text || '').split(/(\s+)/).forEach((part) => {
+      sanitizePdfText(inline?.text).split(/(\s+)/).forEach((part) => {
         if (!part) return;
         if (part.includes('\n')) {
           part.split(/(\n)/).forEach((piece) => {
             if (piece === '\n') { lines.push([]); width = 0; }
             else if (piece) {
-              const pieceWidth = activeFont.widthOfTextAtSize(sanitizePdfText(piece), size);
+              const pieceWidth = activeFont.widthOfTextAtSize(piece, size);
               lines.at(-1).push({ ...inline, text: piece, size, activeFont, width: pieceWidth }); width += pieceWidth;
             }
           });
           return;
         }
-        const partWidth = activeFont.widthOfTextAtSize(sanitizePdfText(part), size);
-        if (width && width + partWidth > maxWidth && !/^\s+$/u.test(part)) { lines.push([]); width = 0; }
-        lines.at(-1).push({ ...inline, text: part, size, activeFont, width: partWidth }); width += partWidth;
+        splitToWidth(part, maxWidth, size, activeFont).forEach((piece) => {
+          const pieceWidth = activeFont.widthOfTextAtSize(piece, size);
+          if (width && width + pieceWidth > maxWidth && !/^\s+$/u.test(piece)) { lines.push([]); width = 0; }
+          lines.at(-1).push({ ...inline, text: piece, size, activeFont, width: pieceWidth }); width += pieceWidth;
+        });
       });
     });
     return lines;
@@ -167,23 +202,23 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
     const size = 9;
     const prefixWidth = prefix ? font.widthOfTextAtSize(prefix, size) + 4 : 0;
     const lines = richLines(children, contentWidth - indent - prefixWidth, size);
-    const lineHeight = Math.max(12, ...lines.flat().map((run) => Number(run.size) + 3), 12);
-    const height = Math.max(lineHeight, lines.length * lineHeight + 3);
-    ensureSpace(height);
+    const lineHeight = lines.flat().reduce((height, run) => Math.max(height, run.size + 3), 12);
+    keepOnOnePage(lines.length * lineHeight + 3);
     lines.forEach((line, lineIndex) => {
-      let x = margin + indent + (lineIndex === 0 ? 0 : prefixWidth);
-      if (lineIndex === 0 && prefix) page.drawText(prefix, { x, y: y - lineHeight, size, font, color: colors.text });
-      if (lineIndex === 0 && prefix) x += prefixWidth;
+      ensureSpace(lineHeight);
+      const baseline = y - lineHeight;
+      let x = margin + indent;
+      if (lineIndex === 0 && prefix) page.drawText(prefix, { x, y: baseline, size, font, color: colors.text });
+      x += prefixWidth;
       line.forEach((run) => {
-        const baseline = y - lineHeight;
         const color = richTextColor(run.color);
-        page.drawText(sanitizePdfText(run.text), { x, y: baseline, size: run.size, font: run.activeFont, color });
+        page.drawText(run.text, { x, y: baseline, size: run.size, font: run.activeFont, color });
         if (run.underline) page.drawLine({ start: { x, y: baseline - 1 }, end: { x: x + run.width, y: baseline - 1 }, thickness: 0.6, color });
         x += run.width;
       });
-      y -= lineIndex === lines.length - 1 ? 0 : lineHeight;
+      y = baseline;
     });
-    y -= lineHeight + 3;
+    y -= 3;
   };
 
   const plainRichBlock = (block) => {
@@ -218,24 +253,46 @@ export async function buildWorkspaceArchivePdfBytes(year, sections = []) {
     const firstWidth = columns.length > 1 ? 104 : contentWidth;
     const otherWidth = columns.length > 1 ? Math.max(54, (contentWidth - firstWidth) / (columns.length - 1)) : contentWidth;
     const widths = columns.map((_column, index) => index === 0 ? firstWidth : otherWidth);
-    const drawRow = (cells, header = false) => {
-      const cellLines = cells.map((cell, index) => wrapText(cell, widths[index] - 7, size, header ? boldFont : font, header ? 3 : 4));
-      const height = Math.max(18, Math.max(...cellLines.map((lines) => lines.length)) * lineHeight + 8);
-      const pageBroke = ensureSpace(height + (header ? 0 : 18));
-      if (pageBroke && !header) drawRow(columns, true);
+    const spaceBelowRow = 18;
+    const countLines = (cellLines) => Math.max(...cellLines.map((lines) => lines.length));
+    const getRowHeight = (lineCount) => Math.max(18, lineCount * lineHeight + 8);
+    const getFittingLineCount = (height) => Math.floor((height - spaceBelowRow - 8) / lineHeight);
+    const headerLines = columns.map((column, index) => wrapText(column, widths[index] - 7, size, boldFont, 12));
+    const headerHeight = getRowHeight(countLines(headerLines));
+    const drawCells = (cellLines, header = false) => {
+      const height = getRowHeight(countLines(cellLines));
       let x = margin;
-      cells.forEach((_cell, index) => {
+      cellLines.forEach((lines, index) => {
         page.drawRectangle({
           x, y: y - height, width: widths[index], height,
           borderColor: colors.line, borderWidth: 0.5,
           ...(header ? { color: colors.headerBg } : {}),
         });
-        drawLines(cellLines[index], x + 3.5, y - 3, size, header ? boldFont : font, colors.text, lineHeight);
+        drawLines(lines, x + 3.5, y - 3, size, header ? boldFont : font, colors.text, lineHeight);
         x += widths[index];
       });
       y -= height;
     };
-    drawRow(columns, true);
+    const continueOnNewPage = () => {
+      addPage();
+      drawCells(headerLines, true);
+    };
+    const drawRow = (cells) => {
+      let cellLines = cells.map((cell, index) => wrapText(cell, widths[index] - 7, size));
+      const lineCount = countLines(cellLines);
+      const fittingLineCount = getFittingLineCount(y - margin);
+      const fitsOnOnePage = lineCount <= getFittingLineCount(contentHeight - headerHeight);
+      if (lineCount > fittingLineCount && (fitsOnOnePage || fittingLineCount < 4)) continueOnNewPage();
+      while (countLines(cellLines) > getFittingLineCount(y - margin)) {
+        const pageLineCount = getFittingLineCount(y - margin);
+        drawCells(cellLines.map((lines) => lines.slice(0, pageLineCount)));
+        cellLines = cellLines.map((lines) => lines.slice(pageLineCount));
+        continueOnNewPage();
+      }
+      drawCells(cellLines);
+    };
+    ensureSpace(headerHeight);
+    drawCells(headerLines, true);
     if (!rows.length) drawRow(['Keine Daten', ...columns.slice(1).map(() => '')]);
     else rows.forEach((row) => drawRow(row.map((cell) => cell === null || cell === undefined || cell === '' ? '—' : String(cell))));
     y -= 10;
