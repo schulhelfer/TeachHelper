@@ -120,6 +120,27 @@ test('tab transitions settle rapid and overflow navigation on the latest request
     window.visualViewport?.dispatchEvent(new Event('resize'));
     await waitFor(() => !qrMenuItem.hidden && trigger.classList.contains('active')
       && tabSettled('work-phase', trigger), 'the QR tab in the overflow menu');
+    const moreTools = document.getElementById('more-tools');
+    const hover = (type, pointerType = 'mouse') => moreTools.dispatchEvent(new PointerEvent(type, { pointerType }));
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 350));
+    const hovering = {};
+    hover('pointerenter', 'touch');
+    hovering.touchIgnored = menu.hidden;
+    hover('pointerenter');
+    hovering.opened = !menu.hidden && trigger.getAttribute('aria-expanded') === 'true';
+    hover('pointerleave');
+    hover('pointerenter');
+    await pause();
+    hovering.staysOpenOnReturn = !menu.hidden;
+    hover('pointerleave');
+    await waitFor(() => menu.hidden, 'the overflow menu closing after hover');
+    hover('pointerenter');
+    trigger.click();
+    hover('pointerleave');
+    await pause();
+    hovering.clickKeepsOpen = !menu.hidden;
+    trigger.click();
+    hovering.secondClickCloses = menu.hidden;
     trigger.click();
     await waitFor(() => !menu.hidden, 'the open overflow menu');
     const qrWasOverflowed = !qrMenuItem.hidden;
@@ -136,7 +157,7 @@ test('tab transitions settle rapid and overflow navigation on the latest request
       indicatorMatches: indicatorMatches(trigger),
     };
 
-    return { rapid, repeated, overflow, tools, overflowTools };
+    return { rapid, repeated, hovering, overflow, tools, overflowTools };
   }, { token: Date.now() });
 
   assert.ok(result.tools.length > 0);
@@ -152,6 +173,13 @@ test('tab transitions settle rapid and overflow navigation on the latest request
     activeTab: 'work-phase',
     switching: false,
     transitionClasses: 0,
+  });
+  assert.deepEqual(result.hovering, {
+    touchIgnored: true,
+    opened: true,
+    staysOpenOnReturn: true,
+    clickKeepsOpen: true,
+    secondClickCloses: true,
   });
   assert.deepEqual(result.overflow, {
     qrWasOverflowed: true,

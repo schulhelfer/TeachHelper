@@ -1,5 +1,6 @@
 const TAB_NAV_MODE_HYSTERESIS = 8;
 const VIEWPORT_RESIZE_SETTLE_DELAY = 160;
+const MORE_TOOLS_HOVER_CLOSE_DELAY = 220;
 
 export function fitTabNavItems({
   widths = [],
@@ -60,6 +61,8 @@ export function createTabNavLayoutController({
   let tabIndicatorFrame = null;
   let viewportResizeTimer = null;
   let tabIndicatorSettleTimer = null;
+  let moreToolsHoverCloseTimer = null;
+  let moreToolsOpenedByHover = false;
   let lastViewportSignature = '';
   let overflowTargets = new Set();
   let lastFit = { itemCount: 0, visibleCount: 0 };
@@ -141,14 +144,21 @@ export function createTabNavLayoutController({
     return getMenuItems().filter((item) => !item.hidden);
   }
 
+  function cancelHoverClose() {
+    cancelTimer(moreToolsHoverCloseTimer);
+    moreToolsHoverCloseTimer = null;
+  }
+
   function setMenuOpen(open, options = {}) {
     if (disposed) return;
+    cancelHoverClose();
     const canOpen = Boolean(
       open
       && tabNav?.classList.contains('is-tools-condensed')
       && moreToolsTrigger
       && moreToolsMenu
     );
+    moreToolsOpenedByHover = canOpen && Boolean(options.hover);
     if (moreToolsMenu) moreToolsMenu.hidden = !canOpen;
     if (moreToolsTrigger) {
       moreToolsTrigger.setAttribute('aria-expanded', canOpen ? 'true' : 'false');
@@ -424,7 +434,19 @@ export function createTabNavLayoutController({
   }
 
   function handleMoreToolsTriggerClick() {
-    setMenuOpen(moreToolsMenu?.hidden !== false);
+    setMenuOpen(moreToolsOpenedByHover || moreToolsMenu?.hidden !== false);
+  }
+
+  function handleMoreToolsPointerEnter(event) {
+    if (event.pointerType !== 'mouse' || event.buttons) return;
+    cancelHoverClose();
+    if (moreToolsMenu?.hidden) setMenuOpen(true, { hover: true });
+  }
+
+  function handleMoreToolsPointerLeave(event) {
+    if (event.pointerType !== 'mouse' || !moreToolsOpenedByHover) return;
+    cancelHoverClose();
+    moreToolsHoverCloseTimer = requestTimer(closeMenu, MORE_TOOLS_HOVER_CLOSE_DELAY);
   }
 
   function handleMoreToolsTriggerKeydown(event) {
@@ -481,6 +503,8 @@ export function createTabNavLayoutController({
   }
 
   function initialize() {
+    bind(moreTools, 'pointerenter', handleMoreToolsPointerEnter);
+    bind(moreTools, 'pointerleave', handleMoreToolsPointerLeave);
     bind(moreToolsTrigger, 'click', handleMoreToolsTriggerClick);
     bind(moreToolsTrigger, 'keydown', handleMoreToolsTriggerKeydown);
     bind(moreToolsMenu, 'click', handleMoreToolsMenuClick);
