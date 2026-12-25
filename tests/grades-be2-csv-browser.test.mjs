@@ -219,6 +219,18 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
     participantCheckboxes()[1].click();
     includeFile(validCsv);
     await submitViaForm();
+    const preview = dialog.querySelector('#grade-be2-import-preview');
+    const warning = dialog.open && before === draftState() && preview.textContent.includes('1 → 0 BE')
+      && preview.textContent.includes('3e.4') && !preview.textContent.includes(app.getGradeStudentDisplayName(absent));
+    dialog.querySelector('#grade-be2-import-back').click();
+    const retained = preview.hidden && !participantCheckboxes()[1].checked && fileInput.files.length === 1;
+    await submitViaForm();
+    app.gradesEntryDraft.entries[first.id].testScores.plain = 3;
+    await submitViaForm();
+    const stale = dialog.open && preview.hidden && /erneut/.test(status.textContent);
+    app.gradesEntryDraft.entries[first.id].testScores.plain = 4;
+    await submitViaForm();
+    await submitViaForm();
     const importedEntries = structuredClone(app.gradesEntryDraft.entries);
     const item = content.querySelector(`[data-grade-test-score][data-task-id="item-a"][data-student-id="${first.id}"]`);
     const updatedTable = [item.value, item.closest('[data-grade-test-item-of]').hidden, content.querySelector('[data-grade-test-average-task="item-a"]').textContent];
@@ -228,6 +240,19 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
       fileUntouched: writes === 0 && bytes === originalBytes,
       storeUntouched: JSON.stringify(baseline) === JSON.stringify(api.data.createGradeAssessmentSnapshot(assessmentId)),
     };
+    const afterImport = draftState();
+    open();
+    participantCheckboxes()[1].click();
+    includeFile(validCsv);
+    await submitViaForm();
+    const identical = !dialog.open && afterImport === draftState();
+    open();
+    participantCheckboxes()[1].click();
+    includeFile('3e.4;1\n1;4\n;2');
+    await submitViaForm();
+    const fromZero = dialog.open && preview.textContent.includes('0 → 1 BE') && preview.querySelectorAll('li').length === 1;
+    app.refs.gradeBe2ImportCancel.click();
+    const cancelled = !dialog.open && afterImport === draftState();
     const saveButton = content.querySelector('button[data-grades-entry-save]');
     await app.handleGradesSurfaceClick({ target: saveButton, stopPropagation() {}, preventDefault() {} });
     await runtime.operationTail;
@@ -256,7 +281,7 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
     return {
       defaultAttendance, defaultRows, defaultRowCount, hasTemplateDownload, disabledWithoutParticipants, allParticipantsSelected,
       selectedRows, selectedRowCount, reopenedAttendance, selectionLockedWhileReading,
-      blankImport, rejected, navigationRejected, orderChangeRejected, lockRejected, updatedTable, beforeSave,
+      identical, fromZero, cancelled, warning, retained, stale, blankImport, rejected, navigationRejected, orderChangeRejected, lockRejected, updatedTable, beforeSave,
       draftScores: [importedEntries[first.id].testScores, importedEntries[absent.id].testScores, importedEntries[last.id].testScores],
       reopenedScores: reopenedEntries.map((entry) => entry?.testScores),
       reopenedComment: reopenedEntries[0]?.expectationHorizonComment, savedTasksPreserved, writes, messages,
@@ -274,6 +299,8 @@ test('BE2-CSV imports into the current draft and persists through Speichern', { 
   assert.equal(result.selectedRowCount, '2 erwartete Datenzeilen');
   assert.deepEqual(result.reopenedAttendance, [true, true, true]);
   assert.equal(result.selectionLockedWhileReading, true);
+  assert.deepEqual([result.identical, result.fromZero, result.cancelled], [true, true, true]);
+  assert.deepEqual([result.warning, result.retained, result.stale], [true, true, true]);
   assert.equal(result.blankImport, true);
   assert.deepEqual(result.rejected, Array(10).fill(true));
   assert.equal(result.navigationRejected, true);

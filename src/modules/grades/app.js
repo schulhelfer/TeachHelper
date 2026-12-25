@@ -25056,6 +25056,12 @@ class GradesApp {
   bindGradeBe2ImportEvents() {
     const refs = this.refs;
     refs.sidebarGradeBe2ImportBtn?.addEventListener("click", () => this.openGradeBe2ImportDialog());
+    refs.gradeBe2ImportDialog?.querySelector("#grade-be2-import-back").addEventListener("click", () => {
+      this.gradeBe2ImportSession.preview = null;
+      this.setGradeBe2ImportStatus();
+      this.updateGradeBe2ImportControls();
+      refs.gradeBe2ImportSubmit.focus();
+    });
     refs.gradeBe2ImportCancel?.addEventListener("click", () => this.closeGradeBe2ImportDialog());
     refs.gradeBe2ImportDialog?.addEventListener("cancel", (event) => {
       event.preventDefault();
@@ -25142,6 +25148,16 @@ class GradesApp {
     const { gradeBe2ImportFile, gradeBe2ImportRowCount, gradeBe2ImportSubmit,
       gradeBe2ImportSelectAll, gradeBe2ImportDeselectAll } = this.refs;
     const session = this.gradeBe2ImportSession;
+    const reviewing = Boolean(session?.preview);
+    const dialog = this.refs.gradeBe2ImportDialog;
+    const preview = dialog.querySelector("#grade-be2-import-preview");
+    preview.hidden = !reviewing;
+    if (!reviewing) preview.replaceChildren();
+    dialog.querySelector("#grade-be2-import-back").hidden = !reviewing;
+    dialog.querySelector(".grade-be2-import-attendance").hidden = reviewing;
+    gradeBe2ImportRowCount.hidden = reviewing;
+    gradeBe2ImportFile.closest("label").hidden = reviewing;
+    gradeBe2ImportSubmit.textContent = reviewing ? "Überschreiben und importieren" : "In Entwurf übernehmen";
     const reading = session?.reading === true;
     let rowCount = 0;
     for (const { checkbox, rowNumber } of session?.participants || []) {
@@ -25153,7 +25169,7 @@ class GradesApp {
     const selectionDisabled = reading || !session?.participants.length;
     gradeBe2ImportSelectAll.disabled = selectionDisabled;
     gradeBe2ImportDeselectAll.disabled = selectionDisabled;
-    gradeBe2ImportFile.disabled = reading;
+    gradeBe2ImportFile.disabled = reading || reviewing;
     gradeBe2ImportSubmit.disabled = reading || !rowCount || !gradeBe2ImportFile.files.length;
   }
 
@@ -25189,7 +25205,7 @@ class GradesApp {
       rowNumber.className = "muted";
       label.append(checkbox, name, rowNumber);
       list.append(label);
-      return { id: String(student.id), checkbox, rowNumber };
+      return { id: String(student.id), checkbox, name, rowNumber };
     });
     this.refs.gradeBe2ImportParticipants.replaceChildren(list);
     return participants;
@@ -25206,10 +25222,13 @@ class GradesApp {
     this.setGradeBe2ImportStatus("CSV-Datei wird geprüft …");
     try {
       this.requireGradeBe2ImportContext(session);
-      if (!isCsvFile(file)) throw new Error("Bitte eine CSV-Datei auswählen.");
-      assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, "CSV-Datei");
-      const text = await readTextFileWithTimeout(file, { signal: session.controller.signal });
-      if (this.gradeBe2ImportSession !== session) return;
+      let text = session.preview?.text;
+      if (!session.preview) {
+        if (!isCsvFile(file)) throw new Error("Bitte eine CSV-Datei auswählen.");
+        assertFileSizeAtMost(file, FILE_LIMITS.CSV_BYTES, "CSV-Datei");
+        text = await readTextFileWithTimeout(file, { signal: session.controller.signal });
+        if (this.gradeBe2ImportSession !== session) return;
+      }
       const context = this.requireGradeBe2ImportContext(session);
       const maxInputs = new Map([...context.table.querySelectorAll("input[data-grade-test-task-field='maxBe']")]
         .map((input) => [input.dataset.taskId, input]));
@@ -25219,6 +25238,15 @@ class GradesApp {
         return hasPendingMax ? { ...task, maxBe: null } : task;
       });
       const scores = parseGradeBe2Csv(text, participantIds, tasks);
+      const snapshot = JSON.stringify([participantIds, tasks, this.gradesEntryDraft.entries]);
+      if (session.preview) {
+        if (session.preview.snapshot !== snapshot || session.preview.file !== file) {
+          throw new Error("Die Daten haben sich geändert. Bitte prüfe den Import erneut.");
+        }
+      } else if (this.showGradeBe2Overwrites(session, tasks, scores)) {
+        session.preview = { snapshot, file, text };
+        return;
+      }
       const changed = this.applyGradeBe2Import(context, tasks, scores);
       this.closeGradeBe2ImportDialog();
       const message = changed
@@ -25227,6 +25255,7 @@ class GradesApp {
       showModuleToast(message, changed ? "success" : "info", { presentation: "toast" });
     } catch (error) {
       if (this.gradeBe2ImportSession === session) {
+        session.preview = null;
         this.setGradeBe2ImportStatus(error.message || "Die CSV-Datei konnte nicht verarbeitet werden.", true);
       }
     } finally {
@@ -25235,6 +25264,34 @@ class GradesApp {
         this.updateGradeBe2ImportControls();
       }
     }
+  }
+
+  showGradeBe2Overwrites(session, tasks, scores) {
+    const labels = new Map(tasks.map(task => [task.id, task.label]));
+    const list = document.createDocumentFragment();
+    let count = 0;
+    let students = 0;
+    for (const { id, name } of session.participants) {
+      const current = this.gradesEntryDraft.entries[id]?.testScores;
+      const changes = document.createElement("ul");
+      for (const [taskId, score] of scores.get(id) || []) {
+        const previous = current?.[taskId];
+        if (previous == null || previous === score) continue;
+        const row = document.createElement("li");
+        row.textContent = `Aufgabe ${labels.get(taskId)} · ${formatGradeBeValue(previous)} → ${formatGradeBeValue(score)} BE`;
+        changes.append(row);
+        count++;
+      }
+      if (!changes.childElementCount) continue;
+      const heading = document.createElement("strong");
+      heading.textContent = name.textContent;
+      list.append(heading, changes);
+      students++;
+    }
+    if (!count) return false;
+    this.refs.gradeBe2ImportDialog.querySelector("#grade-be2-import-preview").replaceChildren(list);
+    this.setGradeBe2ImportStatus(`${count === 1 ? "Ein BE2-Wert wird" : count + " BE2-Werte werden"} bei ${students === 1 ? "einer Person" : students + " Personen"} überschrieben.`, true);
+    return true;
   }
 
   applyGradeBe2Import({ table, assessmentId }, tasks, scoresByStudent) {

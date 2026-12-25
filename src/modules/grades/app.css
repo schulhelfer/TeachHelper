@@ -4678,6 +4678,11 @@ button.grades-master-group-button:active {
   color: var(--text-ok);
 }
 
+#grade-be2-import-preview {
+  max-height: 40vh;
+  overflow: auto;
+}
+
 .grade-be2-import-attendance {
   min-width: 0;
   margin: 0;
