@@ -253,10 +253,24 @@ export function installAppTooltips(root = document, options = {}) {
     });
   }
 
-  function isTooltipSuppressed(anchor) {
-    return !explanatoryTooltipsEnabled
-      && persistentAnchor !== anchor
-      && !isInformationalTooltip(anchor);
+  function normalizeLabel(text) {
+    return text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?:…]+$/, "");
+  }
+
+  function isTooltipSuppressed(anchor, text) {
+    if (persistentAnchor === anchor || isInformationalTooltip(anchor)) return false;
+    if (!explanatoryTooltipsEnabled) return true;
+    if (!anchor.matches("button, [role='button']")) return false;
+    const label = normalizeLabel(anchor.innerText);
+    if (!label) return false;
+    const tooltip = normalizeLabel(text);
+    if (tooltip !== label && tooltip !== label + " anzeigen" && tooltip !== label + " öffnen") return false;
+    const clipped = element => element.scrollWidth > element.clientWidth
+      || element.scrollHeight > element.clientHeight;
+    if (clipped(anchor)) return false;
+    return !Array.from(anchor.querySelectorAll("*")).some(element =>
+      element.clientWidth && element.textContent.trim() && clipped(element)
+    );
   }
 
   function concealPortal() {
@@ -267,7 +281,7 @@ export function installAppTooltips(root = document, options = {}) {
   }
 
   function renderActiveTooltip(text) {
-    if (isTooltipSuppressed(activeAnchor)) {
+    if (isTooltipSuppressed(activeAnchor, text)) {
       concealPortal();
       restoreAriaDescription(activeAnchor);
       return;
@@ -329,8 +343,8 @@ export function installAppTooltips(root = document, options = {}) {
       hideTooltip();
       return;
     }
-    if (isTooltipSuppressed(anchor)) return;
     const text = getTooltipText(anchor, activeNativeTitle);
+    if (isTooltipSuppressed(anchor, text)) return;
     if (!text) {
       hideTooltip(anchor);
       return;

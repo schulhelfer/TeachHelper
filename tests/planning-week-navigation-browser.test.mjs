@@ -56,7 +56,7 @@ test('week buttons update the week number in the plan and the calendar button op
       currentText: button('week-picker-btn').textContent.trim(),
     };
   });
-  assert.equal(observed.currentText, 'Diese Woche');
+  assert.equal(observed.currentText, 'Zur aktuellen Woche');
   assert.deepEqual(observed.start, {
     week: 'KW47', weekIsInteractive: false, monday: '16.11.', currentDisabled: true, calendarDisabled: false,
   });

@@ -2,6 +2,42 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDomBrowser } from './helpers/dom-browser.mjs';
 
+test('week buttons keep tooltips when their labels disappear or overflow', async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const result = await evaluate(async () => {
+    const { installAppTooltips } = await import('/src/shared/app-tooltips.js');
+    document.body.innerHTML = `
+      <button title="Vorherige Woche"><span>Vorherige Woche</span></button>
+      <button title="Zur aktuellen Woche"><span>Zur aktuellen Woche</span></button>
+      <button title="Nächste Woche anzeigen…"><span>Nächste Woche</span></button>`;
+    installAppTooltips(document);
+    const portal = document.querySelector('[role="tooltip"]');
+    const shown = () => portal.classList.contains('is-visible') ? portal.textContent : null;
+    return Array.from(document.querySelectorAll('button'), button => {
+      button.focus();
+      const focused = shown();
+      button.blur();
+      const hover = () => {
+        button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        const value = shown();
+        button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+        return value;
+      };
+      const full = hover();
+      button.firstElementChild.style.display = 'none';
+      const hidden = hover();
+      button.firstElementChild.style.cssText = 'display:block;width:20px;overflow:hidden;white-space:nowrap';
+      const clipped = hover();
+      button.firstElementChild.removeAttribute('style');
+      button.title += ' (Alt+P)';
+      return [focused, full, hidden, clipped, hover()];
+    });
+  });
+  assert.deepEqual(result, ['Vorherige Woche', 'Zur aktuellen Woche', 'Nächste Woche anzeigen…'].map(title =>
+    [null, null, title, title, title + ' (Alt+P)']
+  ));
+});
+
 test('the preference hides explanatory tooltips and keeps informational ones', { timeout: 60000 }, async (t) => {
   const evaluate = await openDomBrowser(t);
   const result = await evaluate(async () => {

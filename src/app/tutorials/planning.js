@@ -197,7 +197,7 @@ export function createPlanningTutorialDefinition(context = {}) {
       ),
       planningStep(
         'Gezielt zu einer Woche springen',
-        'Das Kalendersymbol neben „Diese Woche“ öffnet einen Minikalender, über den du direkt zu einem beliebigen Datum springst. Die angezeigte Kalenderwoche steht oben links im Plan.',
+        'Das Kalendersymbol neben „Zur aktuellen Woche“ öffnet einen Minikalender, über den du direkt zu einem beliebigen Datum springst. Die angezeigte Kalenderwoche steht oben links im Plan.',
         '#week-calendar-btn',
         'lesson',
         planningFallback,
@@ -205,7 +205,7 @@ export function createPlanningTutorialDefinition(context = {}) {
       ),
       planningStep(
         'Zurück zur aktuellen Woche',
-        '„Diese Woche“ bringt dich aus jeder Woche sofort zurück zur laufenden Woche.',
+        '„Zur aktuellen Woche“ bringt dich aus jeder Woche sofort zurück zur laufenden Woche.',
         '#week-picker-btn',
         'lesson',
         planningFallback,
