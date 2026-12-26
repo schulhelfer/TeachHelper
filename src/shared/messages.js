@@ -1,5 +1,6 @@
 import { applyFeedbackDialog } from './feedback-dialog.js';
 import { setIcon } from './icons.js';
+import { whenMotionEnds } from './motion.js';
 
 const MESSAGE_VARIANTS = {
   info: { icon: 'info', className: 'message-info' },
@@ -9,7 +10,6 @@ const MESSAGE_VARIANTS = {
 };
 
 const TOAST_DURATION_MS = 3200;
-const MESSAGE_EXIT_MS = 220;
 
 export function createMessageApi(doc = document) {
   const queuedMessages = [];
@@ -41,11 +41,15 @@ export function createMessageApi(doc = document) {
     return host;
   }
 
-  function removeMessage(node, { immediate = false } = {}) {
+  function removeMessage(node) {
     const host = ensureMessageHost();
     if (!node?.isConnected) return;
-    const finish = () => {
-      if (node.open && typeof node.close === 'function') node.close();
+    if (node.open && typeof node.close === 'function') node.close();
+    node.classList.remove('show');
+    host.classList.add('is-dismissing');
+    void whenMotionEnds(node).then(() => {
+      if (!node.isConnected) return;
+      host.classList.remove('is-dismissing');
       node.remove();
       if (!host.children.length) {
         host.classList.remove('active');
@@ -54,17 +58,7 @@ export function createMessageApi(doc = document) {
           showMessage(next.text, next.variant, next.options);
         }
       }
-    };
-    if (immediate) {
-      finish();
-      return;
-    }
-    node.classList.remove('show');
-    host.classList.add('is-dismissing');
-    window.setTimeout(() => {
-      host.classList.remove('is-dismissing');
-      finish();
-    }, MESSAGE_EXIT_MS);
+    });
   }
 
   function removeToast(node) {
@@ -72,9 +66,7 @@ export function createMessageApi(doc = document) {
     toastTimers.get(node)?.cancel();
     toastTimers.delete(node);
     node.classList.remove('show');
-    window.setTimeout(() => {
-      node.remove();
-    }, MESSAGE_EXIT_MS);
+    void whenMotionEnds(node).then(() => node.remove());
   }
 
   function showToast(text, variant = 'success', options = {}) {

@@ -1,4 +1,4 @@
-const TEACHHELPER_APP_VERSION_STAMP = '6';
+const TEACHHELPER_APP_VERSION_STAMP = '7';
 importScripts('./src/shared/app-version.js');
 
 const APP_VERSION = String(self.TEACHHELPER_APP_VERSION || 'dev');
@@ -95,6 +95,7 @@ const APP_SHELL = [
   './src/shared/workspace-client.css',
   './src/shared/school-data/defaults.js',
   './src/shared/messages.js',
+  './src/shared/motion.js',
   './src/shared/feedback-dialog.js',
   './src/shared/feedback-dialog.css',
   './src/shared/qr-decode.js',

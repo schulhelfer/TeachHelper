@@ -157,7 +157,7 @@ dialog.seatplan-print-preview {
 
 .seat[data-empty-draggable="1"] {
   cursor: grab;
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  transition: transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
 }
 
 .grid-wrap {
@@ -206,8 +206,8 @@ dialog.seatplan-print-preview {
   min-width: 0;
   position: relative;
   transition:
-    transform 520ms cubic-bezier(0.22, 0.8, 0.24, 1),
-    filter 320ms ease;
+    transform var(--motion-effect) var(--motion-ease),
+    filter var(--motion-slow) var(--motion-ease);
 }
 
 .app.app-tab-seatplan:not(.chrome-collapsed) #seatplan-main-host .grid {
@@ -239,7 +239,7 @@ dialog.seatplan-print-preview {
 }
 
 .grid .name {
-  transition: transform 520ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  transition: transform var(--motion-effect) var(--motion-ease);
 }
 
 .seat .name {
@@ -317,7 +317,7 @@ dialog.seatplan-print-preview {
 }
 
 .seat .seat-content {
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+  transition: transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease);
 }
 
 #grid-dialog {
@@ -424,13 +424,6 @@ dialog.seatplan-print-preview {
   font-size: 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .seat-grade-student-portrait-overlay,
-  .seat-grade-student-portrait-overlay-image {
-    transition-duration: 1ms;
-  }
-}
-
 .dialog-inline-hint {
   margin-right: 18px;
   flex: 1 1 auto;
@@ -479,7 +472,7 @@ dialog.seatplan-print-preview {
   grid-auto-rows: minmax(0, 1fr);
   align-items: stretch;
   height: 100vh;
-  transition: grid-template-columns 180ms ease;
+  transition: grid-template-columns var(--motion-slow) var(--motion-ease);
 }
 
 .app.is-sidebar-resizing {
@@ -646,7 +639,7 @@ html[data-shell-collapsed="true"] .side {
   color: var(--text-primary);
   font-size: var(--seat-font-size, 15px);
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .seat:hover {
@@ -677,7 +670,7 @@ html[data-shell-collapsed="true"] .side {
 }
 
 .seat.drop-anim .seat-content {
-  animation: dropPop 220ms ease;
+  animation: dropPop var(--motion-slow) var(--motion-ease);
 }
 
 @keyframes dropPop {
@@ -740,7 +733,7 @@ html[data-shell-collapsed="true"] .side {
 }
 
 .merge-underlay.merge-animate {
-  animation: mergeUnderlayIn 220ms ease;
+  animation: mergeUnderlayIn var(--motion-medium) var(--motion-ease);
 }
 
 @keyframes mergeUnderlayIn {
@@ -780,7 +773,7 @@ html[data-shell-collapsed="true"] .side {
   cursor: pointer;
   pointer-events: auto;
   user-select: none;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
 .grid-link > .app-icon {
@@ -1253,7 +1246,7 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   background: transparent;
   opacity: 0;
   cursor: zoom-out;
-  transition: opacity 180ms ease, background-color 180ms ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), background-color var(--motion-medium) var(--motion-ease);
 }
 
 .seat-grade-student-portrait-overlay.is-open {
@@ -1269,7 +1262,7 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   object-fit: cover;
   box-shadow: var(--shadow-overlay);
   pointer-events: none;
-  transition: left 220ms ease, top 220ms ease, width 220ms ease, height 220ms ease;
+  transition: left var(--motion-slow) var(--motion-ease), top var(--motion-slow) var(--motion-ease), width var(--motion-slow) var(--motion-ease), height var(--motion-slow) var(--motion-ease);
 }
 
 .table-drag-preview {
@@ -1846,13 +1839,14 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 180ms ease, visibility 0s linear 180ms;
+  transition: opacity var(--motion-fast) var(--motion-ease), visibility 0s linear var(--motion-fast);
 }
 
 .message-stack.active {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+  transition-duration: var(--motion-medium), 0s;
   transition-delay: 0s;
 }
 
@@ -1899,7 +1893,7 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   background: var(--backdrop);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.55s ease, backdrop-filter 0.55s ease, -webkit-backdrop-filter 0.55s ease;
+  transition: opacity var(--motion-slow) var(--motion-ease), backdrop-filter var(--motion-slow) var(--motion-ease), -webkit-backdrop-filter var(--motion-slow) var(--motion-ease);
 }
 
 .suggest-progress.active {
@@ -1926,7 +1920,7 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   box-shadow: var(--shadow-overlay);
   opacity: 0;
   transform: translateY(10px) scale(0.985);
-  transition: opacity 0.55s ease, transform 0.55s ease;
+  transition: opacity var(--motion-slow) var(--motion-ease), transform var(--motion-slow) var(--motion-ease);
 }
 
 .suggest-progress.active .progress-inner {
@@ -1950,7 +1944,7 @@ html[data-shell-collapsed="true"] .grid .seat-score,
   background: var(--accent-solid);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 120ms linear;
+  transition: transform var(--motion-fast) linear;
   will-change: transform;
 }
 

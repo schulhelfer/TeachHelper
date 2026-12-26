@@ -149,6 +149,7 @@ export class WorkspaceRuntime {
       markReady: () => { this.ready = true; },
       buildGradeCourseSegments: () => this.courseRepository.buildGradeCourseSegments(),
       getVaultConfig: () => this.gradeVault.getContainerConfig(),
+      getVaultCryptoKey: () => this.gradeVault.vault.cryptoKey,
       emptyVaultConfig: () => this.gradeVault.normalizeVaultConfig(null),
       validateVaultConfig: (raw) => this.gradeVault.validateConfig(raw),
       loadVaultConfig: (...args) => this.gradeVault.loadConfig(...args),
@@ -182,6 +183,7 @@ export class WorkspaceRuntime {
         this.storedBackupDirectoryHandle = storedDirectoryHandle;
       },
       enqueueOperation: (operation) => this.enqueueFileOperation(operation),
+      queueFollowUpSave: () => this.queueSyncSave('follow-up-save'),
     });
     this.backup = new WorkspaceBackup({
       store,

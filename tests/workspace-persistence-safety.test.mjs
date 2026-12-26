@@ -1377,6 +1377,126 @@ test('an automatic save during a password change keeps later saves working', asy
   assert.equal(reopened.store.getSetting('showGradeStudentPortraits'), true);
 });
 
+function holdNextWrite(handle) {
+  const { createWritable } = handle;
+  let release;
+  let reached;
+  const released = new Promise((resolve) => { release = resolve; });
+  const started = new Promise((resolve) => { reached = resolve; });
+  handle.createWritable = async () => {
+    handle.createWritable = createWritable;
+    const writable = await createWritable();
+    return {
+      ...writable,
+      async close() {
+        reached();
+        await released;
+        return writable.close();
+      },
+    };
+  };
+  return { started, release };
+}
+
+test('two password changes during one running save keep later saves working', async () => {
+  const passwords = ['erstes-test-passwort', 'zweites-test-passwort', 'drittes-test-passwort'];
+  const { handle, runtime, store } = await seedDatabase({ courseNames: ['Kurs A'] });
+  await runtime.setupGradeVault(passwords[0]);
+  await settle(runtime);
+
+  const write = holdNextWrite(handle);
+  await runtime.changeGradeVaultPassword(passwords[0], passwords[1]);
+  await write.started;
+  await runtime.changeGradeVaultPassword(passwords[1], passwords[2]);
+  write.release();
+  await settle(runtime);
+  assert.equal(runtime.persistenceFailure, null);
+  store.setSetting('showGradeStudentPortraits', true);
+  assert.equal(await runtime.lastQueuedSyncSave, true);
+  assert.equal(runtime.manualDirty, false);
+
+  const reopened = await openInSecondWindow(handle, { password: passwords[2] });
+  assert.equal(reopened.store.getSetting('showGradeStudentPortraits'), true);
+  const [course] = reopened.store.state.courses;
+  await reopened.runtime.ensureGradeCourseLoaded(course.id);
+  assert.equal(reopened.store.listGradeStudents(course.id).length, 4);
+});
+
+test('opening an unused course during a save does not leave the database unsaved', async () => {
+  const { handle, runtime, store } = await seedDatabase({ courseNames: ['Kurs A'] });
+  const courseId = store.createCourse(store.getActiveSchoolYear().id, 'Kurs ohne Noten');
+  await settle(runtime);
+  assert.equal(runtime.manualDirty, false);
+
+  const write = holdNextWrite(handle);
+  store.setSetting('showGradeStudentPortraits', true);
+  await write.started;
+  await runtime.ensureGradeCourseLoaded(courseId);
+  write.release();
+  await settle(runtime);
+  assert.equal(runtime.manualDirty, false);
+  assert.equal(runtime.publicDirty, false);
+  assert.equal(runtime.hasLocalChanges(), false);
+});
+
+test('unlocking the grade area during a save does not leave the database unsaved', async () => {
+  const password = 'sicheres-test-passwort';
+  const { handle, runtime, store } = await seedDatabase({ courseNames: ['Kurs A'] });
+  await runtime.setupGradeVault(password);
+  await settle(runtime);
+  await runtime.lockGradeVaultSession();
+
+  const write = holdNextWrite(handle);
+  store.setSetting('showGradeStudentPortraits', true);
+  await write.started;
+  await runtime.unlockGradeVault(password);
+  write.release();
+  await settle(runtime);
+  assert.equal(runtime.manualDirty, false);
+  assert.equal(runtime.publicDirty, false);
+  assert.equal(runtime.persistenceFailure, null);
+});
+
+test('counting occurrences never replaces a course that changed in the meantime', async () => {
+  const password = 'sicheres-test-passwort';
+  const { runtime, store, courseIds: [otherCourseId, courseId] } = await seedDatabase({ courseNames: ['Kurs A', 'Kurs B'] });
+  await runtime.setupGradeVault(password);
+  await settle(runtime);
+  await runtime.lockGradeVaultSession();
+  await runtime.unlockGradeVault(password);
+  await runtime.ensureGradeCourseLoaded(otherCourseId);
+
+  const { courseRepository } = runtime;
+  const decodeCourse = courseRepository.decodeCourse.bind(courseRepository);
+  let release;
+  let reached;
+  const released = new Promise((resolve) => { release = resolve; });
+  const started = new Promise((resolve) => { reached = resolve; });
+  courseRepository.decodeCourse = async (...args) => {
+    courseRepository.decodeCourse = decodeCourse;
+    const state = await decodeCourse(...args);
+    reached();
+    await released;
+    return state;
+  };
+  courseRepository.courseCache.delete(courseId);
+  const counting = runtime.getOccurrenceCategoryUsage(1);
+  await started;
+  await runtime.runGradeCourseMutation(courseId, () => {
+    const [category] = store.getGradeStructure(courseId).periodCategories.h1;
+    store.createGradeAssessment(courseId, {
+      title: 'Vorkommnis', mode: 'homework', halfYear: 'h1', weight: 1, occurrenceCategoryId: 1,
+      categoryId: category.id, subcategoryId: category.subcategories?.[0]?.id,
+    });
+  }, { skipAutoSave: true });
+  await runtime.ensureGradeCourseLoaded(otherCourseId);
+  release();
+  assert.equal(await counting, 1);
+  await runtime.enqueueConnectedFileSave('manual');
+  await runtime.ensureGradeCourseLoaded(courseId);
+  assert.deepEqual(store.listGradeAssessments(courseId).map(({ title }) => title), ['Vorkommnis']);
+});
+
 async function prepareBackupImport() {
   const seeded = await seedDatabase({ courseNames: ['Kurs A'] });
   const backup = new File([seeded.bytes], 'Backup.json');

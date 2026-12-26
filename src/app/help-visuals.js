@@ -4,6 +4,7 @@ import {
   getHelpPreviewConfig,
 } from './help-preview.js';
 import { setIcon } from '../shared/icons.js';
+import { prefersReducedMotion } from '../shared/motion.js';
 import {
   HELP_PREVIEW_FRAME_SANDBOX,
   createModuleFrame,
@@ -111,7 +112,7 @@ export function createHelpVisual(articleItem, { doc = document } = {}) {
   figure.append(canvas);
 
   const previewWindow = doc.defaultView || window;
-  const reduceMotion = Boolean(previewWindow.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const reduceMotion = prefersReducedMotion(previewWindow);
   let frameIndex = 0;
   let requestedStepTitle = frameDefinitions[0]?.stepTitle || '';
   let targetRect = null;

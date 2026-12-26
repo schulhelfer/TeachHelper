@@ -57,6 +57,7 @@ import { parseGradeBe2Csv } from "./be2-csv.js";
 import { installAppTooltips } from "../../shared/app-tooltips.js";
 import { installSuggestionInputs } from "../../shared/suggestion-input.js";
 import { createMessageApi } from "../../shared/messages.js";
+import { holdDialogSize, prefersReducedMotion, readMotionDuration, whenMotionEnds } from "../../shared/motion.js";
 import {
   applyDocumentTheme,
   normalizeThemePreference,
@@ -823,6 +824,10 @@ function normalizeGradeHalfYear(value) {
 }
 
 const GRADE_TEST_SCALE_DEFAULT = "sek2";
+const GRADES_ENTRY_MODE_DRAFT_FIELDS = Object.freeze([
+  "entries", "weight", "testScale", "testDisplaySystem", "testPredicateSuffixes", "competenceExpectations",
+  "expectationHorizonTemplateFile", "examDurationMinutes", "isMakeupAssessment"
+]);
 const GRADE_TEST_SCALE_CUSTOM = "custom";
 const GRADE_TEST_SCALE_IDS = ["sek1", "sek2", GRADE_TEST_SCALE_CUSTOM];
 const GRADE_TEST_SCALE_GRADES = Array.from({ length: 16 }, (_item, index) => 15 - index);
@@ -6393,6 +6398,7 @@ class GradesApp {
     if (typeof dialog.close === "function") {
       if (dialog.open) {
         dialog.close();
+        holdDialogSize(dialog);
       }
       return;
     }
@@ -7994,8 +8000,8 @@ class GradesApp {
   }
 
   closeGroupPhotoExtractionDialog() {
-    this.clearGroupPhotoExtractionState();
     this.closeDialog(this.refs.courseGroupPhotoDialog);
+    this.clearGroupPhotoExtractionState();
   }
 
   getGroupPhotoSelection(selectionId) {
@@ -8541,9 +8547,9 @@ class GradesApp {
         this.refs.courseGroupPhotoStage.scrollLeft = 0;
         this.refs.courseGroupPhotoStage.scrollTop = 0;
       }
-      window.setTimeout(() => {
+      void whenMotionEnds(this.refs.courseGroupPhotoStage, { subtree: true }).then(() => {
         this.refs.courseGroupPhotoStage?.classList.remove("is-photo-rotating");
-      }, 360);
+      });
     } catch (error) {
       await this.showInfoMessage(error instanceof Error ? error.message : "Das Foto konnte nicht gedreht werden.", "Hinweis", { variant: "error" });
     } finally {
@@ -11380,16 +11386,18 @@ class GradesApp {
           this.handleSegmentControlSlideChange(event);
         }
       }
+      this.commitVisibleGradesEntryMetadataInputs();
       const latestDraft = this.readGradesEntryEditorValues();
       if (!latestDraft) {
         return;
       }
-      const applyCourseDefaults = !activeAssessment && mode === "test" && previousMode !== "test";
+      const { modeDraft, modeDrafts } = this.switchGradesEntryModeDraft(this.gradesEntryDraft, mode);
+      const applyCourseDefaults = !activeAssessment && mode === "test" && previousMode !== "test" && !modeDraft;
       const courseYearLevel = applyCourseDefaults ? this.getCourseGradeLevel(courseId) : null;
       const courseDefaults = applyCourseDefaults
         ? getGradeTestDefaultsForYearLevel(courseYearLevel)
         : null;
-      const testScale = courseDefaults?.testScale || latestDraft.testScale || GRADE_TEST_SCALE_DEFAULT;
+      const testScale = courseDefaults?.testScale || modeDraft?.testScale || latestDraft.testScale || GRADE_TEST_SCALE_DEFAULT;
       if (courseDefaults) {
         this.gradeDeficitThreshold = courseDefaults.deficitThreshold;
         this.gradeDeficitThresholdUserEdited = false;
@@ -11426,7 +11434,10 @@ class GradesApp {
         examDurationMinutes: mode === "test"
           ? normalizeGradeAssessmentExamDurationMinutes(latestDraft.examDurationMinutes)
           : null,
-        isMakeupAssessment: mode === "test" && latestDraft.isMakeupAssessment === true
+        isMakeupAssessment: mode === "test" && latestDraft.isMakeupAssessment === true,
+        entries: {},
+        ...modeDraft,
+        modeDrafts
       };
       if (courseDefaults) {
         this.gradesEntryDraft = this.applyGradeTestDefaultsToNewDraft(
@@ -16178,14 +16189,10 @@ class GradesApp {
       && content
       && !content.hidden
       && !content.classList.contains("is-empty-state");
-    const prefersReducedMotion = typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!isEntryView || prefersReducedMotion) {
+    if (!isEntryView || prefersReducedMotion()) {
       this.renderGradesView();
       return;
     }
-    content.classList.remove("is-mode-transitioning-in");
     content.classList.add("is-mode-transitioning-out");
     window.setTimeout(() => {
       if (this.gradesEntryModeRenderGeneration !== renderGeneration) {
@@ -16193,15 +16200,7 @@ class GradesApp {
       }
       content.classList.remove("is-mode-transitioning-out");
       this.renderGradesView();
-      const nextContent = this.refs.gradesEntryContent;
-      if (!nextContent || nextContent.hidden || nextContent.classList.contains("is-empty-state")) {
-        return;
-      }
-      nextContent.classList.add("is-mode-transitioning-in");
-      requestAnimationFrame(() => {
-        nextContent.classList.remove("is-mode-transitioning-in");
-      });
-    }, 120);
+    }, readMotionDuration("--motion-fast"));
   }
 
   renderGradesView() {
@@ -16458,10 +16457,8 @@ class GradesApp {
     if (typeof update !== "function") {
       return;
     }
-    const reduceMotion = typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const canAnimate = typeof Element.prototype.animate === "function";
-    if (reduceMotion || !canAnimate) {
+    if (prefersReducedMotion() || !canAnimate) {
       this.stopGradeTableMorph();
       update();
       return;
@@ -16490,8 +16487,8 @@ class GradesApp {
       return rect.right >= panelRect.left && rect.left <= panelRect.right
         && rect.bottom >= panelRect.top && rect.top <= panelRect.bottom;
     };
-    const duration = 360;
-    const easing = "cubic-bezier(0.16, 1, 0.3, 1)";
+    const duration = readMotionDuration("--motion-slow");
+    const easing = "cubic-bezier(0.2, 0.7, 0.2, 1)";
     const animations = [];
 
     nextShell.querySelectorAll("th[data-grade-transfer-column-key], tbody td[data-grade-column-key]").forEach((cell) => {
@@ -16528,7 +16525,7 @@ class GradesApp {
             opacity: 1
           }
         ],
-        { duration: 300, easing, fill: "both" }
+        { duration, easing, fill: "both" }
       ));
     });
 
@@ -16563,7 +16560,6 @@ class GradesApp {
     const titleInput = root.querySelector("input[data-grades-entry-title]");
     const halfYearInput = root.querySelector("input[data-grades-entry-halfyear='1']:checked");
     const weightInput = root.querySelector("input[data-grades-entry-weight]");
-    const modeInput = root.querySelector("input[data-grades-entry-mode='1']:checked");
     const testScaleInput = root.querySelector("input[data-grades-entry-test-scale='1']:checked");
     const testDisplaySystemInput = root.querySelector("input[data-grades-entry-test-display-system='1']:checked");
     const testPredicateSuffixesInput = root.querySelector("input[data-grades-entry-test-predicate-suffixes='1']:checked");
@@ -16575,7 +16571,7 @@ class GradesApp {
     const makeupAssessmentInput = root.querySelector("input[data-grades-entry-makeup-assessment]");
     const categorySelect = root.querySelector("select[data-grades-entry-category]");
     const subcategorySelect = root.querySelector("select[data-grades-entry-subcategory]");
-    const mode = normalizeGradeAssessmentMode(modeInput?.value || draft.mode || "grade");
+    const mode = normalizeGradeAssessmentMode(draft.mode);
     const occurrenceCategorySelect = root.querySelector("select[data-grades-entry-occurrence-category]");
     const yearLevel = normalizeGradeAssessmentYearLevel(yearLevelSelect?.value ?? draft.yearLevel);
     const testScale = normalizeGradeTestScale(testScaleInput?.value || draft.testScale);
@@ -16607,7 +16603,7 @@ class GradesApp {
       examDurationMinutes: mode === "test"
         ? normalizeGradeAssessmentExamDurationMinutes(examDurationInput?.value ?? draft.examDurationMinutes)
         : null,
-      isMakeupAssessment: normalizeGradeAssessmentMode(modeInput?.value || draft.mode) === "test"
+      isMakeupAssessment: mode === "test"
         && (makeupAssessmentInput?.checked ?? draft.isMakeupAssessment) === true,
       categoryId: Number(categorySelect?.value || draft.categoryId || 0) || null,
       subcategoryId: Number(subcategorySelect?.value || draft.subcategoryId || 0) || null
@@ -25551,7 +25547,7 @@ class GradesApp {
       await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
       return dialog.returnValue === "apply" ? result : null;
     } finally {
-      dialog.remove();
+      void whenMotionEnds(dialog).then(() => dialog.remove());
     }
   }
 
@@ -26975,7 +26971,8 @@ class GradesApp {
       isMakeupAssessment: mode === "test" && previous.isMakeupAssessment === true,
       categoryId,
       subcategoryId,
-      entries
+      entries,
+      ...(previous.modeDrafts ? { modeDrafts: previous.modeDrafts } : {})
     };
     if (courseDefaults) {
       this.gradeDeficitThreshold = courseDefaults.deficitThreshold;
@@ -27111,6 +27108,29 @@ class GradesApp {
     });
     this.selectedGradesEntryAssessmentId = assessmentId;
     return this.store.getGradeAssessment(assessmentId);
+  }
+
+  switchGradesEntryModeDraft(draft, mode) {
+    const currentMode = normalizeGradeAssessmentMode(draft?.mode);
+    const { [mode]: savedDraft, ...modeDrafts } = draft?.modeDrafts || {};
+    if (!draft || currentMode === mode) {
+      return { modeDraft: draft ? this.pickGradesEntryModeDraft(draft) : null, modeDrafts };
+    }
+    modeDrafts[currentMode] = this.pickGradesEntryModeDraft(draft);
+    if (!savedDraft) {
+      return { modeDraft: null, modeDrafts };
+    }
+    return {
+      modeDraft: {
+        ...savedDraft,
+        weight: mode === "homework" ? 1 : (currentMode === "homework" ? savedDraft.weight : draft.weight)
+      },
+      modeDrafts
+    };
+  }
+
+  pickGradesEntryModeDraft(draft) {
+    return Object.fromEntries(GRADES_ENTRY_MODE_DRAFT_FIELDS.map((field) => [field, draft[field]]));
   }
 
   readGradesEntryEditorValues() {
@@ -31701,16 +31721,13 @@ class GradesApp {
   runAfterSegmentControlSlide(event, callback) {
     const target = event?.target instanceof Element ? event.target : null;
     const control = target?.closest(this.getSegmentControlSelector());
-    const prefersReducedMotion = typeof window !== "undefined"
-      && typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!control || prefersReducedMotion) {
+    if (!control || prefersReducedMotion()) {
       callback();
       return;
     }
     const key = this.getSegmentControlKey(control);
     const index = this.getSegmentControlCheckedIndex(control);
-    const delayMs = control.matches(".sidebar-grade-segment-control") ? 180 : 330;
+    const delayMs = readMotionDuration(control.matches(".sidebar-grade-segment-control") ? "--motion-medium" : "--motion-slow");
     const previousTimer = this.segmentControlSlideTimers?.get(key);
     if (previousTimer) {
       window.clearTimeout(previousTimer);
@@ -32068,7 +32085,8 @@ class GradesApp {
     this.gradesEntryDraft = {
       ...this.getGradesEntryDraft(courseId, lessonDate),
       title: formatShortDateLabel(lessonDate),
-      entries: {}
+      entries: {},
+      modeDrafts: undefined
     };
     if (this.currentView !== "grades") {
       this.switchView("grades");

@@ -28,7 +28,7 @@
   pointer-events: none;
   transform: translateY(-4px);
   visibility: hidden;
-  transition: opacity 240ms ease, transform 240ms ease, visibility 0s linear 240ms;
+  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), visibility 0s linear var(--motion-fast);
 }
 
 .app-tooltip-portal[data-tone="near-better"] {
@@ -52,7 +52,14 @@
   opacity: 1;
   transform: translateY(0);
   visibility: visible;
-  transition: opacity 240ms ease, transform 240ms ease, visibility 0s;
+  transition: opacity var(--motion-medium) var(--motion-ease), transform var(--motion-medium) var(--motion-ease), visibility 0s;
+}
+
+@starting-style {
+  .app-tooltip-portal.is-visible {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .app-tooltip-portal::before,
@@ -134,21 +141,4 @@
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
   border-top: 6px solid var(--app-tooltip-bg);
-}
-
-.tutorial-attention-pulse {
-  animation: tutorialEntryAttentionPulse 1.8s ease-in-out infinite !important;
-}
-
-@keyframes tutorialEntryAttentionPulse {
-  0%,
-  100% {
-    border-color: rgb(var(--accent-ch) / 0.45);
-    box-shadow: 0 0 0 0 rgb(var(--accent-ch) / 0.3);
-  }
-
-  50% {
-    border-color: rgb(var(--accent-ch) / 0.95);
-    box-shadow: 0 0 0 4px rgb(var(--accent-ch) / 0.2);
-  }
 }

@@ -10,17 +10,9 @@ import {
   TAB_SEATPLAN,
   TAB_WORK_PHASE,
 } from '../../shell/tabs.js';
+import { prefersReducedMotion, readMotionDuration } from '../../shared/motion.js';
 
 const TAB_REGION_SELECTOR = '.side, .main, .qr-shell, .planning-shell, .grades-shell, .name-learning-shell, .monitor-shell, .work-order-shell, .timer-shell';
-
-function parseCssTimeToMs(value) {
-  if (!value) return 0;
-  const normalized = String(value).trim();
-  if (!normalized) return 0;
-  if (normalized.endsWith('ms')) return Number.parseFloat(normalized) || 0;
-  if (normalized.endsWith('s')) return (Number.parseFloat(normalized) || 0) * 1000;
-  return Number.parseFloat(normalized) || 0;
-}
 
 export function createTabController({
   elements = {},
@@ -222,18 +214,12 @@ export function createTabController({
   }
 
   function getTabSwitchDuration() {
-    if (typeof matchMedia !== 'function') return { leave: 100, enter: 100 };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { leave: 1, enter: 1 };
-    const styleHost = app || documentRef?.documentElement;
-    const computed = typeof getComputedStyle === 'function' && styleHost
-      ? getComputedStyle(styleHost)
-      : null;
-    const readDuration = (name) => parseCssTimeToMs(computed?.getPropertyValue?.(name));
-    const leave = readDuration('--tab-switch-leave-duration')
-      || readDuration('--tab-switch-duration')
-      || 110;
-    const enter = readDuration('--tab-switch-enter-duration') || leave * 2;
-    return { leave, enter };
+    if (prefersReducedMotion({ matchMedia })) return { leave: 1, enter: 1 };
+    const readDuration = (name) => readMotionDuration(name, { getComputedStyle }, app || documentRef?.documentElement);
+    return {
+      leave: readDuration('--motion-fast') || 120,
+      enter: readDuration('--motion-medium') || 180,
+    };
   }
 
   function isHTMLElement(value) {

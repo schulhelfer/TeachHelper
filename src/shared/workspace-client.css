@@ -86,7 +86,7 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  transition: grid-template-columns 180ms ease;
+  transition: grid-template-columns var(--motion-slow) var(--motion-ease);
 }
 
 .app-window.is-sidebar-resizing {
@@ -141,6 +141,13 @@ html[data-shell-collapsed="true"] .sidebar-panel {
   }
 
   50% {
+    background: rgb(var(--accent-ch) / 0.22);
+    border-color: rgb(var(--accent-ch) / 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-list.empty-pulse .sidebar-add-btn {
     background: rgb(var(--accent-ch) / 0.22);
     border-color: rgb(var(--accent-ch) / 0.8);
   }
@@ -386,7 +393,7 @@ html[data-shell-collapsed="true"] .settings-tab-bar {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-m);
   background: var(--fill-1);
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
 .course-color-panel.disabled {
@@ -593,26 +600,9 @@ html[data-shell-collapsed="true"] .settings-tab-bar {
   color: var(--text-danger);
 }
 
-.attention-pulse {
-  animation: requiredActionPulse 1.6s ease-in-out infinite;
-}
-
 .manual-start-highlight {
   border-color: rgb(var(--accent-ch)) !important;
   box-shadow: 0 0 0 4px rgb(var(--accent-ch) / 0.22) !important;
-}
-
-@keyframes requiredActionPulse {
-  0%,
-  100% {
-    border-color: rgb(var(--accent-ch) / 0.5);
-    box-shadow: 0 0 0 0 rgb(var(--accent-ch) / 0.3);
-  }
-
-  50% {
-    border-color: rgb(var(--accent-ch) / 0.95);
-    box-shadow: 0 0 0 4px rgb(var(--accent-ch) / 0.2);
-  }
 }
 
 .archive-dialog-copy {
@@ -786,10 +776,6 @@ html[data-shell-collapsed="true"] .settings-tab-bar {
 
 #db-manual-hint {
   margin-top: 1rem;
-}
-
-.attention-pulse {
-  animation: requiredActionPulse 1.1s linear infinite;
 }
 
 @media (max-width: 1200px) {

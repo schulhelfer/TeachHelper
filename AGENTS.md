@@ -66,6 +66,7 @@
 - Symbole: `<span class="app-icon" data-icon="…" aria-hidden="true">` aus `icons.css`; in JavaScript `setIcon`/`createIcon` aus `src/shared/icons.js`. Keine Emojis als Symbole; Knöpfe ohne Text brauchen `aria-label`.
 - Tooltips laufen über `src/shared/app-tooltips.js`. Der Schalter aus `src/shared/tooltip-preference.js` blendet erklärende Tooltips (Funktionen, Knopfnamen) aus. Tooltips mit Daten, Zuständen oder Sperrgründen brauchen `data-app-tooltip-kind="info"`; `data-app-tooltip` und `data-grade-tooltip` gelten immer als informativ.
 - Blau kennzeichnet Primäraktion, Fokus und Auswahl; Orange und Rot nur Warnen und Löschen. Kursfarben setzt JavaScript nur als `--course-color`, die Tönung entsteht im CSS.
+- Bewegung: Dauern und Kurve kommen aus `theme.css` (`--motion-fast` für Hover, Farben und Ausblenden, `--motion-medium` fürs Einblenden, `--motion-slow` für Seitenleiste, Kopfzeile und Schalter, `--motion-effect` für große Inhaltsbewegungen, `--motion-ease`). Skripte lesen sie über `src/shared/motion.js` statt eigener Zahlen. Dialoge und Menüs blendet `controls.css`; nur `opacity`/`translate`, kein `scale`, weil Skripte direkt nach dem Öffnen messen. „Bewegung reduzieren“ gilt zentral in `theme.css` und `controls.css`; Warnungen und Hervorhebungen müssen auch ohne Bewegung erkennbar sein.
 - Echte Unschärfe nur auf schwebenden Ebenen. Die Seitenleiste liegt in allen Modulen bündig an den Fensterrändern.
 
 ## Prüfen und Ausführen

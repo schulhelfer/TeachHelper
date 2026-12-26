@@ -223,6 +223,32 @@ test('weniger Stunden pro Tag blenden späte Planung aus und bringen sie beim Er
   ]);
 });
 
+test('mehr Stunden pro Tag bringen späte Stunden in jedem Schuljahr zurück', () => {
+  const context = setup();
+  const { store, yearId } = context;
+  const nextYear = store.createSchoolYear(2026)
+    || store.state.schoolYears.find((item) => item.startDate.startsWith('2026'));
+  const slotId = createSeries(context, { hour: 9, duration: 2 });
+  store.setHoursPerDay(10);
+  const lateLessons = () => store.state.lessons
+    .filter((lesson) => lesson.slotId === slotId)
+    .map((lesson) => `${lesson.lessonDate}/${lesson.hour}`)
+    .sort();
+  const expected = lateLessons();
+  assert.ok(expected.length > 0);
+
+  store.setHoursPerDay(8);
+  assert.deepEqual(lateLessons(), []);
+  store.setActiveSchoolYear(nextYear.id);
+  store.setHoursPerDay(10);
+  store.setActiveSchoolYear(yearId);
+  assert.deepEqual(lateLessons(), expected);
+
+  store.setActiveSchoolYear(nextYear.id);
+  store.setHoursPerDay(8);
+  assert.deepEqual(lateLessons(), []);
+});
+
 test('Verschieben erhält verschiedene Themen direkt aufeinanderfolgender Stunden', () => {
   const context = setup();
   const { store, yearId, courseId } = context;

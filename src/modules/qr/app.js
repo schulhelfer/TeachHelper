@@ -188,7 +188,6 @@ function createQrApp({ root = document } = {}) {
     if (ui.messageTitle) ui.messageTitle.textContent = title;
     if (ui.messageText) ui.messageText.textContent = message;
     applyMessageAppearance(variant);
-    ui.messageDialog.classList.remove('hidden');
     root.body?.classList.add('dialog-active');
     try {
       if (typeof ui.messageDialog.showModal === 'function' && !ui.messageDialog.open) {
@@ -205,17 +204,12 @@ function createQrApp({ root = document } = {}) {
   function closeMessage() {
     if (!ui.messageDialog) return;
     pendingExternalLink = '';
-    ui.externalLinkOpenButton?.classList.add('hidden');
-    ui.externalLinkOpenButton?.classList.remove('primary');
-    ui.messageCloseButton?.classList.add('primary');
-    if (ui.messageCloseButton) ui.messageCloseButton.textContent = 'OK';
     root.body?.classList.remove('dialog-active');
     if (ui.messageDialog.open && typeof ui.messageDialog.close === 'function') {
       ui.messageDialog.close();
     } else {
       ui.messageDialog.removeAttribute('open');
     }
-    ui.messageDialog.classList.add('hidden');
   }
 
   function applyMessageAppearance(variant) {
@@ -315,7 +309,6 @@ function createQrApp({ root = document } = {}) {
     ui.messageCloseButton?.classList.remove('primary');
     if (ui.messageCloseButton) ui.messageCloseButton.textContent = 'Abbrechen';
     applyMessageAppearance('warn');
-    ui.messageDialog?.classList.remove('hidden');
     root.body?.classList.add('dialog-active');
     try {
       if (typeof ui.messageDialog?.showModal === 'function' && !ui.messageDialog.open) {

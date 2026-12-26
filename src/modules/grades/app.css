@@ -212,10 +212,6 @@ body.grade-vault-overlay-only #grade-vault-dialog::backdrop {
   justify-content: center;
 }
 
-.course-dialog-student-row.is-learner-search-highlight { border-radius: var(--radius-s); outline: 3px solid rgb(var(--accent-ch) / 0.75); outline-offset: 3px; background: rgb(var(--accent-ch) / 0.13); animation: learner-search-highlight 1.6s ease-out 1; }
-
-@keyframes learner-search-highlight { 0% { background: rgb(var(--accent-ch) / 0.43); } 100% { background: rgb(var(--accent-ch) / 0.13); } }
-
 .sidebar-grade-expectation-btn {
   min-height: 40px;
   padding: 0.44rem;
@@ -440,18 +436,6 @@ body[data-persistence-setup-pending="true"] #grades-entry-content * {
   max-width: 100%;
   overflow-x: visible;
   overflow-y: auto;
-}
-
-@keyframes archive-hint-pop {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) translateX(-4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(-50%) translateX(0);
-  }
 }
 
 #settings-tab-encryption #grade-vault-settings-section {
@@ -895,23 +879,16 @@ body[data-persistence-setup-pending="true"] #grades-entry-content * {
   color: var(--text-primary);
 }
 
-.grades-entry-content.is-mode-transitioning-out,
-.grades-entry-content.is-mode-transitioning-in {
+.grades-entry-content {
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-  will-change: opacity, transform;
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .grades-entry-content.is-mode-transitioning-out {
   opacity: 0.42;
   transform: translateY(0.18rem);
   pointer-events: none;
-}
-
-.grades-entry-content.is-mode-transitioning-in {
-  opacity: 0.64;
-  transform: translateY(-0.12rem);
 }
 
 .grades-entry-layout {
@@ -1778,20 +1755,20 @@ html[data-shell-collapsed="true"] #view-grades[data-grades-subview="entry"] .gra
 
 @supports (transition-behavior: allow-discrete) {
   @media (prefers-reduced-motion: no-preference) {
-  .grades-test-entry-table .grade-test-item-col.is-item-fading {
-      transition: opacity 140ms ease-in-out, display 140ms allow-discrete;
+    .grades-test-entry-table .grade-test-item-col.is-item-fading {
+      transition: opacity var(--motion-fast) var(--motion-ease), display var(--motion-fast) allow-discrete;
     }
 
-  .grades-test-entry-table .grade-test-item-col.is-item-fading[hidden] {
+    .grades-test-entry-table .grade-test-item-col.is-item-fading[hidden] {
       opacity: 0;
     }
 
-  @starting-style {
+    @starting-style {
       .grades-test-entry-table .grade-test-item-col.is-item-fading:not([hidden]) {
         opacity: 0;
       }
     }
-}
+  }
 }
 
 .grade-test-item-head {
@@ -2305,7 +2282,7 @@ html[data-shell-collapsed="true"] #view-grades[data-grades-subview="entry"] .gra
   cursor: nwse-resize;
   touch-action: none;
   box-shadow: none;
-  transition: transform 0.18s ease;
+  transition: transform var(--motion-fast) var(--motion-ease);
   opacity: 0;
 }
 
@@ -2813,7 +2790,7 @@ html[data-shell-collapsed="true"] #view-grades[data-grades-subview="entry"] .gra
   line-height: 1;
   touch-action: none;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
 .grades-master-table .grade-assessment-drag-handle:hover {
@@ -3099,7 +3076,7 @@ html[data-shell-collapsed="true"] #view-grades[data-grades-subview="entry"] .gra
   line-height: 1.12;
   white-space: nowrap;
   overflow: visible;
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .grades-student-name[data-grade-expectation-horizon-comment] {
@@ -3372,7 +3349,7 @@ html[data-shell-collapsed="true"] #view-grades[data-grades-subview="entry"] .gra
   cursor: pointer;
   font: inherit;
   line-height: inherit;
-  transition: color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+  transition: color var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .grade-assessment-label.is-weightless {
@@ -3489,7 +3466,7 @@ button.grades-master-group-button:active {
   opacity: 0;
   pointer-events: none;
   transform: translate(0, 0.22rem);
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .grade-test-scale-tooltip::before,
@@ -3665,7 +3642,7 @@ button.grades-master-group-button:active {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .grades-group-toggle:hover {
@@ -3711,10 +3688,10 @@ button.grades-master-group-button:active {
   font: inherit;
   line-height: inherit;
   transition:
-    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    color 0.22s ease,
-    filter 0.22s ease,
-    opacity 0.22s ease;
+    transform var(--motion-slow) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    filter var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 
 .grades-master-group-button.is-collapsed-header {
@@ -3759,8 +3736,8 @@ button.grades-master-group-button:active {
   transform: translateY(-0.02em) rotate(0deg);
   transform-origin: 50% 50%;
   transition:
-    transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.22s ease;
+    transform var(--motion-slow) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
 }
 
 .grades-master-group-caret.is-expanded {
@@ -4034,7 +4011,7 @@ button.grades-master-group-button:active {
   border-radius: var(--radius-full);
   background: transparent;
   transform-origin: center;
-  transition: background-color 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .grade-checkbox-indicator::before {
@@ -4188,7 +4165,7 @@ button.grades-master-group-button:active {
 
 .grade-cell-input.is-invalid-shake,
 .grade-test-task-max input.is-invalid-shake {
-  animation: grade-input-shake 0.22s ease-in-out 1;
+  animation: grade-input-shake var(--motion-slow) ease-in-out;
 }
 
 @keyframes grade-input-shake {
@@ -4346,7 +4323,7 @@ button.grades-master-group-button:active {
   box-shadow:
     inset 0 1px 0 rgb(var(--ink-ch) / 0.02),
     0 10px 22px rgb(var(--shadow-ch) / 0.08);
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .grade-accommodation-card:hover,
@@ -4488,7 +4465,7 @@ button.grades-master-group-button:active {
   line-height: 1.25;
   cursor: pointer;
   white-space: normal;
-  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .expectation-horizon-dropzone:hover,
@@ -4533,7 +4510,7 @@ button.grades-master-group-button:active {
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.12s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .expectation-horizon-percentile-toggle:hover,
@@ -4556,7 +4533,7 @@ button.grades-master-group-button:active {
   border-radius: var(--radius-full);
   background: rgb(var(--ink-ch) / 0.144);
   box-shadow: inset 0 0 0 1px rgb(var(--ink-ch) / 0.136);
-  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .expectation-horizon-percentile-switch::after {
@@ -4569,7 +4546,7 @@ button.grades-master-group-button:active {
   border-radius: 50%;
   background: var(--surface-control-knob);
   box-shadow: 0 0.16rem 0.4rem rgb(var(--shadow-ch) / 0.12);
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: transform var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
 }
 
 .expectation-horizon-percentile-toggle[aria-checked="true"] .expectation-horizon-percentile-switch {
@@ -4881,7 +4858,7 @@ button.grades-master-group-button:active {
   line-height: 1.3;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
 
 .grade-task-competence-option:hover {
@@ -5328,7 +5305,7 @@ button.grades-master-group-button:active {
   background: var(--dropzone-bg);
   box-shadow: var(--dropzone-shadow);
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .course-dialog-dropzone:hover,
@@ -5442,7 +5419,7 @@ button.grades-master-group-button:active {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  transition: filter 0.12s ease, transform 0.12s ease;
+  transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .course-dialog-roster-pill:hover:not(:disabled),
@@ -5615,7 +5592,7 @@ button.grades-master-group-button:active {
 }
 
 .course-group-photo-stage.is-photo-rotating .course-group-photo-image-wrap {
-  animation: courseGroupPhotoRotateSwap 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: courseGroupPhotoRotateSwap var(--motion-slow) var(--motion-ease);
 }
 
 @keyframes courseGroupPhotoRotateSwap {
@@ -5624,7 +5601,7 @@ button.grades-master-group-button:active {
 }
 
 #course-group-photo-rotate.is-rotating {
-  animation: courseGroupPhotoRotateIconSpin 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: courseGroupPhotoRotateIconSpin var(--motion-slow) var(--motion-ease);
 }
 
 @keyframes courseGroupPhotoRotateIconSpin {
@@ -5752,7 +5729,7 @@ button.grades-master-group-button:active {
   user-select: none;
   -webkit-user-drag: none;
   touch-action: pan-y;
-  transition: filter 0.12s ease, transform 0.12s ease, opacity 0.12s ease;
+  transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
 }
 
 .course-group-photo-student-pill:hover:not(:disabled),
@@ -5793,7 +5770,7 @@ button.grades-master-group-button:active {
   font-weight: 600;
   letter-spacing: 0;
   box-shadow: inset 0 1px 0 rgb(var(--ink-ch) / 0.012);
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .course-dialog-structure-flair-select.has-flair {
@@ -5968,7 +5945,7 @@ button.grades-master-group-button:active {
   background: transparent;
   cursor: zoom-out;
   opacity: 0;
-  transition: opacity 180ms ease, background-color 180ms ease;
+  transition: opacity var(--motion-medium) var(--motion-ease), background-color var(--motion-medium) var(--motion-ease);
 }
 
 .grade-student-portrait-overlay.is-open {
@@ -5988,14 +5965,7 @@ button.grades-master-group-button:active {
   border-radius: 50%;
   box-shadow: 0 16px 40px rgb(var(--shadow-ch) / 0.23);
   pointer-events: none;
-  transition: left 220ms ease, top 220ms ease, width 220ms ease, height 220ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .grade-student-portrait-overlay,
-  .grade-student-portrait-overlay-image {
-    transition-duration: 1ms;
-  }
+  transition: left var(--motion-slow) var(--motion-ease), top var(--motion-slow) var(--motion-ease), width var(--motion-slow) var(--motion-ease), height var(--motion-slow) var(--motion-ease);
 }
 
 .grade-student-portrait--management {
@@ -6055,7 +6025,7 @@ button.grades-master-group-button:active {
   font-weight: 600;
   letter-spacing: 0;
   box-shadow: inset 0 1px 0 rgb(var(--ink-ch) / 0.012);
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .course-dialog-student-flair-select.has-flair {
@@ -6174,15 +6144,6 @@ button.grades-master-group-button:active {
   border-radius: 2px;
   outline: 2px solid rgb(var(--ink-ch) / 0.7);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .grades-entry-content.is-mode-transitioning-out,
-  .grades-entry-content.is-mode-transitioning-in {
-    opacity: 1;
-    transform: none;
-    transition: none !important;
-  }
 }
 
 .grades-print-area {
@@ -6424,7 +6385,7 @@ html[data-module-role="planning"] #view-grades-entry-btn {
   line-height: 1;
   white-space: normal;
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.12s ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
 }
 
 .course-dialog-ocr-open:hover,
@@ -6699,7 +6660,13 @@ div.sidebar-grade-action-section:has(> .segment-control) {
   outline: 2px solid rgb(var(--accent-ch) / 0.75);
   outline-offset: 3px;
   background: rgb(var(--accent-ch) / 0.12);
-  animation: learner-search-highlight 1.4s ease-out;
+  animation: learner-search-highlight 1.6s ease-out;
+}
+
+@keyframes learner-search-highlight {
+  from {
+    background: rgb(var(--accent-ch) / 0.43);
+  }
 }
 
 .grades-vault-unlock-button {

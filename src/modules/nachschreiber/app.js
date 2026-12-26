@@ -1,6 +1,7 @@
 import { assertFileSizeAtMost, FILE_LIMITS, readTextFileWithTimeout } from '../../shared/file-guards.js';
 import { dataTransferHasFiles, isCsvFile } from '../../shared/file-io.js';
 import { setIcon } from '../../shared/icons.js';
+import { holdDialogSize } from '../../shared/motion.js';
 import { NACHSCHREIBER_DEFAULT_SENDER_SETTING } from '../../shared/school-data/defaults.js';
 import { WORKSPACE_STATE_EVENT } from '../../shared/school-data/messages.js';
 import {
@@ -587,6 +588,7 @@ export function mountNachschreiber(root, { sidebar, getLessonTimes = () => [], g
 
   function closeNoticeDialog() {
     noticeDialog.close();
+    holdDialogSize(noticeDialog);
     noticeSelection = null;
     noticeStudents.replaceChildren();
     showNoticeText('', false);

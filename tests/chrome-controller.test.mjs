@@ -4,8 +4,10 @@ import test from 'node:test';
 
 const toModuleUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 const iconsSource = await readFile(new URL('../src/shared/icons.js', import.meta.url), 'utf8');
+const motionSource = await readFile(new URL('../src/shared/motion.js', import.meta.url), 'utf8');
 const source = (await readFile(new URL('../src/app/shell/chrome-controller.js', import.meta.url), 'utf8'))
-  .replace("'../../shared/icons.js'", JSON.stringify(toModuleUrl(iconsSource)));
+  .replace("'../../shared/icons.js'", JSON.stringify(toModuleUrl(iconsSource)))
+  .replace("'../../shared/motion.js'", JSON.stringify(toModuleUrl(motionSource)));
 const moduleUrl = toModuleUrl(source);
 const { createChromeController } = await import(moduleUrl);
 
@@ -175,11 +177,7 @@ function createHarness(options = {}) {
     },
     matchMedia: () => ({ matches: Boolean(options.reducedMotion) }),
     getComputedStyle: () => ({
-      getPropertyValue: (name) => ({
-        '--chrome-transition-duration': '180ms',
-        '--chrome-transition-duration-medium': '0.24s',
-        '--chrome-transition-duration-short': '90ms',
-      })[name] || '',
+      getPropertyValue: (name) => ({ '--motion-slow': '0.24s' })[name] || '',
     }),
     onResetSidebarWidth: () => calls.push('reset-sidebar'),
     onCloseNavigationMenu: () => calls.push('close-menu'),
@@ -351,7 +349,7 @@ test('uses reduced motion and the single iOS frame without changing the default 
   assert.equal(ios.flushTimer(), 1);
 
   const fallback = createChromeController();
-  assert.equal(fallback.getTransitionDuration(), 320);
+  assert.equal(fallback.getTransitionDuration(), 280);
 });
 
 test('moves focus out of hidden chrome and back from the overlay', () => {

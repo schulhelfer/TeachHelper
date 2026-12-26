@@ -658,8 +658,8 @@ test('Nachschreiber bietet für beide Datumsgrenzen einen Minikalender an', { ti
     const start = document.getElementById('nachschreiber-start-calendar');
     start.scrollIntoView({ block: 'center' });
     start.click();
-    await new Promise((done) => requestAnimationFrame(done));
     const dialog = document.getElementById('nachschreiber-date-calendar');
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
     const rect = dialog.getBoundingClientRect();
     return dialog.open && rect.left >= 7 && rect.top >= 7 && rect.right <= innerWidth - 7 && rect.bottom <= innerHeight - 7
       && dialog.scrollWidth <= dialog.clientWidth;

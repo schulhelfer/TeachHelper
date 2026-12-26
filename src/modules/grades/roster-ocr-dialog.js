@@ -113,8 +113,8 @@ export function createRosterOcrDialog({ dialog, openDialog, closeDialog, onImpor
     setBusy(false);
   };
   const close = () => {
-    cleanup();
     closeDialog(dialog);
+    cleanup();
   };
   const renderCrop = () => {
     const box = ref("crop");

@@ -5,6 +5,7 @@ import {
   TUTORIAL_TARGET_RECT_RESPONSE_EVENT,
 } from '../shared/module-frame-bridge.js';
 import { setIcon } from '../shared/icons.js';
+import { prefersReducedMotion, whenMotionEnds } from '../shared/motion.js';
 import {
   hasTutorialEntryHintBeenSeen,
   markTutorialEntryHintSeen,
@@ -366,9 +367,10 @@ export function createFirstRunTutorial({
 
   const removeDemoChoiceDialog = () => {
     if (!demoChoiceDialog) return;
-    if (demoChoiceDialog.open && typeof demoChoiceDialog.close === 'function') demoChoiceDialog.close();
-    demoChoiceDialog.remove();
+    const dialog = demoChoiceDialog;
     demoChoiceDialog = null;
+    if (dialog.open && typeof dialog.close === 'function') dialog.close();
+    void whenMotionEnds(dialog).then(() => dialog.remove());
   };
 
   const runSessionCleanup = () => {
@@ -870,6 +872,7 @@ export function createFirstRunTutorial({
       && previousRect.height > 0
       && nextRect.width > 0
       && nextRect.height > 0
+      && !prefersReducedMotion(window)
       && typeof bubble.animate === 'function';
     if (!canMorph) {
       completeStepTransition(currentRenderToken);

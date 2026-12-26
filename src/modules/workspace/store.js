@@ -1895,10 +1895,7 @@ export class WorkspaceStore {
   setHoursPerDay(value) {
     const hours = clamp(Number(value) || HOURS_PER_DAY_DEFAULT, 1, 12);
     this.state.settings.hoursPerDay = hours;
-    const active = this.getActiveSchoolYear();
-    if (active) {
-      this.generateLessonsForYear(active.id);
-    }
+    this.state.schoolYears.forEach((year) => this.generateLessonsForYear(year.id));
     this._save();
     return hours;
   }

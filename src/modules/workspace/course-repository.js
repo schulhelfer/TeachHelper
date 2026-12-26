@@ -553,8 +553,11 @@ export class CourseRepository {
         : this.courseCache.get(courseId) || null;
       if (!state) {
         const text = this.segmentTexts.get(courseId) || '';
-        state = text ? await this.decodeCourse(courseId, text) : emptyGradeState(this.store);
+        const decoded = text ? await this.decodeCourse(courseId, text) : emptyGradeState(this.store);
         this.assertSession(session);
+        state = Number(courseId) === Number(this.loadedCourseId)
+          ? this.store.exportGradeVaultStateSnapshot()
+          : this.courseCache.get(courseId) || decoded;
         this.courseCache.set(courseId, state);
       }
       count += (Array.isArray(state.gradeAssessments) ? state.gradeAssessments : []).filter((assessment) => (

@@ -1,6 +1,7 @@
 import { createMessageApi } from '../../shared/messages.js';
 import { applyFeedbackDialog } from '../../shared/feedback-dialog.js';
 import { createIcon, setIcon } from '../../shared/icons.js';
+import { holdDialogSize, readMotionDuration, whenMotionEnds } from '../../shared/motion.js';
 import {
   assertFileSizeAtMost,
   assertJsonNestingAtMost,
@@ -302,19 +303,21 @@ import {
             return host;
           }
           function removeMessage(node) {
+            if (!node?.isConnected) return;
             const host = ensureMessageHost();
-            if (node) {
-              if (node.open && typeof node.close === 'function') node.close();
+            if (node.open && typeof node.close === 'function') node.close();
+            void whenMotionEnds(node).then(() => {
+              if (!node.isConnected) return;
               node.remove();
-            }
-            if (!host.hasChildNodes()) {
-              if (queuedMessages.length > 0) {
-                const next = queuedMessages.shift();
-                showMessage(next.text, next.variant, next.options);
-                return;
+              if (!host.hasChildNodes()) {
+                if (queuedMessages.length > 0) {
+                  const next = queuedMessages.shift();
+                  showMessage(next.text, next.variant, next.options);
+                  return;
+                }
+                host.classList.remove('active');
               }
-              host.classList.remove('active');
-            }
+            });
           }
           function showMessage(text, variant = 'info', options = {}) {
             if (!text) return;
@@ -481,7 +484,7 @@ import {
               }
             }
             clearSuggestProgressTimer();
-            const FADE_MS = 1450;
+            const fadeMs = readMotionDuration('--motion-effect');
             const triggerFade = () => {
               if (!els.suggestProgress) return;
               const overlay = els.suggestProgress;
@@ -490,10 +493,10 @@ import {
 
               const hasWAAPI = typeof overlay.animate === 'function';
               if (hasWAAPI) {
-                const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+                const easing = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
                 const overlayAnim = overlay.animate(
                   [{ opacity: 1 }, { opacity: 0 }],
-                  { duration: FADE_MS, easing, fill: 'forwards' }
+                  { duration: fadeMs, easing, fill: 'forwards' }
                 );
                 const anims = [overlayAnim];
                 if (inner && typeof inner.animate === 'function') {
@@ -502,7 +505,7 @@ import {
                       { opacity: 1, transform: 'translateY(0) scale(1)' },
                       { opacity: 0, transform: 'translateY(12px) scale(0.985)' }
                     ],
-                    { duration: FADE_MS, easing, fill: 'forwards' }
+                    { duration: fadeMs, easing, fill: 'forwards' }
                   );
                   anims.push(innerAnim);
                 }
@@ -514,10 +517,10 @@ import {
                   inner.style.transform = 'translateY(0) scale(1)';
                 }
                 void overlay.offsetWidth;
-                overlay.style.transition = `opacity ${FADE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+                overlay.style.transition = 'opacity var(--motion-effect) var(--motion-ease)';
                 overlay.style.opacity = '0';
                 if (inner) {
-                  inner.style.transition = `opacity ${FADE_MS}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${FADE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+                  inner.style.transition = 'opacity var(--motion-effect) var(--motion-ease), transform var(--motion-effect) var(--motion-ease)';
                   inner.style.opacity = '0';
                   inner.style.transform = 'translateY(12px) scale(0.985)';
                 }
@@ -535,7 +538,7 @@ import {
                 }
                 els.suggestProgress.style.transition = '';
                 suggestProgressHideTimeoutId = null;
-              }, FADE_MS + 60);
+              }, fadeMs + 60);
             };
             if (delayBeforeFadeMs > 0) {
               suggestProgressHideTimeoutId = setTimeout(() => {
@@ -8170,31 +8173,25 @@ import {
               const targetId = seat.dataset.seat;
               const sourceSeat = state.dragSourceSeat;
               const dragType = state.dragPayloadType;
-              const seatPayload = payload.startsWith('SEAT:') ? payload.slice(5) : null;
-              const tableMatch = /^TABLE:([^|]+)\|([^|]+)$/.exec(payload);
-              const tablePayload = tableMatch
-                ? { anchorId: tableMatch[1], partnerId: tableMatch[2] }
-                : null;
               const targetWasActive = seat.classList.contains('active');
               state.dragSourceSeat = null;
               const sourceTable = state.dragSourceTable;
               state.dragSourceTable = null;
               state.dragPayloadType = null;
-              const seatDragSource = dragType === 'seat'
-                ? (sourceSeat || seatPayload)
-                : (!dragType && seatPayload ? seatPayload : null);
               const context = {
                 targetSeatEl: seat,
                 targetId,
                 wasActive: targetWasActive,
               };
-              if (dragType === 'table' || (!dragType && tablePayload)) {
-                context.tableDragSource = sourceTable || tablePayload;
-              } else if (seatDragSource) {
-                context.seatDragSourceId = seatDragSource;
-              } else if (payload) {
+              if (dragType === 'table' && sourceTable) {
+                context.tableDragSource = sourceTable;
+              } else if (dragType === 'seat' && sourceSeat) {
+                context.seatDragSourceId = sourceSeat;
+              } else if (dragType === 'assignment' && payload) {
                 context.studentId = payload;
                 context.sourceSeatId = sourceSeat || null;
+              } else {
+                return;
               }
               seat.classList.add('drop-anim', 'ripple');
               setTimeout(() => seat.classList.remove('drop-anim', 'ripple'), 450);
@@ -9860,6 +9857,7 @@ import {
           els.printPreviewConfirm.addEventListener('click', printSeatPlan);
           els.printPreviewDialog.addEventListener('close', () => {
             if (els.printPreviewDialog.open) return;
+            holdDialogSize(els.printPreviewDialog);
             els.printPreviewGrid.replaceChildren();
             els.printPreviewTitle.textContent = '';
             els.printPlan.focus({ preventScroll: true });

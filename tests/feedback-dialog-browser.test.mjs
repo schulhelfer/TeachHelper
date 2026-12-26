@@ -116,7 +116,8 @@ test('all five dialog integrations share their appearance across themes and view
         const script = await fetch('/src/modules/seatplan/app.js').then(response => response.text());
         const start = script.indexOf('          const MESSAGE_VARIANTS = {');
         const end = script.indexOf('          const nowMs =', start);
-        const showMessage = Function('createMessageApi', 'applyFeedbackDialog', 'setIcon', script.slice(start, end) + '\nreturn showMessage;')(createMessageApi, applyFeedbackDialog, setIcon);
+        const { whenMotionEnds } = await import('/src/shared/motion.js');
+        const showMessage = Function('createMessageApi', 'applyFeedbackDialog', 'setIcon', 'whenMotionEnds', script.slice(start, end) + '\nreturn showMessage;')(createMessageApi, applyFeedbackDialog, setIcon, whenMotionEnds);
         showMessage(payload, 'warn');
       } else if (module === 'planning' || module === 'grades') {
         const exports = await import(`/src/modules/${module}/app.js?dom-test`);

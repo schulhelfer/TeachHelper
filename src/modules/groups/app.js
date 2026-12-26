@@ -1,4 +1,5 @@
 import { setIcon } from '../../shared/icons.js';
+import { whenMotionEnds } from '../../shared/motion.js';
 
 export const MAX_PERFORMANCE_FLAIR_COUNT = 10;
 
@@ -1280,7 +1281,7 @@ export function mountGroups({
     refreshUnseated();
     if (seatEl instanceof view.HTMLElement) {
       seatEl.classList.add('removing');
-      view.setTimeout(buildGrid, 220);
+      void whenMotionEnds(seatEl).then(buildGrid);
       return true;
     }
     buildGrid();
@@ -1517,6 +1518,7 @@ export function mountGroups({
       const sourceSeat = state.dragSourceSeat;
       const targetChip = e.target.closest('.seat-chip');
       const targetStudentId = targetChip?.dataset?.sid || null;
+      const isAssignment = state.dragPayloadType === 'assignment';
       state.dragSourceSeat = null;
       state.dragPayloadType = null;
       const context = {
@@ -1524,7 +1526,7 @@ export function mountGroups({
         targetId,
         targetStudentId,
       };
-      if (payload) {
+      if (isAssignment && payload) {
         context.studentId = payload;
         context.sourceSeatId = sourceSeat || null;
       }

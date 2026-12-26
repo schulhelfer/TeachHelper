@@ -245,6 +245,7 @@ button.nachschreiber-date-trigger[aria-invalid='true'] {
   margin: 0;
   padding: 8px;
   overflow: auto;
+  --dialog-motion-offset: -6px;
 }
 
 .nachschreiber-date-calendar::backdrop {

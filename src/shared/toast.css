@@ -23,17 +23,17 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   opacity: 0;
-  transform: translateY(10px) scale(0.985);
+  transform: translateY(6px);
   transition:
-    opacity var(--motion-medium, 220ms) var(--motion-ease, ease),
-    transform var(--motion-medium, 220ms) var(--motion-ease, ease),
-    border-color var(--motion-fast, 150ms) var(--motion-ease, ease);
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
   pointer-events: auto;
 }
 
 .toast-message.show {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: none;
+  transition-duration: var(--motion-medium);
 }
 
 .toast-message.message-success {

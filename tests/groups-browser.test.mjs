@@ -485,6 +485,23 @@ test('dropping a learner on a member of the same group swaps both places', { tim
   assert.deepEqual(result, { members: [['03', '02', '01'], ['04', '05', '06']], unseated: [] });
 });
 
+test('text dragged onto a group never becomes a member', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await mountGroupsFixture(evaluate);
+  const result = await evaluate(() => {
+    const { restore, members, unseated } = window.groupsFixture;
+    restore({ '1-1': ['01', '02'], '1-2': ['04', '05'] });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData('text/plain', 'Markierter Text');
+    const target = document.querySelector('#groups-grid .seat');
+    for (const type of ['dragover', 'drop']) {
+      target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    }
+    return { members: members(), unseated: unseated(), highlighted: target.classList.contains('drag-over') };
+  });
+  assert.deepEqual(result, { members: [['01', '02'], ['04', '05']], unseated: ['03', '06'], highlighted: false });
+});
+
 test('all groups can be deleted and a suggestion creates new ones', { timeout: 60000 }, async (t) => {
   const evaluate = await openDomBrowser(t);
   await mountGroupsFixture(evaluate);
@@ -512,6 +529,35 @@ test('all groups can be deleted and a suggestion creates new ones', { timeout: 6
     added: [[]],
     suggested: ['01', '02', '03', '04', '05', '06'],
   });
+});
+
+test('a deleted group stays until its animation has ended', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await evaluate.setReducedMotion('no-preference');
+  await mountGroupsFixture(evaluate);
+  const result = await evaluate(async () => {
+    const { restore, members, wait } = window.groupsFixture;
+    for (const name of ['shared/controls', 'app/shell', 'shared/theme']) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `/src/${name}.css`;
+      document.head.append(link);
+      await new Promise((resolve) => { link.onload = resolve; });
+    }
+    document.getElementById('app').className = 'app app-tab-groups';
+    document.getElementById('groups-main-host').hidden = false;
+    restore({ '1-1': ['01', '02'], '1-2': ['03'] });
+    const seat = document.querySelector('#groups-grid .seat');
+    seat.querySelector('.seat-delete-button').click();
+    const animations = seat.getAnimations();
+    animations.forEach((animation) => animation.pause());
+    await wait(400);
+    const waits = animations.length > 0 && seat.isConnected;
+    animations.forEach((animation) => animation.finish());
+    await wait(50);
+    return { waits, seatRemoved: !seat.isConnected, members: members() };
+  });
+  assert.deepEqual(result, { waits: true, seatRemoved: true, members: [['03']] });
 });
 
 test('a running suggestion locks the groups and yields to a new roster', { timeout: 60000 }, async (t) => {

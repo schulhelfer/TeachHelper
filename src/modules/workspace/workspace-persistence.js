@@ -119,6 +119,7 @@ export class WorkspacePersistence {
     markReady,
     buildGradeCourseSegments,
     getVaultConfig,
+    getVaultCryptoKey,
     emptyVaultConfig,
     validateVaultConfig,
     loadVaultConfig,
@@ -138,6 +139,7 @@ export class WorkspacePersistence {
     clearBackupConnection,
     restoreBackupConnection,
     enqueueOperation,
+    queueFollowUpSave,
   }) {
     this.store = store;
     this.ephemeral = ephemeral;
@@ -150,6 +152,7 @@ export class WorkspacePersistence {
     this.markReady = markReady;
     this.buildGradeCourseSegments = buildGradeCourseSegments;
     this.getVaultConfig = getVaultConfig;
+    this.getVaultCryptoKey = getVaultCryptoKey;
     this.emptyVaultConfig = emptyVaultConfig;
     this.validateVaultConfig = validateVaultConfig;
     this.loadVaultConfig = loadVaultConfig;
@@ -171,6 +174,7 @@ export class WorkspacePersistence {
     this.clearBackupConnection = clearBackupConnection;
     this.restoreBackupConnection = restoreBackupConnection;
     this.enqueueOperation = enqueueOperation;
+    this.queueFollowUpSave = queueFollowUpSave;
     this.fileHandle = null;
     this.storedFileHandle = null;
     this.syncReconnectInFlight = null;
@@ -245,6 +249,7 @@ export class WorkspacePersistence {
     }
     const publicState = this.store.exportPublicStateSnapshot();
     const config = this.getVaultConfig();
+    const cryptoKey = this.getVaultCryptoKey();
     const containerOptions = {
       schema: APP_DB_SCHEMA,
       startupShellText: JSON.stringify(buildStartupShell(publicState, config.configured, entryCount)),
@@ -257,7 +262,7 @@ export class WorkspacePersistence {
       reason,
     };
     const built = await buildThdb1ContainerBytesAsync(containerOptions);
-    this.builtContainers.set(built, { segments, saveState, changeGeneration });
+    this.builtContainers.set(built, { segments, saveState, changeGeneration, cryptoKey });
     return built;
   }
 
@@ -279,7 +284,7 @@ export class WorkspacePersistence {
       || built.gradeVaultConfigText !== JSON.stringify(this.getVaultConfig());
     const config = this.validateVaultConfig(JSON.parse(built.gradeVaultConfigText));
     this.commitPersistedSegments(metadata.segments, { preserveChanges });
-    this.commitPersistedConfig(config);
+    this.commitPersistedConfig(config, metadata.cryptoKey);
     if (!preserveChanges) {
       this.publicDirty = false;
       this.completeGradeSave({ clearDeleted });
@@ -673,6 +678,7 @@ export class WorkspacePersistence {
     this.fileUnavailable = false;
     this.clearGradeVaultAutoLockWarning();
     this.clearPersistenceFailure();
+    if (this.manualDirty && !this.hasSuspendedGradeChanges()) this.queueFollowUpSave();
     this.markChanged('shell');
   }
 

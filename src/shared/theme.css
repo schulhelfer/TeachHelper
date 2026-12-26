@@ -237,6 +237,12 @@
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgb(var(--ink-ch) / 0.22);
   --scrollbar-thumb-hover: rgb(var(--ink-ch) / 0.36);
+
+  --motion-fast: 120ms;
+  --motion-medium: 180ms;
+  --motion-slow: 240ms;
+  --motion-effect: 480ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 :root[data-theme="light"] {
@@ -292,6 +298,15 @@
   --backdrop: rgb(32 35 48 / 0.26);
   --help-mark-bg: rgb(232 190 60 / 0.42);
   --segment-active-fill: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-medium: 0.01ms;
+    --motion-slow: 0.01ms;
+    --motion-effect: 0.01ms;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

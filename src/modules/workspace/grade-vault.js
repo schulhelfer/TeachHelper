@@ -680,8 +680,8 @@ export class GradeVault {
     this.vault.kdf = config.kdf;
   }
 
-  commitPersistedConfig(config = this.vault.config) {
-    const cryptoKey = this.vault.persistedCryptoKey || this.vault.cryptoKey;
+  commitPersistedConfig(config = this.vault.config, containerCryptoKey = null) {
+    const cryptoKey = containerCryptoKey || this.vault.persistedCryptoKey || this.vault.cryptoKey;
     this.persistedStates.clear();
     this.vault.persistedConfig = this.clone(config, this.normalizeVaultConfig(null));
     this.vault.persistedCryptoKey = this.isGradeVaultUnlocked()

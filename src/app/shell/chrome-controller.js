@@ -1,13 +1,5 @@
 import { setIcon } from '../../shared/icons.js';
-
-function parseCssTimeToMs(value) {
-  if (!value) return 0;
-  const normalized = String(value).trim();
-  if (!normalized) return 0;
-  if (normalized.endsWith('ms')) return Number.parseFloat(normalized) || 0;
-  if (normalized.endsWith('s')) return (Number.parseFloat(normalized) || 0) * 1000;
-  return Number.parseFloat(normalized) || 0;
-}
+import { prefersReducedMotion, readMotionDuration } from '../../shared/motion.js';
 
 export function createChromeController({
   app = null,
@@ -94,18 +86,9 @@ export function createChromeController({
   }
 
   function getTransitionDuration() {
-    if (typeof matchMedia !== 'function') return 320;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 1;
-    const styleHost = app || documentRef?.documentElement;
-    const computed = typeof getComputedStyle === 'function' && styleHost
-      ? getComputedStyle(styleHost)
-      : null;
-    const durations = [
-      computed?.getPropertyValue?.('--chrome-transition-duration'),
-      computed?.getPropertyValue?.('--chrome-transition-duration-medium'),
-      computed?.getPropertyValue?.('--chrome-transition-duration-short'),
-    ].map(parseCssTimeToMs).filter((duration) => duration > 0);
-    return (durations.length ? Math.max(...durations) : 280) + 40;
+    if (prefersReducedMotion({ matchMedia })) return 1;
+    const duration = readMotionDuration('--motion-slow', { getComputedStyle }, app || documentRef?.documentElement);
+    return (duration || 240) + 40;
   }
 
   function setRegionVisibility(hidden) {

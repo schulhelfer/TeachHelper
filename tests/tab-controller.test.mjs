@@ -3,8 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const rawSource = await readFile(new URL('../src/app/shell/tab-controller.js', import.meta.url), 'utf8');
+const motionSource = await readFile(new URL('../src/shared/motion.js', import.meta.url));
 const importEnd = rawSource.indexOf('const TAB_REGION_SELECTOR');
 const source = `${[
+  `import { prefersReducedMotion, readMotionDuration } from 'data:text/javascript;base64,${motionSource.toString('base64')}';`,
   "const TAB_GRADES = 'grades';",
   "const TAB_GROUPS = 'groups';",
   "const TAB_NACHSCHREIBER = 'nachschreiber';",
@@ -208,12 +210,8 @@ function createHarness(options = {}) {
     getComputedStyle: (element) => ({
       display: element.display,
       getPropertyValue: (name) => {
-        if (name === '--tab-switch-leave-duration' || name === '--tab-switch-duration') {
-          return options.transitionDuration || '120ms';
-        }
-        if (name === '--tab-switch-enter-duration') {
-          return options.enterDuration || '240ms';
-        }
+        if (name === '--motion-fast') return options.transitionDuration || '120ms';
+        if (name === '--motion-medium') return options.enterDuration || '240ms';
         return '';
       },
     }),

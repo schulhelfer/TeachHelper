@@ -3,6 +3,7 @@ import { installTutorialEntryHint } from '../../shared/tutorial-entry-hint.js';
 import { MODULE_CONTEXT_MENU_DISMISS_EVENT, NAME_LEARNING_SHELL_LAYOUT_EVENT, TAB_NAME_LEARNING } from '../../shell/tabs.js';
 import { createParentMessageLink } from '../../shared/module-frame-bridge.js';
 import { createIcon } from '../../shared/icons.js';
+import { readMotionDuration } from '../../shared/motion.js';
 import { createLearnerSearchDialog, LEARNER_SEARCH_MESSAGES } from '../../shared/learner-search-dialog.js';
 
 const ORIGIN = window.location.origin === 'null' ? new URL(import.meta.url).origin : window.location.origin;
@@ -22,7 +23,6 @@ const TUTORIAL_COMMAND_EVENT = 'classroom:name-learning-tutorial-command';
 const TUTORIAL_TARGET_RECT_REQUEST_EVENT = 'classroom:tutorial-target-rect-request';
 const TUTORIAL_TARGET_RECT_RESPONSE_EVENT = 'classroom:tutorial-target-rect-response';
 const REVIEW_FEEDBACK_DISPLAY_MS = 2250;
-const CARD_FLIP_FALLBACK_MS = 550;
 const refs = {
   root: document.querySelector('.app'), side: document.querySelector('.side'),
   main: document.querySelector('.main'),
@@ -104,7 +104,7 @@ function hideReviewFeedback(afterHidden = null) {
     refs.reviewFeedback.textContent = '';
     reviewFeedbackTimer = 0;
     afterHidden?.();
-  }, 180);
+  }, readMotionDuration('--motion-medium'));
 }
 function finishReviewFeedback(afterHidden = null) {
   if (!reviewFeedbackActive) return;
@@ -482,7 +482,7 @@ function renderNextCardAfterFlip() {
   cancelNextCardTransition = () => refs.flashcardInner.removeEventListener('transitionend', onTransitionEnd);
   refs.flashcard.classList.remove('is-revealed');
   refs.flashcardBack.setAttribute('aria-hidden', 'true');
-  nextCardTransitionTimer = window.setTimeout(finish, CARD_FLIP_FALLBACK_MS);
+  nextCardTransitionTimer = window.setTimeout(finish, readMotionDuration('--motion-effect') + 70);
 }
 
 function reveal() {
