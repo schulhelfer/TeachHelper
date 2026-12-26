@@ -964,7 +964,6 @@ class PlanningApp {
       dbBackupImportFile: document.querySelector("#db-backup-import-file"),
       backupExportBtn: document.querySelector("#backup-export-btn"),
       backupImportBtn: document.querySelector("#backup-import-btn"),
-      backupRestoreBtn: document.querySelector("#backup-restore-btn"),
       backupResetDefaults: document.querySelector("#backup-reset-defaults"),
       backupHint: document.querySelector("#backup-hint"),
       backupImportFile: document.querySelector("#backup-import-file"),
@@ -1329,7 +1328,6 @@ class PlanningApp {
       "#db-backup-import-btn",
       "#backup-export-btn",
       "#backup-import-btn",
-      "#backup-restore-btn",
       "#backup-dir-change-btn",
       "#db-manual-load-btn",
       "#db-manual-save-btn",
@@ -6644,12 +6642,6 @@ class PlanningApp {
       });
     }
 
-    if (this.refs.backupRestoreBtn) {
-      this.refs.backupRestoreBtn.addEventListener("click", async () => {
-        await this.restoreLatestWebBackup();
-      });
-    }
-
     if (this.refs.backupResetDefaults) {
       this.refs.backupResetDefaults.addEventListener("click", () => {
         this.settingsDraft.backupEnabled = BACKUP_ENABLED_DEFAULT;
@@ -7186,11 +7178,6 @@ class PlanningApp {
     return Boolean(result.changed);
   }
 
-  async restoreLatestWebBackup() {
-    const result = await this.executeWorkspaceAction("backup-restore");
-    return Boolean(result.changed);
-  }
-
   exportBackup() {
     void this.executeWorkspaceAction("backup-export").catch(() => undefined);
     return true;
@@ -7408,10 +7395,6 @@ class PlanningApp {
       this.refs.dbBackupNowBtn.disabled = !backupFileConnected;
     }
 
-    let snapshotAvailable = false;
-    if (this.refs.backupRestoreBtn) {
-      this.refs.backupRestoreBtn.disabled = !snapshotAvailable;
-    }
     if (this.refs.backupResetDefaults) {
       const isDefaultConfig = enabled === BACKUP_ENABLED_DEFAULT
         && interval === BACKUP_INTERVAL_DEFAULT_DAYS;

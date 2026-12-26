@@ -1538,25 +1538,6 @@ test('workspace settings operations reject fields from the wrong client group', 
   }), /Unzulässige Einstellungsfelder/);
 });
 
-test('latest directory backup is selected and loaded by the workspace', async () => {
-  const runtime = new WorkspaceRuntime(new FakeStore(), { eventTarget: new EventTarget() });
-  const loaded = [];
-  runtime.persistence.loadBytes = async (bytes, source) => loaded.push({ bytes: [...bytes], source });
-  const entry = (name, value) => ({
-    kind: 'file', name,
-    async getFile() { return { async arrayBuffer() { return Uint8Array.of(value).buffer; } }; },
-  });
-  runtime.backupDirectoryHandle = {
-    async *values() {
-      yield entry('ignore.txt', 1);
-      yield entry('Planung-Backup-2026-01-01.json', 2);
-      yield entry('TeachHelper-Backup-2026-02-01.json', 3);
-    },
-  };
-  assert.equal(await runtime.restoreLatestWebBackup(), true);
-  assert.deepEqual(loaded, [{ bytes: [3], source: 'backup' }]);
-});
-
 test('backup timestamps use the local date and time down to the minute', () => {
   assert.equal(
     formatLocalBackupTimestamp(new Date(2026, 7, 31, 14, 5)),
@@ -1660,11 +1641,10 @@ test('large database files are read only after the app confirmation', async () =
   assert.equal(readCount, 1);
 });
 
-test('new backups use the TeachHelper backup filename while legacy backups remain restorable', () => {
+test('new backups use the TeachHelper backup filename', () => {
   assert.match(backupSource, /function buildBackupFileName\(date = new Date\(\)\)/);
   assert.match(backupSource, /getFileHandle\(buildBackupFileName\(this\.now\(\)\), \{ create: true \}\)/);
   assert.match(backupSource, /downloadBytes\(built\.bytes, buildBackupFileName\(this\.now\(\)\)\)/);
-  assert.match(backupSource, /\^\(\?:Planung-Backup-\|TeachHelper-Backup-\)/);
 });
 
 test('explicit database selection requires a fresh backup directory, while startup reconnect keeps it', async () => {

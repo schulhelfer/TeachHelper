@@ -1614,3 +1614,31 @@ test('locking the grade area forgets the persisted course signatures', async () 
   await runtime.lockGradeVaultSession();
   assert.equal(runtime.courseRepository.persistedSignatures.size, 0);
 });
+
+test('an automatic backup waits for the password while locked grade changes are unsaved', async () => {
+  const password = 'sicheres-test-passwort';
+  const { handle, runtime, store, courseIds: [courseId] } = await seedDatabase({ courseNames: ['Kurs A'] });
+  await runtime.setupGradeVault(password);
+  await settle(runtime);
+  store.setSetting('backupEnabled', true);
+  await settle(runtime);
+  runtime.backupDirectoryHandle = createDirectoryHandle();
+  const createWritable = handle.createWritable;
+  handle.createWritable = async () => { throw new DOMException('Datei ist gesperrt.', 'NoModificationAllowedError'); };
+  await runtime.runGradeCourseMutation(courseId, () => {
+    const students = store.listGradeStudents(courseId);
+    students[0] = { ...students[0], rufname: 'Kurzname' };
+    return store.replaceGradeStudentsForCourse(courseId, students);
+  });
+  await runtime.lastQueuedSyncSave.catch(() => {});
+  await runtime.gradeVault.handleGradeVaultAutoLockTimeout();
+  assert.equal(runtime.isGradeVaultUnlocked(), false);
+
+  assert.equal(await runtime.maybeRunAutomaticWebBackup(), false);
+  assert.ok(!store.getSetting('lastAutoBackupAt', ''));
+  await assert.rejects(runtime.createLatestWebBackup(), /Entsperren/);
+
+  handle.createWritable = createWritable;
+  assert.equal(await runtime.unlockGradeVault(password), true);
+  assert.equal(await runtime.maybeRunAutomaticWebBackup(), true);
+});

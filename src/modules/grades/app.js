@@ -2930,6 +2930,8 @@ class GradesApp {
     this.currentView = "grades";
     this.shellTabContext = "grades";
     this.gradesSurfaceRevealed = false;
+    this.gradesTabHidden = false;
+    this.hiddenRenderPending = false;
     this.gradesSubView = "overview";
     this.gradeOverviewDisplaySystem = GRADE_DISPLAY_SYSTEM_DEFAULT;
     this.gradeOverviewPredicateSuffixes = true;
@@ -3838,7 +3840,7 @@ class GradesApp {
         this.pendingWorkspaceRenderAfterEntryInteraction = true;
         return;
       }
-      this.renderAll({ visibleOnly: true });
+      this.renderWorkspaceChange();
       void this.presentGradeVaultAutoLockNotice();
       void this.refreshSidebarCourseStudentCounts();
       return;
@@ -3867,6 +3869,37 @@ class GradesApp {
         this.renderDatabaseSection();
       }
     }
+  }
+
+  canPostponeHiddenRender() {
+    return this.gradesTabHidden
+      && this.canAccessGradeVault()
+      && !this.tutorialDemoMode
+      && !this.gradesTutorialPresentation
+      && !document.body.classList.contains("grade-vault-overlay-only")
+      && !document.querySelector("dialog[open]");
+  }
+
+  renderWorkspaceChange() {
+    if (!this.canPostponeHiddenRender()) {
+      this.renderAll({ visibleOnly: true });
+      return;
+    }
+    this.hiddenRenderPending = true;
+    this.updateAccessLock();
+    this.renderViewState();
+    this.queueGradesReadySignal();
+  }
+
+  handleShellLayout(detail = null) {
+    const activeTab = String(detail?.activeTab || "");
+    this.gradesTabHidden = activeTab !== "" && activeTab !== "grades";
+    if (!this.gradesTabHidden && this.hiddenRenderPending) {
+      this.renderAll({ visibleOnly: true });
+    }
+    if (activeTab !== "grades" || detail?.activating || this.gradesSurfaceRevealed) return;
+    this.gradesSurfaceRevealed = true;
+    this.promptGradeVaultUnlockForInitialCourse();
   }
 
   applyWorkspacePersistenceStatus(persistence = null) {
@@ -4140,7 +4173,6 @@ class GradesApp {
       "#db-backup-import-btn",
       "#backup-export-btn",
       "#backup-import-btn",
-      "#backup-restore-btn",
       "#backup-dir-change-btn",
       "#db-manual-load-btn",
       "#db-manual-save-btn",
@@ -4988,15 +5020,15 @@ class GradesApp {
 
   openGradeVaultDialog(mode = "unlock") {
     if (this.lockReason === "databaseRequired" || this.lockReason === "backupDirRequired") {
-      return;
+      return false;
     }
     if (!this.refs.gradeVaultDialog || !this.getGradeVaultDialogForm(mode)) {
-      return;
+      return false;
     }
     const normalizedMode = ["setup", "unlock", "change"].includes(mode) ? mode : "unlock";
     const activeForm = this.getGradeVaultDialogForm(normalizedMode);
     if (!activeForm) {
-      return;
+      return false;
     }
     Object.entries(this.refs.gradeVaultDialogForms || {}).forEach(([formMode, form]) => {
       const button = form?.querySelector(".grade-vault-dialog-submit");
@@ -5005,7 +5037,7 @@ class GradesApp {
       }
     });
     if (this.refs.gradeVaultDialog.open && this.pendingGradeVaultDialogMode === normalizedMode) {
-      return;
+      return true;
     }
     const isUnlockMode = normalizedMode === "unlock";
     const isChangeMode = normalizedMode === "change";
@@ -5038,6 +5070,47 @@ class GradesApp {
     }
     this.openDialog(this.refs.gradeVaultDialog);
     this.focusGradeVaultDialogFieldWhenVisible(normalizedMode);
+    return true;
+  }
+
+  openGradeVaultOverlayDialog(mode = this.isGradeVaultConfigured() ? "unlock" : "setup") {
+    if (this.openGradeVaultDialog(mode)) {
+      this.notifyParentGradeVaultOverlay(true);
+      return true;
+    }
+    this.rejectUnavailableGradeVaultRequest();
+    return false;
+  }
+
+  getGradeVaultUnavailableMessage() {
+    if (this.lockReason === "databaseRequired") {
+      return "Der Notenbereich braucht zuerst eine Datenbankdatei. Wähle sie in den Einstellungen unter „Datenbank“ aus.";
+    }
+    if (this.lockReason === "backupDirRequired") {
+      return "Der Notenbereich braucht zuerst einen Backup-Ordner. Wähle ihn in den Einstellungen unter „Datenbank“ aus.";
+    }
+    return "Der Notenbereich kann gerade nicht entsperrt werden.";
+  }
+
+  rejectUnavailableGradeVaultRequest() {
+    const continuation = this.pendingGradeVaultContinuation;
+    const message = this.getGradeVaultUnavailableMessage();
+    this.pendingGradeVaultContinuation = null;
+    this.gradeVaultOverlayPreserveSourceTab = null;
+    const requesterShowsMessage = [
+      "grade-roster-courses",
+      "grade-roster-import",
+      "seatplan-grade-config",
+      "seatplan-grade-save",
+      "seatplan-save",
+      "picker-config-save"
+    ].includes(continuation?.type);
+    this.dispatchRejectedGradeVaultContinuation(continuation, requesterShowsMessage
+      ? { code: "GRADE_VAULT_UNAVAILABLE", message }
+      : { code: "GRADE_VAULT_UNAVAILABLE", unlockCancelled: true, message });
+    if (!requesterShowsMessage) {
+      this.notifyParentToast(message, "error");
+    }
   }
 
   getGradeVaultDialogForm(mode) {
@@ -5114,10 +5187,7 @@ class GradesApp {
     focusGradeVaultDialogField(focusTarget);
   }
 
-  closeGradeVaultDialog() {
-    const continuation = this.pendingGradeVaultContinuation;
-    const cancelledLockedGradesNavigation = continuation?.type === "grades-navigation"
-      && !this.canAccessGradeVault();
+  dispatchRejectedGradeVaultContinuation(continuation, rejection) {
     if (continuation?.type === "grade-roster-courses" || continuation?.type === "grade-roster-import") {
       const detail = continuation.detail && typeof continuation.detail === "object" ? continuation.detail : {};
       const result = {
@@ -5125,7 +5195,7 @@ class GradesApp {
         returnTab: String(detail.returnTab || ""),
         restoreTabAfterUnlock: detail.restoreTabAfterUnlock === true,
         ok: false,
-        unlockCancelled: true
+        ...rejection
       };
       if (continuation.type === "grade-roster-courses") {
         this.dispatchGradeRosterCoursesResult(result);
@@ -5142,8 +5212,7 @@ class GradesApp {
       const result = {
         requestId: String(detail.requestId || ""),
         ok: false,
-        unlockCancelled: true,
-        message: "Entsperren wurde abgebrochen."
+        ...rejection
       };
       if (continuation.type === 'name-learning-student-search') {
         window.dispatchEvent(new CustomEvent('classroom:grades-name-learning-student-search-result', { detail: { ...result, students: [] } }));
@@ -5162,9 +5231,7 @@ class GradesApp {
         requestContextToken: contextToken,
         rosterToken: String(detail.rosterToken || ""),
         ok: false,
-        code: "USER_CANCELLED",
-        unlockCancelled: true,
-        message: "Entsperren wurde abgebrochen."
+        ...rejection
       };
       if (continuation.type === "seatplan-grade-config") {
         this.dispatchCourseSeatplanGradeConfigResult(result);
@@ -5176,6 +5243,17 @@ class GradesApp {
         this.dispatchCourseSeatplanSaveResult(result);
       }
     }
+  }
+
+  closeGradeVaultDialog() {
+    const continuation = this.pendingGradeVaultContinuation;
+    const cancelledLockedGradesNavigation = continuation?.type === "grades-navigation"
+      && !this.canAccessGradeVault();
+    this.dispatchRejectedGradeVaultContinuation(continuation, {
+      code: "USER_CANCELLED",
+      unlockCancelled: true,
+      message: "Entsperren wurde abgebrochen."
+    });
     this.gradeVaultSession.lastPromptMode = this.pendingGradeVaultDialogMode || this.gradeVaultSession.lastPromptMode || "";
     this.pendingGradeVaultDialogMode = "";
     this.gradeVaultDialogAutoFocusPending = false;
@@ -11714,11 +11792,7 @@ class GradesApp {
         event.preventDefault();
       });
       window.addEventListener("classroom:grades-shell-layout", (event) => {
-        const detail = event instanceof CustomEvent ? event.detail : null;
-        if (String(detail?.activeTab || "") !== "grades") return;
-        if (this.gradesSurfaceRevealed) return;
-        this.gradesSurfaceRevealed = true;
-        this.promptGradeVaultUnlockForInitialCourse();
+        this.handleShellLayout(event instanceof CustomEvent ? event.detail : null);
       });
       window.addEventListener("classroom:grades-tab-leave-request", async (event) => {
         const detail = event instanceof CustomEvent ? event.detail : null;
@@ -11839,10 +11913,7 @@ class GradesApp {
         this.gradeVaultOverlayPreserveSourceTab = typeof detail?.preserveSourceTab === "boolean"
           ? detail.preserveSourceTab
           : null;
-        this.openGradeVaultDialog("unlock");
-        if (detail?.overlay === true) {
-          this.notifyParentGradeVaultOverlay(true);
-        }
+        this.openGradeVaultOverlayDialog("unlock");
       });
       window.addEventListener("classroom:grades-course-seatplan-save-request", (event) => {
         const detail = event instanceof CustomEvent ? event.detail : null;
@@ -13741,10 +13812,6 @@ class GradesApp {
       this.refs.dbBackupNowBtn.disabled = !backupFileConnected;
     }
 
-    let snapshotAvailable = false;
-    if (this.refs.backupRestoreBtn) {
-      this.refs.backupRestoreBtn.disabled = !snapshotAvailable;
-    }
     if (this.refs.backupResetDefaults) {
       const isDefaultConfig = enabled === BACKUP_ENABLED_DEFAULT
         && interval === BACKUP_INTERVAL_DEFAULT_DAYS;
@@ -24478,7 +24545,10 @@ class GradesApp {
     const categoryKey = Number(options.categoryId) || null;
     const subcategoryKey = Number(options.subcategoryId) || null;
     const disabled = Boolean(options.disabled);
-    const state = this.getGradeOverrideCellState(studentKey, courseKey, normalizedScope, categoryKey, subcategoryKey, period);
+    const editing = this.isGradeOverrideEditorActive(studentKey, courseKey, normalizedScope, categoryKey, subcategoryKey, period);
+    const state = editing || typeof options.overridden !== "boolean"
+      ? this.getGradeOverrideCellState(studentKey, courseKey, normalizedScope, categoryKey, subcategoryKey, period)
+      : { value, computedValue: null, overridden: options.overridden };
     const overriddenClass = state.overridden ? " is-overridden" : "";
     const lowClass = !state.overridden && isGradeValueBelowThreshold(state.value === null ? value : state.value, this.gradeDeficitThreshold)
       ? " is-grade-low"
@@ -24491,7 +24561,7 @@ class GradesApp {
       : normalizedScope === "category"
         ? `${periodLabel} Kategorienote`
         : `${periodLabel} Unterkategorienote`;
-    if (this.isGradeOverrideEditorActive(studentKey, courseKey, normalizedScope, categoryKey, subcategoryKey, period)) {
+    if (editing) {
       const activeContext = this.normalizeGradeOverrideEditorContext(this.activeGradeOverrideContext);
       const draftValue = activeContext ? activeContext.draftValue : "";
       const invalidClass = draftValue && !parseGradeInputForSystem(draftValue, displaySystem, { pedagogical: true }).valid ? " invalid" : "";
@@ -28020,8 +28090,7 @@ class GradesApp {
     return th;
   }
 
-  calculateGradesOverviewValues(course, students, columns) {
-    if (!course) return [];
+  buildGradesOverviewValueColumns(columns) {
     const kinds = {
       total: "course",
       "period-total": "course",
@@ -28033,17 +28102,31 @@ class GradesApp {
       "subcategory-homework": "homework",
       assessment: "entry"
     };
+    return columns.map((column) => ({
+      kind: kinds[column.type] || "",
+      period: column.type === "total" ? "year" : column.period,
+      categoryId: column.categoryId,
+      subcategoryId: column.subcategoryId,
+      occurrenceCategoryId: column.occurrenceCategoryId,
+      assessmentId: column.assessment?.id
+    }));
+  }
+
+  calculateGradesOverviewValues(course, students, columns) {
+    if (!course) return [];
     return this.store.calculateGradeOverviewValues(
       course.id,
       students.map((student) => student.id),
-      columns.map((column) => ({
-        kind: kinds[column.type] || "",
-        period: column.type === "total" ? "year" : column.period,
-        categoryId: column.categoryId,
-        subcategoryId: column.subcategoryId,
-        occurrenceCategoryId: column.occurrenceCategoryId,
-        assessmentId: column.assessment?.id
-      }))
+      this.buildGradesOverviewValueColumns(columns)
+    );
+  }
+
+  calculateGradesOverviewOverrides(course, students, columns) {
+    if (!course) return [];
+    return this.store.calculateGradeOverviewOverrides(
+      course.id,
+      students.map((student) => student.id),
+      this.buildGradesOverviewValueColumns(columns)
     );
   }
 
@@ -28093,6 +28176,7 @@ class GradesApp {
 
     const tbody = document.createElement("tbody");
     const overviewValues = this.calculateGradesOverviewValues(course, displayStudents, model.columns);
+    const overviewOverrides = this.calculateGradesOverviewOverrides(course, displayStudents, model.columns);
     displayStudents.forEach((student, rowIndex) => {
       const tr = document.createElement("tr");
       const studentName = this.getGradeStudentOverviewDisplayName(student);
@@ -28101,6 +28185,7 @@ class GradesApp {
       model.columns.forEach((column, columnIndex) => {
         const td = document.createElement("td");
         const overviewValue = overviewValues[rowIndex]?.[columnIndex] ?? null;
+        const overridden = overviewOverrides[rowIndex]?.[columnIndex] === true;
         const applyBodyBoundaryClasses = () => {
           this.applyGradeLeftBoundaryClass(td, column.leftBoundary || "");
           this.applyGradeRightBoundaryClass(td, column.rightBoundary || "");
@@ -28163,7 +28248,7 @@ class GradesApp {
             course.id,
             "course",
             overviewValue,
-            { period: "year", disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: "year", disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -28181,7 +28266,7 @@ class GradesApp {
             course.id,
             "course",
             overviewValue,
-            { period: column.period, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: column.period, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -28199,7 +28284,7 @@ class GradesApp {
             course.id,
             "category",
             overviewValue,
-            { period: column.period, categoryId: column.categoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: column.period, categoryId: column.categoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -28224,7 +28309,7 @@ class GradesApp {
             course.id,
             "subcategory",
             overviewValue,
-            { period: column.period, categoryId: column.categoryId, subcategoryId: column.subcategoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: column.period, categoryId: column.categoryId, subcategoryId: column.subcategoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -28242,7 +28327,7 @@ class GradesApp {
             course.id,
             "category",
             overviewValue,
-            { period: column.period, categoryId: column.categoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: column.period, categoryId: column.categoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -28267,7 +28352,7 @@ class GradesApp {
             course.id,
             "subcategory",
             overviewValue,
-            { period: column.period, categoryId: column.categoryId, subcategoryId: column.subcategoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes }
+            { period: column.period, categoryId: column.categoryId, subcategoryId: column.subcategoryId, disabled: isPrivacyBlurred, displaySystem: gradeDisplaySystem, predicateSuffixes, overridden }
           ));
           tr.append(td);
           return;
@@ -31639,6 +31724,7 @@ class GradesApp {
   }
 
   renderAll({ visibleOnly = false } = {}) {
+    this.hiddenRenderPending = false;
     this.revokeGradeStudentPortraitObjectUrls();
     const workspaceOwner = this.workspaceClient.operations;
     if (this.isGradeCourseNavigationUiLocked()) {
@@ -32243,9 +32329,10 @@ class GradesApp {
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: "grades-navigation", detail: navigation });
       if (navigation.action === "seatplan") {
-        this.notifyParentGradeVaultOverlay(true);
+        this.openGradeVaultOverlayDialog();
+      } else {
+        this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
       }
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
       return false;
     }
     const subview = this.normalizeGradesSubView(navigation.subview || navigation.gradesSubview);
@@ -32566,8 +32653,7 @@ class GradesApp {
             detail: { ...detail, restoreTabAfterUnlock: true }
           });
           this.gradeVaultOverlayPreserveSourceTab = true;
-          this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-          this.notifyParentGradeVaultOverlay(true);
+          this.openGradeVaultOverlayDialog();
           return;
         }
         this.dispatchGradeRosterCoursesResult({
@@ -32644,8 +32730,7 @@ class GradesApp {
         detail: { ...detail, restoreTabAfterUnlock: true }
       });
       this.gradeVaultOverlayPreserveSourceTab = true;
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return;
     }
     try {
@@ -32867,8 +32952,7 @@ class GradesApp {
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: "name-learning-data", detail });
       this.gradeVaultOverlayPreserveSourceTab = true;
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -32982,8 +33066,7 @@ class GradesApp {
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: 'name-learning-student-search', detail });
       this.gradeVaultOverlayPreserveSourceTab = true;
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? 'unlock' : 'setup');
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33008,8 +33091,7 @@ class GradesApp {
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: "name-learning-course-visibility", detail });
       this.gradeVaultOverlayPreserveSourceTab = true;
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33057,8 +33139,7 @@ class GradesApp {
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: "name-learning-review", detail });
       this.gradeVaultOverlayPreserveSourceTab = true;
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33352,8 +33433,7 @@ class GradesApp {
         type: "seatplan",
         lessonId: normalizedLessonId
       });
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33608,8 +33688,7 @@ class GradesApp {
         type: "seatplan-grade-config",
         detail
       });
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33719,8 +33798,7 @@ class GradesApp {
         type: "seatplan-grade-save",
         detail
       });
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33910,8 +33988,7 @@ class GradesApp {
     }
     if (!this.canAccessGradeVault()) {
       this.queueGradeVaultContinuation({ type: "picker-config-save", detail });
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {
@@ -33995,8 +34072,7 @@ class GradesApp {
         type: "seatplan-save",
         detail
       });
-      this.openGradeVaultDialog(this.isGradeVaultConfigured() ? "unlock" : "setup");
-      this.notifyParentGradeVaultOverlay(true);
+      this.openGradeVaultOverlayDialog();
       return true;
     }
     try {

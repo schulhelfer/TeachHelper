@@ -246,8 +246,9 @@ export function createClassroomFileActions({
       students: incomingStudents.map(student => sanitizeRandomPickerStudent(student)),
       headers: Array.isArray(rosterPlanState.headers) ? rosterPlanState.headers : [],
       delim: typeof rosterPlanState.delimiter === 'string' ? rosterPlanState.delimiter : ',',
-      csvName: normalizedCsvName || getClassroomState().getState().csvName || '',
+      csvName: normalizedCsvName || options.fallbackCsvName || getClassroomState().getState().csvName || '',
     });
+    getClassroomState().sync();
     getGroupsController()?.restorePlanState(groupsPlanState, { restoreSeatAssignments });
     getWorkPhaseController()?.restorePlanState(workPhasePlanState);
     if (!restoreSeatAssignments) {
@@ -264,6 +265,7 @@ export function createClassroomFileActions({
     if (!file) return;
     const planLabelFromFile = sanitizeExportFileName(stripFileExtension(file.name || ''));
     const plan = await loadPlan(file);
+    getGroupsController()?.assertPlanState(plan.groups);
     const replacesPickerBinding = isRandomPickerTabActive()
       && Boolean(getGradeRosterCoordinator()?.getPickerBinding?.());
     if (replacesPickerBinding && !await getGradeRosterCoordinator().confirmPickerBindingReplacement()) {
@@ -273,13 +275,7 @@ export function createClassroomFileActions({
     if (handle) {
       state.lastDirectoryHandle = handle;
     }
-    applyPlan(plan, { restoreSeatAssignments: true });
-    const importedLabel = typeof plan?.roster?.csvName === 'string' ? plan.roster.csvName.trim() : '';
-    if (!importedLabel) {
-      getClassroomState().updateState({
-        csvName: planLabelFromFile || getClassroomState().getState().csvName,
-      });
-    }
+    applyPlan(plan, { restoreSeatAssignments: true, fallbackCsvName: planLabelFromFile });
     updateCsvStatusDisplay();
     getGradeRosterCoordinator()?.clearRosterSelection();
     return true;
@@ -342,7 +338,6 @@ export function createClassroomFileActions({
       students,
     });
     updateCsvStatusDisplay();
-    getWorkPhaseController()?.reset();
     getGroupsController()?.handleRosterReplacement({ rebuildCapacity: true });
 
     els.sidePanel?.scrollTo({ top: 0, behavior: 'auto' });

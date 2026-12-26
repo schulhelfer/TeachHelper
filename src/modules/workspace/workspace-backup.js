@@ -29,16 +29,11 @@ export class WorkspaceBackup {
     loadStoredHandle,
     isPersistenceReady,
     buildContainer,
-    loadBytes,
-    readDatabaseFileBytes,
     downloadBytes,
     loadManualDatabaseFromFile,
     isManualPersistenceMode,
     hasConnectedFile,
     replaceConnectedDatabase,
-    getFileName,
-    setFileName,
-    buildSyncFileSuggestedName,
   }) {
     this.store = store;
     this.ephemeral = ephemeral;
@@ -49,18 +44,15 @@ export class WorkspaceBackup {
     this.loadStoredHandle = loadStoredHandle;
     this.isPersistenceReady = isPersistenceReady;
     this.buildContainer = buildContainer;
-    this.loadBytes = loadBytes;
-    this.readDatabaseFileBytes = readDatabaseFileBytes;
     this.downloadBytes = downloadBytes;
     this.loadManualDatabaseFromFile = loadManualDatabaseFromFile;
     this.isManualPersistenceMode = isManualPersistenceMode;
     this.hasConnectedFile = hasConnectedFile;
     this.replaceConnectedDatabase = replaceConnectedDatabase;
-    this.getFileName = getFileName;
-    this.setFileName = setFileName;
-    this.buildSyncFileSuggestedName = buildSyncFileSuggestedName;
     this.backupDirectoryHandle = null;
     this.storedBackupDirectoryHandle = null;
+    this.backupQueue = Promise.resolve();
+    this.automaticBackup = null;
   }
 
   async acceptWorkspaceBackupDirectoryHandle(handle) {
@@ -79,7 +71,19 @@ export class WorkspaceBackup {
     return true;
   }
 
-  async createLatestWebBackup(mode = 'manual', silent = false) {
+  createLatestWebBackup(mode = 'manual', silent = false) {
+    const backup = this.backupQueue
+      .then(() => this.writeLatestWebBackup(mode, silent))
+      .catch((error) => {
+        if (!silent) throw error;
+        console.warn('[TeachHelper] Hintergrund-Backup fehlgeschlagen.', error);
+        return false;
+      });
+    this.backupQueue = backup.catch(() => {});
+    return backup;
+  }
+
+  async writeLatestWebBackup(mode, silent) {
     if (!this.backupDirectoryHandle) return false;
     if (!this.isPersistenceReady()) {
       if (silent) return false;
@@ -94,10 +98,6 @@ export class WorkspaceBackup {
     try {
       handle = await this.backupDirectoryHandle.getFileHandle(buildBackupFileName(this.now()), { create: true });
     } catch (cause) {
-      if (silent) {
-        console.warn('[TeachHelper] Hintergrund-Backup fehlgeschlagen.', cause);
-        return false;
-      }
       const detail = String(cause?.name || '') === 'NotAllowedError'
         ? 'Zugriff verweigert'
         : String(cause?.message || cause?.name || 'unbekannter Fehler');
@@ -112,18 +112,18 @@ export class WorkspaceBackup {
       async (persisted) => (await getThdb1FileHashAsync(persisted)) === builtHash,
     );
     if (!writeResult.ok) {
-      const error = writeResult.error
+      throw writeResult.error
         || new Error(`Backup konnte nicht verifiziert werden (Schritt: ${writeResult.stage || 'unbekannt'}).`);
-      if (silent) {
-        console.warn('[TeachHelper] Hintergrund-Backup fehlgeschlagen.', error);
-        return false;
-      }
-      throw error;
     }
     return true;
   }
 
-  async maybeRunAutomaticWebBackup() {
+  maybeRunAutomaticWebBackup() {
+    this.automaticBackup ??= this.runAutomaticWebBackup().finally(() => { this.automaticBackup = null; });
+    return this.automaticBackup;
+  }
+
+  async runAutomaticWebBackup() {
     if (!this.store.getBackupEnabled?.() || !this.backupDirectoryHandle) return false;
     const intervalDays = Math.max(1, Number(this.store.getBackupIntervalDays?.()) || 7);
     const lastRun = Date.parse(String(this.store.getSetting?.('lastAutoBackupAt', '') || ''));
@@ -131,26 +131,6 @@ export class WorkspaceBackup {
     const created = await this.createLatestWebBackup('automatic', true);
     if (created) this.store.setSetting?.('lastAutoBackupAt', new Date().toISOString());
     return created;
-  }
-
-  async restoreLatestWebBackup() {
-    if (!await this.ensureBackupDirectoryReady()) return false;
-    const candidates = [];
-    for await (const entry of this.backupDirectoryHandle.values()) {
-      if (
-        entry?.kind !== 'file'
-        || !/^(?:Planung-Backup-|TeachHelper-Backup-).*\.json$/i.test(String(entry.name || ''))
-      ) continue;
-      candidates.push(entry);
-    }
-    candidates.sort((left, right) => String(right.name || '').localeCompare(String(left.name || '')));
-    const latest = candidates[0];
-    if (!latest) return false;
-    const file = await latest.getFile();
-    if (this.hasConnectedFile()) return this.importBackupFromFile(file);
-    await this.loadBytes(await this.readDatabaseFileBytes(file, 'Sicherung'), 'backup');
-    this.setFileName(String(latest.name || this.getFileName() || this.buildSyncFileSuggestedName()));
-    return true;
   }
 
   async exportBackup() {

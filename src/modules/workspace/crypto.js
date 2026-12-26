@@ -44,6 +44,7 @@ export function deserializeWorkspaceVaultSession(text) {
 
 function bytesToBase64(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (typeof view.toBase64 === 'function') return view.toBase64();
   let binary = '';
   for (let offset = 0; offset < view.length; offset += BASE64_CHUNK_BYTES) {
     binary += String.fromCharCode.apply(null, view.subarray(offset, offset + BASE64_CHUNK_BYTES));
@@ -52,7 +53,9 @@ function bytesToBase64(bytes) {
 }
 
 function base64ToBytes(value) {
-  const binary = atob(String(value || ''));
+  const encoded = String(value || '');
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(encoded);
+  const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;

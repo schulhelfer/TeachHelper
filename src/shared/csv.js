@@ -128,6 +128,10 @@ function isSeparatorDeclaration(row) {
   return /^sep\s*=/i.test(row.map(normalizeCsvCell).join(''));
 }
 
+export function getCsvHeaderIndex(rows) {
+  return rows.length > 0 && isSeparatorDeclaration(rows[0]) ? 1 : 0;
+}
+
 function findNameColumns(headerRow, dataRows) {
   const kinds = headerRow.map(getNameHeaderKind);
   const first = kinds.indexOf('first');

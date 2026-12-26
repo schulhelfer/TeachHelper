@@ -242,8 +242,9 @@ test('file actions resolve late controllers and preserve picker confirmation, re
     getState: () => classroom,
     isDemoActive: () => false,
     updateState: (patch) => Object.assign(classroom, patch),
+    sync: () => calls.push(['sync', classroom.csvName, classroom.students.length]),
   };
-  groups = { getPlanState: () => ({}), restorePlanState: (state, options) => calls.push(['groups', state.seats, options]) };
+  groups = { getPlanState: () => ({}), assertPlanState: () => {}, restorePlanState: (state, options) => calls.push(['groups', state.seats, options]) };
   workPhase = { getPlanState: () => ({}), restorePlanState: (state) => calls.push(['work', state.workOrder]) };
   coordinator = {
     getPickerBinding: () => ({ courseName: 'Kurs 7' }),
@@ -278,7 +279,7 @@ test('file actions resolve late controllers and preserve picker confirmation, re
   assert.equal(autoDisableSelected, true);
   assert.equal(spinDurationMs, 1000);
   assert.deepEqual(calls, [
-    ['confirm'], ['clear'],
+    ['confirm'], ['clear'], ['sync', 'Import', 1],
     ['groups', { '1-1': ['01'] }, { restoreSeatAssignments: true }],
     ['work', 'Recherche'], ['render'], ['unselect', 'Import'],
   ]);
@@ -287,6 +288,11 @@ test('file actions resolve late controllers and preserve picker confirmation, re
   const durationText = JSON.stringify({ randomPickerSpinDurationMs: 6500 });
   await actions.importPlanFromFile({ name: 'duration.json', size: durationText.length, text: async () => durationText });
   assert.equal(spinDurationMs, 6500);
+  assert.equal(classroom.csvName, 'duration');
+  groups.assertPlanState = () => { throw new Error('Plan enthält keine Gruppenfelder.'); };
+  const beforeRejection = structuredClone(classroom);
+  await assert.rejects(actions.importPlanFromFile(file, handle), /keine Gruppenfelder/);
+  assert.deepEqual(classroom, beforeRejection);
   await actions.downloadSeatPlan();
   assert.equal(exported.at(-1).randomPickerSpinDurationMs, 8000);
   coordinator.getPickerBinding = () => null;

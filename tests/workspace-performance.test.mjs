@@ -190,3 +190,62 @@ test('a newer overview refresh supersedes a delayed earlier refresh', async (t) 
   assert.deepEqual(store.state.settings.nameLearningDueSummary, summary);
   await tick();
 });
+
+test('simultaneous background reads decrypt a course only once', async (t) => {
+  const { runtime, courseId } = await fixture(t);
+  runtime.courseRepository.clearPlaintextCourses();
+  const decode = t.mock.method(runtime.courseRepository, 'decodeCourse');
+  const [snapshot, planning, grades] = await Promise.all([
+    runtime.getGradeCourseStateSnapshot(courseId),
+    runtime.getGradeCourseRosterSummary(courseId),
+    runtime.getGradeCourseRosterSummary(courseId),
+  ]);
+  assert.equal(decode.mock.callCount(), 1);
+  assert.equal(snapshot.gradeStudents[0].firstName, 'Alter');
+  assert.deepEqual([planning, grades], [{ courseId, studentCount: 1 }, { courseId, studentCount: 1 }]);
+  snapshot.gradeStudents[0].firstName = 'Fremd';
+  assert.equal((await runtime.getGradeCourseStateSnapshot(courseId)).gradeStudents[0].firstName, 'Alter');
+});
+
+test('a failed shared decryption is reported to every reader and can be repeated', async (t) => {
+  const { runtime, courseId } = await fixture(t);
+  runtime.courseRepository.clearPlaintextCourses();
+  const decode = runtime.courseRepository.decodeCourse;
+  runtime.courseRepository.decodeCourse = async () => { throw new Error('Nicht lesbar'); };
+  const results = await Promise.allSettled([
+    runtime.getGradeCourseStateSnapshot(courseId),
+    runtime.getGradeCourseRosterSummary(courseId),
+  ]);
+  assert.deepEqual(results.map(({ reason }) => reason?.message), ['Nicht lesbar', 'Nicht lesbar']);
+  runtime.courseRepository.decodeCourse = decode;
+  assert.deepEqual(await runtime.getGradeCourseRosterSummary(courseId), { courseId, studentCount: 1 });
+});
+
+test('a pending shared decryption is not reused for a changed course or a new session', async (t) => {
+  const { runtime, courseId } = await fixture(t);
+  const repository = runtime.courseRepository;
+  repository.clearPlaintextCourses();
+  const release = deferred();
+  const decode = repository.decodeCourse;
+  const texts = [];
+  repository.decodeCourse = async (...args) => {
+    texts.push(args[1]);
+    const result = await decode(...args);
+    await release.promise;
+    return result;
+  };
+  const text = repository.segmentTexts.get(courseId);
+  const first = repository.decodeCourseOnce(courseId, text);
+  assert.equal(repository.decodeCourseOnce(courseId, text), first);
+  const changed = repository.decodeCourseOnce(courseId, `${text} `);
+  assert.notEqual(changed, first);
+  assert.deepEqual(texts, [text, `${text} `]);
+  const summary = runtime.getGradeCourseRosterSummary(courseId);
+  await tick();
+  await runtime.lockGradeVaultSession();
+  release.resolve();
+  await assert.rejects(summary, { code: 'VAULT_LOCKED' });
+  assert.equal(repository.courseCache.has(courseId), false);
+  await Promise.allSettled([first, changed]);
+  assert.equal(repository.pendingCourseDecodes.size, 0);
+});

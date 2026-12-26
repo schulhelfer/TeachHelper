@@ -1,4 +1,4 @@
-import { detectDelimiter, parseCSV } from "../../shared/csv.js";
+import { detectDelimiter, getCsvHeaderIndex, parseCSV } from "../../shared/csv.js";
 import { FILE_LIMITS } from "../../shared/file-guards.js";
 import { parseGradeBeValue } from "./grade-calculations.js";
 
@@ -7,10 +7,11 @@ export function parseGradeBe2Csv(text, participantIds, tasks) {
   const { rows } = parseCSV(source, {
     delimiter: detectDelimiter(source, 1),
     strictQuotes: true,
-    maxRows: Math.max(FILE_LIMITS.CSV_MAX_ROWS, participantIds.length + 1),
+    maxRows: Math.max(FILE_LIMITS.CSV_MAX_ROWS, participantIds.length + 2),
     maxColumns: Math.max(FILE_LIMITS.CSV_MAX_COLUMNS, tasks.length)
   });
-  const [header, ...dataRows] = rows;
+  const headerIndex = getCsvHeaderIndex(rows);
+  const [header, ...dataRows] = rows.slice(headerIndex);
   if (!header?.some((cell) => cell.trim())) {
     throw new Error("Die CSV braucht eine Kopfzeile mit den Aufgabenkennungen aus dem Erwartungshorizont.");
   }
@@ -31,7 +32,7 @@ export function parseGradeBe2Csv(text, participantIds, tasks) {
   }
 
   return new Map(dataRows.map((row, index) => {
-    const rowLabel = `CSV-Zeile ${index + 2}`;
+    const rowLabel = `CSV-Zeile ${headerIndex + index + 2}`;
     if (row.length > columns.length) throw new Error(`${rowLabel} enthält mehr Zellen als die Kopfzeile.`);
     const scores = new Map();
     columns.forEach(({ id, label, maxBe }, columnIndex) => {

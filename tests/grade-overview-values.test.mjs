@@ -114,6 +114,25 @@ test('overview values equal the single calculations for overrides, flairs, perio
   assert.deepEqual(data.calculateGradeOverviewValues(courseId, studentIds, columns), expected());
 });
 
+test('overview overrides equal the single lookups for every scope and period', () => {
+  const { store, access, data, courseId, students } = setup();
+  const columns = buildColumns(store, courseId);
+  const studentIds = [...students.map(({ id }) => id), 999999];
+  const single = (studentId, { kind, categoryId, subcategoryId, period }) => (
+    ['course', 'category', 'subcategory'].includes(kind)
+      && Boolean(store.getGradeOverride(studentId, courseId, kind, categoryId, subcategoryId, period))
+  );
+  const expected = () => studentIds.map((studentId) => columns.map((column) => single(studentId, column)));
+  const overrides = data.calculateGradeOverviewOverrides(courseId, studentIds, columns);
+  assert.deepEqual(overrides, expected());
+  assert.equal(overrides.flat().filter(Boolean).length, 4);
+  store.setGradeOverride(students[0].id, courseId, 'course', '', null, null, 'h1');
+  assert.deepEqual(data.calculateGradeOverviewOverrides(courseId, studentIds, columns), expected());
+  assert.equal(expected().flat().filter(Boolean).length, 3);
+  access.allowed = false;
+  assert.ok(data.calculateGradeOverviewOverrides(courseId, studentIds, columns).flat().every((value) => value === false));
+});
+
 test('overview values reflect every change immediately and are detached from the workspace', () => {
   const { store, data, courseId, students } = setup();
   const columns = buildColumns(store, courseId);

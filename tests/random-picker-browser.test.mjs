@@ -354,3 +354,39 @@ test('the random picker preserves its cards, controls, conditions, and callbacks
     { presentation: 'toast' },
   ]);
 });
+
+test('the wheel stops on the winner for every list size', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  const mismatches = await evaluate(async () => {
+    const fixture = new DOMParser().parseFromString(await fetch('/index.html').then((response) => response.text()), 'text/html');
+    for (const script of fixture.querySelectorAll('script')) script.remove();
+    document.body.replaceChildren(...fixture.body.childNodes);
+    const { mountRandomPicker } = await import('/src/modules/random-picker/app.js');
+    let students = [];
+    let randomValue = 0;
+    let steps = 0;
+    let shown = [];
+    const center = () => document.querySelector('[data-random-slot="3"]').textContent;
+    const controller = mountRandomPicker({
+      doc: document,
+      getStudents: () => students,
+      random: () => randomValue,
+      wait: async () => { steps += 1; shown.push(center()); },
+    });
+    const found = [];
+    for (const size of [1, 2, 3, 4, 5, 7, 8, 13, 25]) {
+      students = Array.from({ length: size }, (_, index) => ({ id: String(index), first: `Name${index}`, randomWeight: 1 }));
+      controller.render();
+      for (let run = 0; run < size * 3; run += 1) {
+        randomValue = ((run * 7) % size + 0.5) / size;
+        steps = 0;
+        shown = [];
+        await controller.start();
+        const lastSpinStep = shown.at(-1);
+        if (lastSpinStep !== center() || (size > 1 && steps < 18)) found.push([size, lastSpinStep, center(), steps]);
+      }
+    }
+    return found;
+  });
+  assert.deepEqual(mismatches, []);
+});

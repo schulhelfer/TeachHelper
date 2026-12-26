@@ -446,3 +446,167 @@ test('Groups keeps performance classes until the conditions are saved and restor
     reopened: { count: '2', second: '' },
   });
 });
+
+const mountGroupsFixture = (evaluate) => evaluate(async () => {
+  const html = await fetch('/index.html').then(response => response.text());
+  const fixture = new DOMParser().parseFromString(html, 'text/html');
+  document.body.replaceChildren(...fixture.body.childNodes);
+  const { mountGroups } = await import('/src/modules/groups/app.js');
+  let students = Array.from({ length: 6 }, (_, index) => ({
+    id: `0${index + 1}`, first: `Vorname ${index + 1}`, last: 'Test', buddies: [], foes: [], performanceFlair: '',
+  }));
+  const groups = mountGroups({ doc: document, view: window, getStudents: () => students });
+  window.groupsFixture = {
+    groups,
+    setStudents: (next) => { students = next; },
+    wait: (delay) => new Promise(done => window.setTimeout(done, delay)),
+    restore: (seats) => groups.restorePlanState({
+      grid: { rows: 2, cols: 2 }, activeSeats: Object.keys(seats), seats, minGroupSize: 2, maxGroupSize: 3,
+    }),
+    members: () => [...document.querySelectorAll('#groups-grid .seat')].map(seat => (
+      [...seat.querySelectorAll('.seat-chip')].map(node => node.dataset.sid)
+    )),
+    unseated: () => [...document.querySelectorAll('#unseated .student')].map(node => node.dataset.sid),
+  };
+});
+
+test('dropping a learner on a member of the same group swaps both places', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await mountGroupsFixture(evaluate);
+  const result = await evaluate(() => {
+    const { restore, members, unseated } = window.groupsFixture;
+    restore({ '1-1': ['01', '02', '03'], '1-2': ['04', '05', '06'] });
+    const dataTransfer = new DataTransfer();
+    const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    fire(document.querySelector('.seat-chip[data-sid="01"]'), 'dragstart');
+    fire(document.querySelector('.seat-chip[data-sid="03"]'), 'drop');
+    return { members: members(), unseated: unseated() };
+  });
+  assert.deepEqual(result, { members: [['03', '02', '01'], ['04', '05', '06']], unseated: [] });
+});
+
+test('all groups can be deleted and a suggestion creates new ones', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await mountGroupsFixture(evaluate);
+  const result = await evaluate(async () => {
+    const { groups, restore, members, unseated, wait } = window.groupsFixture;
+    restore({ '1-1': ['01', '02'], '1-2': ['03'] });
+    const states = [];
+    for (let index = 0; index < 2; index += 1) {
+      document.querySelector('#groups-grid .seat-delete-button').click();
+      await wait(280);
+      states.push([members(), unseated().length]);
+    }
+    groups.render();
+    const afterRender = members();
+    document.querySelector('#groups-grid .seat-placeholder').click();
+    const added = members();
+    document.querySelector('#groups-grid .seat-delete-button').click();
+    document.getElementById('group-suggest').click();
+    while (groups.isSuggesting()) await wait(20);
+    return { states, afterRender, added, suggested: members().flat().sort() };
+  });
+  assert.deepEqual(result, {
+    states: [[[['03']], 5], [[], 6]],
+    afterRender: [],
+    added: [[]],
+    suggested: ['01', '02', '03', '04', '05', '06'],
+  });
+});
+
+test('a running suggestion locks the groups and yields to a new roster', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  await mountGroupsFixture(evaluate);
+  const result = await evaluate(async () => {
+    const { groups, restore, setStudents, members, unseated, wait } = window.groupsFixture;
+    document.getElementById('groups-main-host').hidden = false;
+    restore({ '1-1': [], '1-2': [] });
+    const suggest = document.getElementById('group-suggest');
+    const reset = document.getElementById('group-reset-learners');
+    const isReachable = () => {
+      const button = document.querySelector('#groups-grid .seat-delete-button');
+      button.scrollIntoView();
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    };
+    const before = [isReachable(), reset.disabled];
+    suggest.click();
+    await wait(300);
+    const during = [isReachable(), reset.disabled, groups.isSuggesting()];
+    setStudents([{ id: '91', first: 'Neu', last: 'Eins' }, { id: '92', first: 'Neu', last: 'Zwei' }]);
+    groups.handleRosterReplacement({ rebuildCapacity: true });
+    const cancelled = [isReachable(), reset.disabled, suggest.disabled, groups.isSuggesting()];
+    await wait(700);
+    return { before, during, cancelled, members: members().flat(), unseated: unseated() };
+  });
+  assert.deepEqual(result, {
+    before: [true, false],
+    during: [false, true, true],
+    cancelled: [true, false, false, false],
+    members: [],
+    unseated: ['91', '92'],
+  });
+});
+
+test('roster imports keep the running work order and group files reach the seat plan', { timeout: 60000 }, async (t) => {
+  const evaluate = await openDomBrowser(t);
+  assert.equal(await bootGroups(evaluate, `roster-flow-${Date.now()}`), true);
+  const result = await evaluate(async () => {
+    const wait = (delay) => new Promise(done => window.setTimeout(done, delay));
+    const waitFor = async (condition) => {
+      for (let attempt = 0; attempt < 300 && !condition(); attempt += 1) await wait(20);
+    };
+    const upload = async (id, name, text) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([text], name));
+      const input = document.getElementById(id);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(150);
+    };
+    const text = document.getElementById('work-order-text');
+    text.value = 'Lest Seite 12';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    const duration = document.getElementById('work-order-duration');
+    duration.value = '20';
+    duration.dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('timer-work-order-start').click();
+    await upload('csv', '8b.csv', ';Nachname;Vorname\n;Neu;Drei\n;Neu;Vier');
+    const workOrder = [text.value, document.getElementById('timer-work-order-start').disabled];
+
+    document.getElementById('tab-seatplan').click();
+    const seatplanNames = () => {
+      const seatplan = [...document.querySelectorAll('iframe')]
+        .map(frame => frame.contentDocument).find(doc => doc?.querySelector('#seatplan-grid, #export-plan') && doc.querySelector('#unseated'));
+      return [...(seatplan?.querySelectorAll('#unseated .student') || [])].map(node => node.textContent.trim().split('\n')[0].trim());
+    };
+    await waitFor(() => seatplanNames().length === 2);
+    const imported = seatplanNames();
+    await upload('import-plan-file', '7a.json', JSON.stringify({
+      version: 1,
+      students: ['Eins', 'Zwei', 'Drei'].map((first, index) => ({ id: `0${index + 1}`, first, last: 'Alt' })),
+      activeSeats: ['1-1'],
+      seats: { '1-1': ['01'] },
+      grid: { rows: 1, cols: 1 },
+      minGroupSize: 1,
+      maxGroupSize: 4,
+    }));
+    await waitFor(() => seatplanNames().length === 3);
+    return {
+      workOrder,
+      imported,
+      loaded: seatplanNames(),
+      label: document.getElementById('csv-status').textContent,
+      members: [...document.querySelectorAll('#groups-grid .seat-chip')].map(node => node.dataset.sid),
+      unseated: [...document.querySelectorAll('#unseated .student')].map(node => node.dataset.sid),
+    };
+  });
+  assert.deepEqual(result, {
+    workOrder: ['Lest Seite 12', true],
+    imported: ['Drei Neu', 'Vier Neu'],
+    loaded: ['Drei Alt', 'Eins Alt', 'Zwei Alt'],
+    label: '7a',
+    members: ['01'],
+    unseated: ['02', '03'],
+  });
+});

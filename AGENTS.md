@@ -34,7 +34,7 @@
 - Der Backup-Import (`replaceConnectedDatabase`) sichert zuerst den bisherigen Dateistand als `…-vor-Import.json` im Backup-Ordner, ersetzt dann die verbundene Datei und stellt sie bei einem Fehler wieder her.
 - Aktuelle Werkzeug-Lernerliste: `app/classroom-state.js` hält Lernende und CSV-Metadaten; `shared/roster-store.js` synchronisiert über `shared/student-sync-bus.js`.
 - Gruppen und Zufallsauswahl erhalten diese Liste per Callback; Sitzplan-/Notenimporte werden über `app/planning-seatplan-bridge.js` vermittelt.
-- Ist ihr Tab verdeckt, schiebt die Planung das Zeichnen ihrer Ansichten auf und holt es beim Aktivieren nach (`renderWorkspaceChange`, `activeTab` aus der Shell-Layout-Nachricht).
+- Ist ihr Tab verdeckt, schieben Planung und Noten das Zeichnen ihrer Ansichten auf und holen es beim Aktivieren nach (`renderWorkspaceChange`, `activeTab` aus der Shell-Layout-Nachricht). Noten zeichnen trotzdem sofort, wenn der Notenbereich gesperrt ist, damit keine Notendaten im verdeckten DOM bleiben.
 - `app/grade-roster-coordinator.js` hält Kursimport-Auswahl und Picker-Kursbindung; `app/course-context.js` koordiniert den Kurskontext bei Tabwechseln.
 - Gruppeneinteilung liegt lokal in `modules/groups/app.js`; Arbeitsauftrag/Timer nutzen die in der App erzeugte Instanz aus `shared/timer-store.js`.
 - `app/plan-format.js` und `app/plan-persistence.js` speichern/laden Werkzeug-JSON für Lernerliste, Gruppen, Picker und Arbeitsphase, getrennt vom THDB1-Container.

@@ -78,6 +78,7 @@ const GRADES_DATA_METHODS = Object.freeze([
   'calculateGradeForStudentInCategoryPeriod',
   'calculateGradeForStudentInCoursePeriod',
   'calculateGradeForStudentInSubcategoryPeriod',
+  'calculateGradeOverviewOverrides',
   'calculateGradeOverviewValues',
   'calculateHomeworkSummaryForStudentInSubcategoryPeriod',
   'countGradeAssessmentsForSubcategory',

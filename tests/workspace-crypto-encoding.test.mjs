@@ -33,3 +33,23 @@ test('large encrypted segments keep their format and stay readable', async () =>
   assert.equal(ciphertext.length, new TextEncoder().encode(plaintext).length + 16);
   assert.equal(await decryptWorkspaceVaultText(envelope, cryptoKey, kdf, scope), plaintext);
 });
+
+test('native Base64 support is used and yields the same data as the fallback', async (t) => {
+  const samples = [0, 1, 2, 3, 255, 32769].map(sampleBytes);
+  const fallback = await Promise.all(samples.map((bytes) => serializeWorkspaceVaultSession(bytes)));
+  let calls = 0;
+  const restore = [
+    [Uint8Array, 'fromBase64', (text) => { calls += 1; return new Uint8Array(Buffer.from(text, 'base64')); }],
+    [Uint8Array.prototype, 'toBase64', function toBase64() { calls += 1; return Buffer.from(this).toString('base64'); }],
+  ].map(([target, key, value]) => {
+    const previous = Object.getOwnPropertyDescriptor(target, key);
+    Object.defineProperty(target, key, { configurable: true, writable: true, value });
+    return () => (previous ? Object.defineProperty(target, key, previous) : delete target[key]);
+  });
+  t.after(() => restore.forEach((undo) => undo()));
+  for (const [index, bytes] of samples.entries()) {
+    assert.equal(await serializeWorkspaceVaultSession(bytes), fallback[index]);
+    assert.deepEqual(new Uint8Array(deserializeWorkspaceVaultSession(fallback[index])), bytes);
+  }
+  assert.equal(calls, samples.length * 2);
+});

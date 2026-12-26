@@ -78,7 +78,7 @@ function createGroupsState(source = {}) {
     activeSeats: source.activeSeats instanceof Set
       ? source.activeSeats
       : new Set(Array.isArray(source.activeSeats) ? source.activeSeats : []),
-    activeSeatOrder: Array.isArray(source.activeSeatOrder) ? source.activeSeatOrder : [],
+    activeSeatOrder: Array.isArray(source.activeSeatOrder) ? source.activeSeatOrder : null,
     lockedSeats: source.lockedSeats instanceof Set
       ? source.lockedSeats
       : new Set(Array.isArray(source.lockedSeats) ? source.lockedSeats : []),
@@ -1272,21 +1272,18 @@ export function mountGroups({
   function deleteGroupSeat(seatId, seatEl = null) {
     const id = typeof seatId === 'string' ? seatId : String(seatId || '');
     if (!id || !state.activeSeats.has(id)) return false;
-    const finalizeRemoval = () => {
-      state.activeSeats.delete(id);
-      state.activeSeatOrder = (state.activeSeatOrder || []).filter(x => x !== id);
-      state.lockedSeats.delete(id);
-      delete state.seats[id];
-      delete state.seatTopics[id];
-      buildGrid();
-      refreshUnseated();
-    };
+    state.activeSeats.delete(id);
+    state.activeSeatOrder = (state.activeSeatOrder || []).filter(x => x !== id);
+    state.lockedSeats.delete(id);
+    delete state.seats[id];
+    delete state.seatTopics[id];
+    refreshUnseated();
     if (seatEl instanceof view.HTMLElement) {
       seatEl.classList.add('removing');
-      view.setTimeout(finalizeRemoval, 220);
+      view.setTimeout(buildGrid, 220);
       return true;
     }
-    finalizeRemoval();
+    buildGrid();
     return true;
   }
 
@@ -1295,7 +1292,7 @@ export function mountGroups({
     const rows = state.gridRows;
     const cols = state.gridCols;
     let order = Array.isArray(state.activeSeatOrder) ? state.activeSeatOrder.slice() : Array.from(state.activeSeats);
-    if (!order.length) {
+    if (!order.length && !Array.isArray(state.activeSeatOrder)) {
       order = Array.from(buildFullActiveSet(rows, cols));
     } else {
       order = order.filter(id => isSeatWithinBounds(id, rows, cols));
@@ -1557,8 +1554,7 @@ export function mountGroups({
 
   function createNewSeatAndAssign(studentId = null, sourceSeatId = null) {
     const limit = MAX_GRID_SIZE * MAX_GRID_SIZE;
-    const currentCount = state.activeSeats.size || (state.gridRows * state.gridCols);
-    if (currentCount >= limit) {
+    if (state.activeSeats.size >= limit) {
       showMessage('Maximale Anzahl an Gruppen erreicht.', 'warn', { presentation: 'toast' });
       return false;
     }
@@ -1635,6 +1631,7 @@ export function mountGroups({
     const targetStudentId = opts.targetStudentId || null;
     if (seatDragSourceId) return false;
     if (!studentId) return false;
+    if (!state.activeSeats.has(targetId)) return false;
     if (sourceSeatId && state.lockedSeats.has(sourceSeatId)) return false;
     if (state.lockedSeats.has(targetId)) return false;
     const limit = clampMaxGroupSize(state.maxGroupSize);
@@ -1644,7 +1641,7 @@ export function mountGroups({
     }
     if (sourceSeatId && targetStudentId) {
       const sourceList = getSeatList(sourceSeatId);
-      const targetList = getSeatList(targetId);
+      const targetList = sourceSeatId === targetId ? sourceList : getSeatList(targetId);
       const idxSource = sourceList.indexOf(studentId);
       const idxTarget = targetList.indexOf(targetStudentId);
       if (idxSource === -1 || idxTarget === -1) return false;
@@ -1839,6 +1836,32 @@ export function mountGroups({
     finalHoldMs: 900,
   });
   let groupSuggestInProgress = false;
+  let groupSuggestRun = 0;
+
+  function setGroupSuggestLock(locked) {
+    [els.groupsGridWrap, els.unseated, els.maxGroupSize?.closest('.group-size-fields')].filter(Boolean).forEach((element) => {
+      element.inert = locked;
+    });
+    if (els.groupResetLearners) els.groupResetLearners.disabled = locked;
+    [els.groupSuggest, els.groupSuggestCollapsed].filter(Boolean).forEach((button) => {
+      button.disabled = locked;
+      if (locked) button.setAttribute('aria-busy', 'true');
+      else button.removeAttribute('aria-busy');
+    });
+  }
+
+  function endGroupSuggestion() {
+    groupSuggestInProgress = false;
+    clearGroupSuggestionFrameState();
+    setGroupSuggestLock(false);
+  }
+
+  function cancelGroupSuggestion() {
+    if (!groupSuggestInProgress) return;
+    groupSuggestRun += 1;
+    endGroupSuggestion();
+    hideGroupSuggestProgress();
+  }
 
   const waitMs = (ms) => new Promise(resolve => view.setTimeout(resolve, Math.max(0, Math.round(ms))));
   const nextPaint = () => new Promise(resolve => {
@@ -2209,7 +2232,7 @@ export function mountGroups({
     return nextSeats;
   }
 
-  async function playGroupSuggestionRoulette(candidates, finalCandidate) {
+  async function playGroupSuggestionRoulette(candidates, finalCandidate, isCurrent) {
     if (!Array.isArray(candidates) || !candidates.length || !finalCandidate) return;
     const roulettePool = candidates.filter(candidate => candidate?.signature !== finalCandidate.signature);
     const frameCount = Math.max(
@@ -2235,6 +2258,7 @@ export function mountGroups({
       const isFinal = i === frameSequence.length - 1;
       flashGroupSuggestionFrame({ final: isFinal });
       await nextPaint();
+      if (!isCurrent()) return;
       const progress = 35 + Math.round(((i + 1) / frameSequence.length) * 63);
       setGroupSuggestProgress(progress, isFinal ? 'Finale Verteilung...' : 'Mische Gruppen...');
       if (isFinal) {
@@ -2246,12 +2270,12 @@ export function mountGroups({
       const delayMs = GROUP_SUGGEST_ROULETTE_CONFIG.minDelayMs
         + ((GROUP_SUGGEST_ROULETTE_CONFIG.maxDelayMs - GROUP_SUGGEST_ROULETTE_CONFIG.minDelayMs) * eased);
       await waitMs(delayMs);
+      if (!isCurrent()) return;
     }
   }
 
   async function assignWithPreferences() {
     if (!state.students.length) { showMessage('Importiere zuerst die Namensliste!', 'warn', { presentation: 'toast' }); return; }
-    if (!state.activeSeats.size) { showMessage('Bitte zuerst das Gruppenraster einrichten.', 'warn', { presentation: 'toast' }); return; }
     if (groupSuggestInProgress) return;
     syncGroupSizeInputs();
     const maxSize = clampMaxGroupSize(state.maxGroupSize);
@@ -2292,11 +2316,12 @@ export function mountGroups({
       showMessage(`Die Mindestgröße ${minSize} lässt sich nicht für alle Gruppen einhalten.`, 'warn');
     }
     const previousSeats = cloneGroupSeatMap(state.seats);
+    cancelTouchDrag();
     groupSuggestInProgress = true;
-    [els.groupSuggest, els.groupSuggestCollapsed].filter(Boolean).forEach((button) => {
-      button.disabled = true;
-      button.setAttribute('aria-busy', 'true');
-    });
+    groupSuggestRun += 1;
+    const run = groupSuggestRun;
+    const isCurrent = () => run === groupSuggestRun;
+    setGroupSuggestLock(true);
     setGroupSuggestProgress(0, 'Vorschläge werden vorbereitet...');
 
     try {
@@ -2397,7 +2422,8 @@ export function mountGroups({
       const topCandidateCount = Math.max(1, Math.min(3, candidates.length));
       const finalCandidate = candidates[Math.floor(Math.random() * topCandidateCount)] || candidates[0];
       const rouletteCandidates = candidates.slice(0, Math.min(candidates.length, 12));
-      await playGroupSuggestionRoulette(rouletteCandidates, finalCandidate);
+      await playGroupSuggestionRoulette(rouletteCandidates, finalCandidate, isCurrent);
+      if (!isCurrent()) return;
 
       state.seats = cloneGroupSeatMap(finalCandidate.seats);
       renderSeats();
@@ -2411,17 +2437,13 @@ export function mountGroups({
         scope: 'group-suggestion',
         action: 'assign-with-preferences',
       });
+      if (!isCurrent()) return;
       state.seats = previousSeats;
       renderSeats();
       refreshUnseated();
       hideGroupSuggestProgress();
     } finally {
-      groupSuggestInProgress = false;
-      clearGroupSuggestionFrameState();
-      [els.groupSuggest, els.groupSuggestCollapsed].filter(Boolean).forEach((button) => {
-        button.disabled = false;
-        button.removeAttribute('aria-busy');
-      });
+      if (isCurrent()) endGroupSuggestion();
     }
   }
 
@@ -2465,10 +2487,8 @@ export function mountGroups({
     };
   }
 
-  function restorePlanState(data, options = {}) {
-    const restoreSeatAssignments = options.restoreSeatAssignments !== false;
+  function readPlanSeats(data) {
     if (!data || typeof data !== 'object') throw new Error('Ungültiges Plan-Format.');
-    state.performanceFlairCount = clampPerformanceFlairCount(data.performanceFlairCount, 4);
     const incomingSeats = data.seats && typeof data.seats === 'object' ? data.seats : {};
     const incomingTopics = data.seatTopics && typeof data.seatTopics === 'object' ? data.seatTopics : {};
     const incomingActive = Array.isArray(data.activeSeats) ? data.activeSeats.filter(Boolean) : [];
@@ -2502,6 +2522,14 @@ export function mountGroups({
       (Array.isArray(data.lockedSeats) ? data.lockedSeats : []).forEach(registerActiveSeat);
     }
     if (!seatIds.size) throw new Error('Plan enthält keine Gruppenfelder.');
+    return { seatAssignments, seatIds, activeSeatOrder, incomingActive, incomingTopics };
+  }
+
+  function restorePlanState(data, options = {}) {
+    const restoreSeatAssignments = options.restoreSeatAssignments !== false;
+    const { seatAssignments, seatIds, activeSeatOrder, incomingActive, incomingTopics } = readPlanSeats(data);
+    cancelGroupSuggestion();
+    state.performanceFlairCount = clampPerformanceFlairCount(data.performanceFlairCount, 4);
     const maxFromIds = (index) => {
       let max = 1;
       seatIds.forEach(id => {
@@ -2555,6 +2583,7 @@ export function mountGroups({
   }
 
   function handleRosterReplacement({ rebuildCapacity = false } = {}) {
+    cancelGroupSuggestion();
     state.seats = {};
     state.seatTopics = {};
     state.lockedSeats.clear();
@@ -2636,6 +2665,7 @@ export function mountGroups({
     isSuggesting() { return groupSuggestInProgress; },
     handleRosterReplacement,
     getPlanState,
+    assertPlanState(data) { readPlanSeats(data); },
     restorePlanState,
     renderPreferences: openSeatPreferences,
     savePreferences: savePreferencesFromForm,
@@ -2647,7 +2677,7 @@ export function mountGroups({
         gridRows: state.gridRows,
         gridCols: state.gridCols,
         activeSeats: Array.from(state.activeSeats),
-        activeSeatOrder: state.activeSeatOrder.slice(),
+        activeSeatOrder: state.activeSeatOrder?.slice() ?? null,
         lockedSeats: Array.from(state.lockedSeats),
         minGroupSize: state.minGroupSize,
         maxGroupSize: state.maxGroupSize,
@@ -2656,10 +2686,12 @@ export function mountGroups({
     },
     replaceState(nextState) {
       cancelTouchDrag();
+      cancelGroupSuggestion();
       groupState = createGroupsState(nextState);
     },
     dispose() {
       cancelTouchDrag();
+      cancelGroupSuggestion();
       clearGroupGridLayoutRetryTimers();
       groupGridObserver?.disconnect();
       staticDisposers.splice(0).forEach(dispose => dispose());

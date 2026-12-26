@@ -69,7 +69,6 @@ const WORKSPACE_OWNER_ACTION_CAPABILITIES = Object.freeze({
     'sync-save',
     'backup-create',
     'backup-auto',
-    'backup-restore',
     'backup-export',
     'backup-import',
     'archive-generate',

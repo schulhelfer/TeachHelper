@@ -1,4 +1,4 @@
-import { detectDelimiter, normalizeCsvCell, parseCSV } from '../../shared/csv.js';
+import { detectDelimiter, getCsvHeaderIndex, normalizeCsvCell, parseCSV } from '../../shared/csv.js';
 import { getIsoWeek } from '../../shared/school-data/nachschreiber-draft.js';
 
 export { getIsoWeek };
@@ -42,15 +42,16 @@ export function getUsableLessonTimes(lessonTimes) {
 export function parseExamSchedule(text) {
   const delimiter = detectDelimiter(text, 1);
   const { rows } = parseCSV(text, { delimiter, strictQuotes: true });
-  if (!rows[0] || rows[0].length < 7) {
+  const headerIndex = getCsvHeaderIndex(rows);
+  if (!rows[headerIndex] || rows[headerIndex].length < 7) {
     throw new Error('Die CSV braucht eine Kopfzeile mit mindestens sieben Spalten.');
   }
 
   const exams = [];
-  rows.slice(1).forEach((row, index) => {
+  rows.slice(headerIndex + 1).forEach((row, index) => {
     const cells = row.map(normalizeCsvCell);
     if (cells.every((cell) => !cell)) return;
-    const rowLabel = `CSV-Zeile ${index + 2}`;
+    const rowLabel = `CSV-Zeile ${headerIndex + index + 2}`;
     if (cells.length < 7) throw new Error(`${rowLabel} hat weniger als sieben Spalten.`);
 
     const [title, week, date, start, end, groups, teacher] = cells;

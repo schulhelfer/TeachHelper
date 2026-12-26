@@ -4034,6 +4034,10 @@ import {
                 return;
               }
               requestShellChromeCollapsed(false);
+              if (hasUnsavedCourseSeatplanChanges()) {
+                showMessage('Noten gespeichert. Die Änderungen am Sitzplan sind noch nicht gespeichert.', 'warn');
+                return;
+              }
               returnToPlanningAfterCourseGradeSave(detail.message || 'Noten im Notenmodul gespeichert.');
               clearCourseRosterForPlanningReturn();
               return;

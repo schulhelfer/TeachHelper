@@ -55,6 +55,16 @@ test('der Import liest die festen Spalten und erhält Trennzeichen in den Gruppe
   assert.equal(parseExamSchedule(csv(competingDelimiters)).length, 7);
 });
 
+test('eine Trennzeichenangabe vor der Kopfzeile wird übersprungen und zählt bei Zeilennummern mit', () => {
+  const rows = [exam(48, '24.11.2026', '9b')];
+  for (const delimiter of [';', ',', '\t']) {
+    const text = `\uFEFFsep=${delimiter}\r\n${csv(rows, delimiter)}`;
+    assert.deepEqual(parseExamSchedule(text), parseExamSchedule(csv(rows, delimiter)));
+  }
+  assert.throws(() => parseExamSchedule(`sep=;\r\n${csv([exam(48, '31.11.2026', '9b')])}`), /CSV-Zeile 3/);
+  assert.throws(() => parseExamSchedule('sep=;'), /Kopfzeile/);
+});
+
 test('Zeilen mit ungültigem Datum, falscher KW oder unvollständigen Angaben verhindern den Import', () => {
   for (const badRow of [
     exam(48, '31.11.2026', '9b'),

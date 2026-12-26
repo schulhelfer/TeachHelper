@@ -479,12 +479,13 @@ export function createPlanningSeatplanBridge({
     }
   }
 
-  function applyModuleShellLayout(id, { activeTab } = {}) {
+  function applyModuleShellLayout(id, { activeTab, activating } = {}) {
     if (disposed || disposedModules.has(id)) return;
     const controller = moduleControllers[id]?.();
     if (!controller) return;
     const detail = { collapsed: getChromeCollapsed() };
     if ([TAB_GRADES, TAB_SEATPLAN, TAB_PLANNING, TAB_NAME_LEARNING].includes(id)) detail.activeTab = activeTab;
+    if (activating) detail.activating = true;
     controller.applyShellLayout?.(detail);
   }
 

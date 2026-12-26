@@ -125,6 +125,11 @@ export function mountWorkPhase({
     return Number.isFinite(Date.parse(startIso));
   };
 
+  const hasWorkOrderTimeExpired = (timerState = getTimerState()) => (
+    hasWorkOrderTiming(timerState)
+    && Date.parse(timerState.startISO) + Number(timerState.durationMinutes) * 60000 <= Date.now()
+  );
+
   const syncTimerDurationRange = (durationValue) => {
     const range = dom.workOrderDurationRange;
     if (!range) return;
@@ -225,7 +230,7 @@ export function mountWorkPhase({
     const startButtons = [dom.timerWorkOrderStart, dom.workPhaseTimerStartCollapsed].filter(Boolean);
     const stopButtons = [dom.timerWorkOrderStop, dom.workPhaseTimerStopCollapsed].filter(Boolean);
     startButtons.forEach((button) => {
-      button.disabled = isTimerActive;
+      button.disabled = isTimerActive && !hasWorkOrderTimeExpired(timerState);
       button.classList.toggle('is-running', false);
       button.classList.toggle('is-off', false);
       button.setAttribute('aria-label', 'Arbeitszeit starten');

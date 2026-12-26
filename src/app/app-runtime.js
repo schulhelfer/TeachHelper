@@ -497,7 +497,6 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
     onRosterObserved: detail => gradeRosterCoordinator?.updateSharedRosterSelection(detail),
     onRosterApplied: () => {
       updateCsvStatusDisplay();
-      workPhaseController?.reset();
       groupsController?.handleRosterReplacement();
       els.sidePanel?.scrollTo({ top: 0, behavior: 'auto' });
       renderRandomPicker();
@@ -542,6 +541,7 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
     onTabActivating: (tab) => {
       courseContext.handleTabActivating(tab);
       if (tab === TAB_PLANNING) moduleRegistry.get(TAB_PLANNING)?.applyShellLayout({ activeTab: tab });
+      if (tab === TAB_GRADES) moduleRegistry.get(TAB_GRADES)?.applyShellLayout({ activeTab: tab, activating: true });
     },
     onRegisterCleanup: registerCleanup,
   });

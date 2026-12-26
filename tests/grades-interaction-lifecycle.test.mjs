@@ -111,6 +111,9 @@ test('der Vault-Banner zeigt nur die Auto-Lock-Warnung', () => {
 });
 
 test('grade workspace changes still rebuild the visible grades data once', () => {
+  const renderWorkspaceChange = Function(
+    `"use strict"; return ({${extractClassMethod('renderWorkspaceChange')}}).renderWorkspaceChange;`,
+  )();
   const handleWorkspaceState = Function(
     `"use strict"; return ({${extractClassMethod('handleWorkspaceState')}}).handleWorkspaceState;`,
   )();
@@ -125,6 +128,8 @@ test('grade workspace changes still rebuild the visible grades data once', () =>
     presentGradeVaultAutoLockNotice() { return Promise.resolve(); },
     canAccessGradeVault() { return true; },
     shouldPreserveActiveGradesEntryControl() { return false; },
+    canPostponeHiddenRender() { return false; },
+    renderWorkspaceChange,
     renderAll() { renderCount += 1; },
     refreshSidebarCourseStudentCounts() { return Promise.resolve(); },
   }, {

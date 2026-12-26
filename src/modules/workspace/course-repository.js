@@ -226,6 +226,7 @@ export class CourseRepository {
     this.courseRevisions = new Map();
     this.loadedCourseId = null;
     this.courseLoadTail = Promise.resolve();
+    this.pendingCourseDecodes = new Map();
     this.gradeCourseMutationActiveCourseId = null;
     this.nameLearningRefreshGeneration = 0;
     this.nameLearningRefreshSession = null;
@@ -268,6 +269,19 @@ export class CourseRepository {
     const pending = this.courseLoadTail.then(job, job);
     this.courseLoadTail = pending.catch(() => undefined);
     return pending;
+  }
+
+  decodeCourseOnce(courseId, text) {
+    const session = this.captureSession();
+    const pending = this.pendingCourseDecodes.get(courseId);
+    if (pending && pending.text === text && pending.session === session) return pending.result;
+    const entry = { text, session, result: this.decodeCourse(courseId, text) };
+    this.pendingCourseDecodes.set(courseId, entry);
+    const release = () => {
+      if (this.pendingCourseDecodes.get(courseId) === entry) this.pendingCourseDecodes.delete(courseId);
+    };
+    entry.result.then(release, release);
+    return entry.result;
   }
 
   async ensureGradeCourseLoaded(courseId, { publish = true } = {}) {
@@ -344,8 +358,9 @@ export class CourseRepository {
     if (!state) {
       const text = this.segmentTexts.get(id) || '';
       if (text) {
-        state = await this.decodeCourse(id, text);
+        const decoded = await this.decodeCourseOnce(id, text);
         this.assertSession(session);
+        state = this.courseCache.get(id) || decoded;
         this.courseCache.set(id, state);
         this.rememberPerformanceIndex(id, state);
       } else {
@@ -379,7 +394,7 @@ export class CourseRepository {
       const text = this.segmentTexts.get(id) || '';
       const initialState = this.store.exportGradeVaultStateSnapshot();
       state = text
-        ? await this.decodeCourse(id, text)
+        ? await this.decodeCourseOnce(id, text)
         : (!this.loadedCourseId && gradeStateContainsCourseData(initialState, id)
           ? initialState
           : emptyGradeState(this.store));
@@ -998,6 +1013,7 @@ export class CourseRepository {
     }
     this.store.replaceGradeVaultState(emptyGradeState(this.store));
     this.courseCache.clear();
+    this.pendingCourseDecodes.clear();
     this.loadedCourseId = null;
     if (clearSegments) this.segmentTexts.clear();
     else if (clearUnencryptedSegments) {
@@ -1035,6 +1051,7 @@ export class CourseRepository {
     this.commitPersistedSegments(segments);
     this.deletedCourseIds.clear();
     this.courseCache.clear();
+    this.pendingCourseDecodes.clear();
     this.performanceIndexCache.clear();
     this.seatplanPresenceCache.clear();
     this.dirtyCourseIds.clear();

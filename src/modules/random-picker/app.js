@@ -353,10 +353,9 @@ export function mountRandomPicker({
       const winner = pickWeightedRandomPickerCandidate(candidates, random);
       const total = displayNames.length;
       const winnerIndex = Math.max(0, allCandidates.findIndex((entry) => entry.id === winner?.id));
-      const loops = total <= 1 ? 0 : Math.max(2, Math.ceil(14 / total));
-      const totalSteps = total <= 1
-        ? 1
-        : Math.max(18, (loops * total) + winnerIndex - currentIndex + (winnerIndex >= currentIndex ? 0 : total));
+      const stepsToWinner = (((winnerIndex - currentIndex) % total) + total) % total;
+      const loops = Math.max(2, Math.ceil(14 / total), Math.ceil((18 - stepsToWinner) / total));
+      const totalSteps = total <= 1 ? 1 : (loops * total) + stepsToWinner;
       const stepWeights = [];
       for (let step = 1; step <= totalSteps; step += 1) {
         const progress = totalSteps <= 1 ? 1 : step / totalSteps;

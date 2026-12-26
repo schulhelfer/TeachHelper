@@ -79,6 +79,8 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
     const changedWhileRunning = { ...observe(), minutes: store.getState().durationMinutes };
     setDuration(10);
     setStart(11);
+    const startButtons = ['timer-work-order-start', 'work-phase-timer-start-collapsed'].map((id) => document.getElementById(id));
+    const canStart = () => startButtons.map((button) => !button.disabled);
     const expired = observe();
     type('Während des Alarms');
     const typedWhileRinging = observe();
@@ -87,8 +89,19 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
     type('Nach dem Alarm');
     document.querySelector('[data-timer-seconds-toggle]').click();
     const typedAfterDismissal = observe();
+    const startAfterDismissal = canStart();
     setDuration(20);
     const extended = observe();
+    const startAfterExtending = canStart();
+    setStart(21);
+    document.getElementById('work-order-hint-overlay').click();
+    startButtons[0].click();
+    const restarted = {
+      startable: canStart(),
+      fullDuration: Date.now() - Date.parse(store.getState().startISO) < 5000,
+      minutes: store.getState().durationMinutes,
+    };
+    observe();
     setStart(21);
     const expiredAgain = observe();
     controller.restorePlanState({
@@ -116,7 +129,7 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
     await settle();
     const withDevice = { openedStreams, startDisabledWhileStarting };
     controller.dispose();
-    return { firstDigit, changedWhileRunning, expired, typedWhileRinging, typedAfterDismissal, extended, expiredAgain, oldPlan, withoutDevice, withDevice };
+    return { firstDigit, changedWhileRunning, expired, typedWhileRinging, typedAfterDismissal, startAfterDismissal, extended, startAfterExtending, restarted, expiredAgain, oldPlan, withoutDevice, withDevice };
   });
 
   assert.deepEqual(result.firstDigit, { alarm: false, rang: false });
@@ -124,7 +137,10 @@ test('der Timer-Alarm endet mit dem Wegklicken und das Mikrofon startet nur einm
   assert.deepEqual(result.expired, { alarm: true, rang: true });
   assert.equal(result.typedWhileRinging.alarm, true);
   assert.deepEqual(result.typedAfterDismissal, { alarm: false, rang: false });
+  assert.deepEqual(result.startAfterDismissal, [true, true]);
   assert.deepEqual(result.extended, { alarm: false, rang: false });
+  assert.deepEqual(result.startAfterExtending, [false, false]);
+  assert.deepEqual(result.restarted, { startable: [false, false], fullDuration: true, minutes: 20 });
   assert.deepEqual(result.expiredAgain, { alarm: true, rang: true });
   assert.deepEqual(result.oldPlan, { alarm: false, rang: false, overlayVisible: false, warning: false });
   assert.deepEqual(result.withoutDevice, { openedStreams: 0, startDisabled: false });

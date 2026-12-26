@@ -80,6 +80,7 @@ test('the seat plan button of a lesson opens the course seat plan', { timeout: 6
     await evaluate(async () => {
       const app = window.navigationTest.frame('planning').contentWindow.__teachhelperPlannerApp;
       window.navigationTest.runtime.backupDirectoryHandle = { name: 'Backups', kind: 'directory', async queryPermission() { return 'denied'; } };
+      window.navigationTest.runtime.controller.markChanged('shell');
       app.isAccessLocked = () => false;
       app.updateAccessLock?.();
       app.weekStartIso = '2026-09-14';

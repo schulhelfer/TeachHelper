@@ -199,3 +199,53 @@ test('workspace services have no imports from their orchestrator or each other a
   const runtime = await readFile(new URL('../src/modules/workspace/runtime.js', import.meta.url), 'utf8');
   assert.doesNotMatch(runtime, /from ['"].*(?:thdb|sync-safety|crypto)\.js['"]/);
 });
+
+test('simultaneous automatic and manual backups never write the same file at once', async () => {
+  const files = new Map();
+  const settings = {};
+  let openWriters = 0;
+  let maxOpenWriters = 0;
+  let builds = 0;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 1));
+  const backup = new WorkspaceBackup({
+    store: {
+      getBackupEnabled: () => true,
+      getBackupIntervalDays: () => 7,
+      getSetting: (key, fallback) => settings[key] ?? fallback,
+      setSetting: (key, value) => { settings[key] = value; },
+    },
+    now: () => new Date(2026, 8, 15, 8, 9),
+    markChanged: () => {},
+    storeHandle: async () => true,
+    ensureHandleReadWritePermission: async () => true,
+    isPersistenceReady: () => true,
+    buildContainer: async () => { builds += 1; return { bytes: new Uint8Array([1, 2, 3]) }; },
+  });
+  await backup.acceptWorkspaceBackupDirectoryHandle({
+    getFileHandle: async (name) => ({
+      getFile: async () => new Blob([files.get(name) || new Uint8Array()]),
+      createWritable: async () => {
+        openWriters += 1;
+        maxOpenWriters = Math.max(maxOpenWriters, openWriters);
+        await pause();
+        let content = new Uint8Array();
+        return {
+          write: async (bytes) => { await pause(); content = bytes; },
+          truncate: async () => {},
+          close: async () => { await pause(); files.set(name, content); openWriters -= 1; },
+          abort: async () => { openWriters -= 1; },
+        };
+      },
+    }),
+  });
+
+  assert.deepEqual(await Promise.all([
+    backup.maybeRunAutomaticWebBackup(),
+    backup.maybeRunAutomaticWebBackup(),
+    backup.createLatestWebBackup(),
+  ]), [true, true, true]);
+  assert.equal(builds, 2);
+  assert.equal(maxOpenWriters, 1);
+  assert.deepEqual([...files.values()].map((bytes) => [...bytes]), [[1, 2, 3]]);
+  assert.equal(await backup.maybeRunAutomaticWebBackup(), false);
+});

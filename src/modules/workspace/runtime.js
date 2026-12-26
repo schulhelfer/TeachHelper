@@ -193,16 +193,11 @@ export class WorkspaceRuntime {
       loadStoredHandle: (...args) => this.loadStoredHandle(...args),
       isPersistenceReady: () => this.isPersistenceReady(),
       buildContainer: (...args) => this.buildContainer(...args),
-      loadBytes: (...args) => this.loadBytes(...args),
-      readDatabaseFileBytes: (...args) => this.readDatabaseFileBytes(...args),
       downloadBytes,
       loadManualDatabaseFromFile: (...args) => this.loadManualDatabaseFromFile(...args),
       isManualPersistenceMode: () => this.isManualPersistenceMode(),
       hasConnectedFile: () => Boolean(this.fileHandle),
       replaceConnectedDatabase: (...args) => this.persistence.replaceConnectedDatabase(...args),
-      getFileName: () => this.fileName,
-      setFileName: (value) => { this.fileName = value; },
-      buildSyncFileSuggestedName: () => this.buildSyncFileSuggestedName(),
     });
     this.store.setAfterSaveHooks({
       publicChange: () => this.onPublicChanged(),
@@ -1087,10 +1082,6 @@ export class WorkspaceRuntime {
     return this.backup.maybeRunAutomaticWebBackup(...args);
   }
 
-  restoreLatestWebBackup(...args) {
-    return this.backup.restoreLatestWebBackup(...args);
-  }
-
   exportBackup(...args) {
     return this.backup.exportBackup(...args);
   }
@@ -1324,7 +1315,6 @@ export class WorkspaceRuntime {
     if (name === 'sync-save') return { changed: await this.enqueueConnectedFileSave(detail?.reason), scope: 'shell' };
     if (name === 'backup-create') return { changed: await this.createLatestWebBackup(detail?.mode, detail?.silent), scope: 'shell' };
     if (name === 'backup-auto') return { changed: await this.maybeRunAutomaticWebBackup(), scope: 'shell' };
-    if (name === 'backup-restore') return { changed: await this.restoreLatestWebBackup(), scope: 'shell' };
     if (name === 'backup-export') return { changed: false, value: await this.exportBackup(), scope: 'shell' };
     if (name === 'backup-import') return { changed: await this.importBackupFromFile(detail?.file), scope: 'shell' };
     if (name === 'vault-setup') return { changed: await this.setupGradeVault(detail?.password), scope: 'grades' };

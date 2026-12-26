@@ -30,3 +30,19 @@ test('grade vault snapshots keep only bounded WebP portrait records', () => {
   });
   assert.deepEqual(imported.listGradeStudents(courseId).map((student) => student.portrait ?? null), expected);
 });
+
+test('portrait data accepts exactly the padded standard Base64 form', () => {
+  const store = new WorkspaceStore();
+  const courseId = store.createCourse(store.getActiveSchoolYear().id, 'Testkurs');
+  const valid = ['QUJD', 'QUI=', 'QQ==', 'ab+/QUJD', ' QUJD '];
+  const invalid = ['QUJ', 'QUJDQ', 'Q===', '====', 'QQ=A', 'QQ==QUJD', 'QU-D', 'QU_D', 'QU JD', 'QUJD\nQUJD'];
+  store.replaceGradeStudentsForCourse(courseId, [...valid, ...invalid].map((data, index) => ({
+    firstName: `Lernperson ${String(index).padStart(2, '0')}`,
+    portrait: { mime: 'image/webp', data },
+  })));
+  const students = store.exportGradeVaultStateSnapshot().gradeStudents
+    .sort((left, right) => left.firstName.localeCompare(right.firstName));
+  assert.deepEqual(students.map((student) => student.portrait?.data ?? null), [
+    ...valid.map((data) => data.trim()), ...invalid.map(() => null),
+  ]);
+});

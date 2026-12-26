@@ -1584,7 +1584,7 @@ function normalizeGradeStudentPortrait(value) {
   if (!isRecord(value) || value.mime !== GRADE_STUDENT_PORTRAIT_MIME) return null;
   const data = typeof value.data === "string" ? value.data.trim() : "";
   if (!data || data.length > GRADE_STUDENT_PORTRAIT_MAX_BASE64_LENGTH) return null;
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) return null;
+  if (data.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return null;
   const padding = data.endsWith("==") ? 2 : (data.endsWith("=") ? 1 : 0);
   if (((data.length * 3) / 4) - padding > GRADE_STUDENT_PORTRAIT_MAX_BYTES) return null;
   return { mime: GRADE_STUDENT_PORTRAIT_MIME, data };
@@ -3966,6 +3966,19 @@ export class WorkspaceStore {
     return studentIds.map((studentId) => columns.map((column) => (
       readers[column?.kind]?.(studentId, column) ?? null
     )));
+  }
+
+  calculateGradeOverviewOverrides(courseId, studentIds = [], columns = []) {
+    const view = this.createGradeCalculationView();
+    const scopes = new Set(["course", "category", "subcategory"]);
+    return studentIds.map((studentId) => columns.map((column) => {
+      if (!scopes.has(column?.kind)) return false;
+      const categoryId = column.kind === "course" ? null : column.categoryId;
+      const subcategoryId = column.kind === "subcategory" ? column.subcategoryId : null;
+      return Boolean(view.getGradeOverride(
+        studentId, courseId, column.kind, categoryId, subcategoryId, column.period
+      ));
+    }));
   }
 
   calculateGradeForStudentInSubcategory(studentId, courseId, categoryId, subcategoryId) {
