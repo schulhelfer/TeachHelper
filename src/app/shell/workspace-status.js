@@ -71,6 +71,7 @@ export function createWorkspaceStatusController({
   CustomEventClass = view?.CustomEvent,
   planningTabTarget = 'planning',
   gradesTabTarget = 'grades',
+  nameLearningTabTarget = 'name-learning',
   planningTabTargets = [planningTabTarget, gradesTabTarget],
   gradeVaultStatusTabTargets = [planningTabTarget, gradesTabTarget],
   getActiveTab = () => planningTabTarget,
@@ -156,8 +157,12 @@ export function createWorkspaceStatusController({
   }
 
   function shouldPromptVaultUnlock(nextTab) {
-    return nextTab === gradesTabTarget
-      && getActiveTab() === planningTabTarget
+    const activeTab = getActiveTab();
+    const opensGrades = nextTab === gradesTabTarget && activeTab === planningTabTarget;
+    const opensNameLearning = nextTab === nameLearningTabTarget
+      && activeTab !== nameLearningTabTarget
+      && activeTab !== gradesTabTarget;
+    return (opensGrades || opensNameLearning)
       && vaultState.ready
       && vaultState.dbConnected
       && vaultState.configured

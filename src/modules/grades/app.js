@@ -11921,6 +11921,12 @@ class GradesApp {
         if (!this.hasGradeVaultUnlockConfig() || this.isGradeVaultUnlocked()) {
           return;
         }
+        if (
+          detail?.quietWhenUnavailable === true
+          && (this.lockReason === "databaseRequired" || this.lockReason === "backupDirRequired")
+        ) {
+          return;
+        }
         this.gradeVaultOverlayPreserveSourceTab = typeof detail?.preserveSourceTab === "boolean"
           ? detail.preserveSourceTab
           : null;

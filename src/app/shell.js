@@ -218,6 +218,7 @@ export function createShellController({
     CustomEventClass: window.CustomEvent,
     planningTabTarget: TAB_PLANNING,
     gradesTabTarget: TAB_GRADES,
+    nameLearningTabTarget: TAB_NAME_LEARNING,
     planningTabTargets: [TAB_PLANNING, TAB_GRADES],
     gradeVaultStatusTabTargets: [
       TAB_PLANNING,

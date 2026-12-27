@@ -369,6 +369,20 @@ test('requests the vault unlock overlay without preserving the source tab', () =
   assert.equal(harness.controller.getActiveTab(), 'grades');
 });
 
+test('requests the vault unlock for name learning before the tab transition finishes', () => {
+  const harness = createHarness({ initialActiveTab: 'planning' });
+  harness.workspace.promptVault = true;
+  harness.controller.setActiveTab('name-learning');
+
+  assert.equal(harness.controller.getActiveTab(), 'planning');
+  assert.deepEqual(harness.calls.find(([name]) => name === 'vault-request')?.[1], {
+    action: 'unlock',
+    overlay: true,
+    preserveSourceTab: false,
+    quietWhenUnavailable: true,
+  });
+});
+
 test('switches without animation when no tab region is currently rendered', () => {
   const harness = createHarness({ initialActiveTab: 'groups' });
   harness.app.children.forEach((region) => {

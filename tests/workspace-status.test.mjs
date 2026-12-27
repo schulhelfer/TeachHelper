@@ -240,6 +240,15 @@ test('normalizes vault updates with the existing replacement and retention rules
   });
   assert.equal(harness.controller.canShowNameLearning(), true);
   assert.equal(harness.controller.shouldPromptVaultUnlock('grades'), true);
+  assert.equal(harness.controller.shouldPromptVaultUnlock('name-learning'), true);
+  assert.equal(harness.controller.shouldPromptVaultUnlock('groups'), false);
+  harness.state.activeTab = 'groups';
+  assert.equal(harness.controller.shouldPromptVaultUnlock('name-learning'), true);
+  harness.state.activeTab = 'grades';
+  assert.equal(harness.controller.shouldPromptVaultUnlock('name-learning'), false);
+  harness.state.activeTab = 'name-learning';
+  assert.equal(harness.controller.shouldPromptVaultUnlock('name-learning'), false);
+  harness.state.activeTab = 'planning';
   const copy = harness.controller.getVaultState();
   copy.mode = 'changed';
   assert.equal(harness.controller.getVaultState().mode, 'unlock');

@@ -108,6 +108,8 @@ test('a missing backup folder is explained instead of blocking the app', { timeo
   await assertUsable('the course import');
 
   await click('tab-name-learning');
+  await until(explained, 'name learning did not explain the missing backup folder');
+  assert.equal(await evaluate(() => document.querySelectorAll('#toast-stack .toast-message').length), 1, 'name learning repeated the message');
   await assertUsable('name learning');
 
   await click('tab-planning');
@@ -126,4 +128,19 @@ test('a missing backup folder is explained instead of blocking the app', { timeo
     frame.contentDocument?.querySelector('.grade-vault-dialog[open] input[type="password"]')
   )), 'the password dialog did not open after connecting the backup folder');
   assert.equal(await evaluate(() => document.getElementById('app').classList.contains('grade-vault-overlay')), true);
+
+  const passwordDialogOpen = () => [...document.querySelectorAll('iframe')].some((frame) => (
+    frame.contentDocument?.querySelector('.grade-vault-dialog[open] input[type="password"]')
+  ));
+  await evaluate(() => {
+    [...document.querySelectorAll('iframe')].forEach((frame) => (
+      frame.contentDocument?.querySelector('#grade-vault-dialog-cancel')?.click()
+    ));
+  });
+  await until(() => !document.querySelector('#app').matches('.grade-vault-overlay, .is-tab-switching'), 'the password dialog did not close');
+  await click('tab-planning');
+  await until(() => Boolean(document.querySelector('#app.app-tab-planning:not(.is-tab-switching)')), 'planning did not open again');
+  await click('tab-name-learning');
+  await until(passwordDialogOpen, 'name learning did not ask for the password');
+  await until(() => Boolean(document.querySelector('#app.app-tab-name-learning.grade-vault-overlay')), 'name learning did not open behind the password dialog');
 });

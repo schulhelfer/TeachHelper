@@ -297,7 +297,12 @@ export function createTabController({
       return;
     }
     if (workspaceStatus?.shouldPromptVaultUnlock?.(nextTab)) {
-      onRequestGradeVault({ action: 'unlock', overlay: true, preserveSourceTab: false });
+      onRequestGradeVault({
+        action: 'unlock',
+        overlay: true,
+        preserveSourceTab: false,
+        ...(nextTab === TAB_NAME_LEARNING ? { quietWhenUnavailable: true } : {}),
+      });
     }
     if (nextTab !== activeTab) onTabActivating(nextTab, activeTab);
     if (options.skipAnimation) {
