@@ -3,7 +3,6 @@ const THDB_CHECKSUM_VERSION = 1;
 const THDB_CHECKSUM_ALGORITHM = 'SHA-256';
 
 const SHA256_CHUNK_BYTES = 256 * 1024;
-const SHA256_WEB_CRYPTO_MAX_BYTES = 32 * 1024 * 1024;
 
 const SHA256_PREFIX = 'sha256:';
 const SHA256_PATTERN = /^sha256:[0-9a-f]{64}$/i;
@@ -141,7 +140,7 @@ export function sha256HexBytes(value) {
 export async function sha256HexBytesAsync(value) {
   const bytes = asUint8Array(value);
   const subtle = globalThis.crypto?.subtle;
-  if (bytes.length <= SHA256_WEB_CRYPTO_MAX_BYTES && typeof subtle?.digest === 'function') {
+  if (typeof subtle?.digest === 'function') {
     try {
       const digest = await subtle.digest('SHA-256', bytes);
       return [...new Uint8Array(digest)]

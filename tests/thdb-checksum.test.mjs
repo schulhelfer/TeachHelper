@@ -394,7 +394,7 @@ test('async container parsing preserves legacy, selection and integrity behavior
 });
 
 
-test('native hashing covers the 32 MiB boundary and larger inputs use the fallback', async () => {
+test('native hashing covers inputs beyond 32 MiB', async () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   const calls = [];
   Object.defineProperty(globalThis, 'crypto', {
@@ -405,11 +405,12 @@ test('native hashing covers the 32 MiB boundary and larger inputs use the fallba
     } } },
   });
   try {
-    for (const length of [1048577, 32 * 1024 * 1024, 32 * 1024 * 1024 + 1]) {
+    const lengths = [1048577, 32 * 1024 * 1024 + 1, 64 * 1024 * 1024];
+    for (const length of lengths) {
       const payload = new Uint8Array(length + 9).fill(73).subarray(9);
       assert.equal(await thdb.sha256HexBytesAsync(payload), createHash('sha256').update(payload).digest('hex'));
     }
-    assert.deepEqual(calls, [1048577, 32 * 1024 * 1024]);
+    assert.deepEqual(calls, lengths);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
     else delete globalThis.crypto;
