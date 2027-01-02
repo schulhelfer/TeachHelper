@@ -344,6 +344,8 @@ function renderCourses() {
     input.addEventListener('change', () => { if (input.checked) selectedCourses.add(id); else selectedCourses.delete(id); renderSetup(); });
     label.addEventListener('contextmenu', (event) => openCourseContextMenu(id, event.clientX, event.clientY));
     const name = document.createElement('span'); name.className = 'course-name'; name.textContent = course.name;
+    label.title = course.name;
+    label.dataset.appTooltipKind = 'info';
     label.append(input, name); item.append(label); refs.courses.append(item);
   };
   visibleCourses.forEach((course) => appendCourse(course));

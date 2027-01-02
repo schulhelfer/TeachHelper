@@ -1,4 +1,16 @@
 :root {
+  --course-selected-bg: color-mix(in srgb, var(--accent-solid) 16%, var(--course-base));
+  --course-selected-border: rgb(var(--accent-ch) / 0.45);
+  --font-size-title: 1.25rem;
+  --font-size-heading: 1rem;
+  --font-size-body: 0.92rem;
+  --font-size-meta: 0.8rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
   color-scheme: dark;
   --ink-ch: 255 255 255;
   --surface-ch: 32 33 38;

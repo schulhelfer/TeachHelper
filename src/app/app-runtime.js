@@ -5,7 +5,7 @@ import { createCourseContext } from './course-context.js';
 import { createShellActionDialog } from './shell-action-dialog.js';
 import { createFirstRunTutorial } from './first-run-tutorial.js';
 import { createGradeRosterCoordinator } from './grade-roster-coordinator.js';
-import { createHelpCenter } from './help-center.js';
+import { createHelpEntry } from './help-entry.js';
 import { createModuleShellCoordinator } from './module-shell-coordinator.js';
 import { createModuleRegistry } from './module-registry.js';
 import { createIframeModuleAdapters } from './iframe-module-adapters.js';
@@ -264,7 +264,7 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
   const syncChromeState = () => shellController?.syncChromeState();
   let tabNavigationBound = false;
   let firstRunTutorial = null;
-  let helpCenter = null;
+  let helpEntry = null;
   const tutorialController = createAppTutorialController({
     view: window,
     els,
@@ -359,7 +359,7 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
   }
 
   function openHelpEntry() {
-    helpCenter?.openEntry({ module: getActiveTab() });
+    helpEntry?.openEntry();
   }
 
   function isGuardBackupPossible() {
@@ -844,7 +844,9 @@ function initializeApplication({ documentRef, view, appVersion, registerCleanup,
     onEntrySeen: syncTutorialEntryHintToModules,
   });
   registerCleanup(() => firstRunTutorial?.finish?.());
-  helpCenter = createHelpCenter({
+  helpEntry = createHelpEntry({
+    bindRuntime,
+    reportAppError,
     els,
     onStartTutorial: startTutorialFromEntry,
   });

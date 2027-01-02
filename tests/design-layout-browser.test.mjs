@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { openDomBrowser } from './helpers/dom-browser.mjs';
+import { openSeatplanGradesPage } from './helpers/seatplan-grades-page.mjs';
 
 async function openPreview(t, articleId, stepTitle, viewport) {
   const evaluate = await openDomBrowser(t, { viewport });
@@ -165,6 +166,35 @@ describe('module layouts keep their content visible', { concurrency: 4 }, () => 
       return doc.defaultView.innerHeight - doc.querySelector('.grades-entry-config').getBoundingClientRect().bottom;
     });
     assert.ok(Math.abs(gap) < 1, `gap: ${gap}`);
+  });
+
+  test('long course names and grading actions fit the narrow seating plan', { timeout: 60000 }, async (t) => {
+    const evaluate = await openDomBrowser(t, { viewport: { width: 768, height: 900 } });
+    await evaluate(openSeatplanGradesPage);
+    const result = await evaluate(async () => {
+      const page = window.seatplanPage;
+      const name = 'Biologie 8a – Naturwissenschaftlicher Schwerpunkt mit Exkursionen und Laborübungen';
+      const courseId = await page.createCourse(name, ['Lea', 'Tom'], ['1-1', '1-2']);
+      page.planning.createSlot(courseId, 1, 1, 1);
+      const lesson = page.planning.listLessons().find((item) => item.courseId === courseId && !item.canceled);
+      page.setTab('seatplan');
+      page.view.frameElement.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0';
+      await page.openCourse(courseId, lesson);
+      const doc = page.seatplan;
+      const bar = doc.querySelector('#course-grade-overlay');
+      await page.waitFor('Grade entry did not open', () => !bar.hidden);
+      const label = doc.querySelector('#bound-course .course-name');
+      const actions = [...bar.querySelectorAll('button:not([hidden])')];
+      const rect = bar.getBoundingClientRect();
+      return {
+        course: label.textContent === name && label.clientWidth > 0 && label.scrollWidth > label.clientWidth,
+        fits: actions.length > 0 && actions.every((action) => {
+          const bounds = action.getBoundingClientRect();
+          return bounds.width > 0 && bounds.left >= rect.left && bounds.right <= Math.min(rect.right, page.view.innerWidth);
+        }),
+      };
+    });
+    assert.deepEqual(result, { course: true, fits: true });
   });
 
   test('seat names fit their seats and the narrow layout stays flush', { timeout: 60000 }, async (t) => {

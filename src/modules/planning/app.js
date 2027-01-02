@@ -9195,6 +9195,8 @@ class PlanningApp {
       const name = document.createElement("span");
       name.className = "course-name";
       name.textContent = course.name;
+      name.title = course.name;
+      name.dataset.appTooltipKind = "info";
       button.append(name);
       const loadedStudentCount = this.store.listGradeStudents(course.id)
         .filter((student) => !student?.isPlaceholder && Number(student?.id || 0) > 0)
@@ -10236,7 +10238,12 @@ class PlanningApp {
       return;
     }
 
-    this.refs.courseTitle.textContent = course.name;
+    const title = document.createElement("span");
+    title.className = "action-context";
+    title.textContent = course.name;
+    title.title = course.name;
+    title.dataset.appTooltipKind = "info";
+    this.refs.courseTitle.replaceChildren(title);
     this.refs.courseTitle.style.setProperty("--course-color", normalizeCourseColor(course.color, Boolean(course.noLesson)));
 
     this.store.ensureLessonsForYear(year.id);

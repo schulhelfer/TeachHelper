@@ -205,7 +205,7 @@ body {
   container: week-nav / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-2);
   transition: margin-left var(--motion-slow) var(--motion-ease), margin-top var(--motion-slow) var(--motion-ease);
 }
 
@@ -1276,8 +1276,8 @@ label,
 .course-head {
   flex: 0 0 auto;
   display: flex;
-  justify-content: center;
-  margin-bottom: 10px;
+  justify-content: flex-start;
+  margin-bottom: var(--space-3);
 }
 
 #course-title {
@@ -1290,11 +1290,16 @@ label,
   min-height: 42px;
   padding: 0.3rem 1.35rem;
   border: 1px solid color-mix(in srgb, var(--course-accent) 34%, transparent);
-  border-radius: 14px;
+  border-radius: var(--radius-m);
   background: color-mix(in srgb, var(--course-accent) var(--course-tint), var(--course-base));
   color: var(--text-primary);
-  font-size: 1.12rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
+}
+
+#course-title .action-context {
+  margin-inline-end: 0;
+  font-size: inherit;
 }
 
 #course-title:empty {

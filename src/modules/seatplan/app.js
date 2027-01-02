@@ -136,6 +136,7 @@ import {
             patternBars3Gang: document.getElementById('pattern-bars-3-gang'),
             patternBars4Gang: document.getElementById('pattern-bars-4-gang'),
             csvDropZone: document.getElementById('csv-drop-zone'),
+            boundCourse: document.getElementById('bound-course'),
             csvStatus: document.getElementById('csv-status'),
             seatPreferences: document.getElementById('seat-preferences'),
             printPlan: document.getElementById('print-plan'),
@@ -1159,6 +1160,11 @@ import {
             const active = isCourseSeatplanMode();
             const canSwitchRoster = canSwitchCourseRoster();
             syncCourseRosterResetButton();
+            const course = state.courseContext;
+            els.boundCourse.hidden = !active;
+            els.boundCourse.querySelector('.course-name').textContent = course?.courseName || '';
+            els.boundCourse.title = course?.courseName || '';
+            els.boundCourse.style.setProperty('--course-color', course?.courseColor || 'var(--text-muted)');
             appEl.dataset.courseSeatplan = active ? '1' : '0';
             renderCourseSeatPlans();
             appEl.dataset.courseRosterSwitch = canSwitchRoster ? '1' : '0';
@@ -1744,6 +1750,7 @@ import {
             applyCourseSeatplanContext({
               courseId: gradeRosterSelectedCourseId,
               courseName: gradeRosterSelectedCourseName || 'Kurs',
+              courseColor: detail.courseColor,
               students: Array.isArray(detail.students) ? detail.students : [],
               showGradeStudentPortraits: detail.showGradeStudentPortraits === true,
               plan: detail.plan && typeof detail.plan === 'object' ? detail.plan : null,
@@ -1879,6 +1886,7 @@ import {
             if (state.courseContext.contextToken !== contextToken) state.courseGradeConfig = null;
             Object.assign(state.courseContext, {
               courseName,
+              courseColor: detail.courseColor || state.courseContext.courseColor,
               students: cloneStudentsForSync(detail.students),
               contextToken,
               rosterToken: normalizeCourseGradeToken(detail.rosterToken),
@@ -2002,6 +2010,7 @@ import {
               lessonDate: String(detail.lessonDate || ''),
               courseSlots: Array.isArray(detail.courseSlots) ? detail.courseSlots : [],
               courseName: String(detail.courseName || 'Kurs'),
+              courseColor: detail.courseColor,
               students: cloneStudentsForSync(detail.students),
               gradeAssessment: detail.gradeAssessment && typeof detail.gradeAssessment === 'object' ? { ...detail.gradeAssessment } : null,
               contextToken,

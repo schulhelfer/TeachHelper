@@ -57,12 +57,12 @@ img {
 
 .mode-control {
   width: auto;
-  margin: 2px 10px 0;
+  margin: 2px var(--space-3) 0;
 }
 
 .mode-control .segment-control__option span {
   padding: 0.3rem 0.35rem;
-  font-size: 0.82rem;
+  font-size: var(--font-size-meta);
 }
 
 .sidebar-course {
@@ -294,7 +294,7 @@ img {
   border: 1px solid color-mix(in srgb, var(--course-accent, transparent) 38%, transparent);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--course-accent, transparent) var(--course-tint), var(--course-base));
-  font-size: 0.82rem;
+  font-size: var(--font-size-meta);
   font-weight: 500;
   line-height: 1.25;
 }

@@ -15321,7 +15321,7 @@ class GradesApp {
       gradesEntryLayout19.className = "grades-entry-layout";
       gradesEntryLayout19.append("\n");
       const toolbar = document.createElement("div");
-      toolbar.className = "grades-entry-toolbar";
+      toolbar.className = "grades-entry-toolbar action-bar";
       const tablePanel20 = document.createElement("aside");
       tablePanel20.id = "grades-entry-options";
       tablePanel20.className = "grades-entry-config";
@@ -15390,11 +15390,15 @@ class GradesApp {
       gradesEntryActionsMain29.append("\n");
       const dialogIconButton30 = document.createElement("button");
       dialogIconButton30.setAttribute("type", "button");
-      dialogIconButton30.className = "dialog-icon-button app-action-icon";
+      dialogIconButton30.className = "primary dialog-icon-button app-action-icon";
       dialogIconButton30.dataset.gradesEntrySave = "1";
       dialogIconButton30.setAttribute("aria-label", "Speichern");
       dialogIconButton30.dataset.tooltip = "Speichern";
       setIcon(dialogIconButton30, "save");
+      const saveLabel = document.createElement("span");
+      saveLabel.className = "action-label";
+      saveLabel.textContent = "Speichern";
+      dialogIconButton30.append(saveLabel);
       gradesEntryActionsMain29.append(dialogIconButton30);
       gradesEntryActionsMain29.append("\n");
       const ghost31 = document.createElement("button");
@@ -15435,7 +15439,12 @@ class GradesApp {
       optionsToggle.setAttribute("aria-label", "Optionen");
       optionsToggle.setAttribute("aria-controls", tablePanel20.id);
       setIcon(optionsToggle, "sidebar-right");
-      toolbar.append(gradesEntryActions26, optionsToggle);
+      const courseLabel = document.createElement("span");
+      courseLabel.className = "action-context";
+      courseLabel.textContent = course.name;
+      courseLabel.title = course.name;
+      courseLabel.dataset.appTooltipKind = "info";
+      toolbar.append(courseLabel, gradesEntryActions26, optionsToggle);
       const gradesEntryField35 = document.createElement("fieldset");
       gradesEntryField35.className = "grades-entry-field grades-entry-mode-field is-wide";
       gradesEntryField35.dataset.tutorialAnchor = "grades-entry-mode";
@@ -32822,6 +32831,7 @@ class GradesApp {
         ok: true,
         courseId: Number(course.id),
         courseName: String(course.name || "Kurs"),
+        courseColor: normalizeCourseColor(course.color, Boolean(course.noLesson)),
         students: importPayload.students,
         showGradeStudentPortraits: this.shouldShowGradeStudentPortraits(),
         plan: importPayload.plan,
@@ -32870,6 +32880,7 @@ class GradesApp {
         ...roster,
         ok: true,
         courseName: String(course.name || "Kurs"),
+        courseColor: normalizeCourseColor(course.color, Boolean(course.noLesson)),
         courseSlots: this.listCourseSeatplanSlots(course),
         showGradeStudentPortraits: this.shouldShowGradeStudentPortraits()
       });
@@ -33422,6 +33433,7 @@ class GradesApp {
         lessonSlotId,
         lessonDate,
         courseName: String(course?.name || "Kurs"),
+        courseColor: normalizeCourseColor(course?.color, Boolean(course?.noLesson)),
         students,
         plan,
         seatPlans,
@@ -34676,6 +34688,8 @@ class GradesApp {
       const name = document.createElement("span");
       name.className = "course-name";
       name.textContent = course.name;
+      name.title = course.name;
+      name.dataset.appTooltipKind = "info";
       button.append(name);
       const loadedStudentCount = this.store.listGradeStudents(course.id)
         .filter((student) => !student?.isPlaceholder && Number(student?.id || 0) > 0)

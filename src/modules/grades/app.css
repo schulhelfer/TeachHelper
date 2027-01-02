@@ -869,9 +869,9 @@ body[data-persistence-setup-pending="true"] #grades-entry-content * {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 2px 10px 0 2px;
+  padding: 2px var(--space-3) 0 var(--space-4);
 }
 
 .grades-entry-options-toggle[aria-expanded="true"] {
@@ -6567,10 +6567,9 @@ html[data-module-role="planning"] #view-grades-entry-btn {
 .sidebar-grade-privacy-actions {
   display: grid;
   flex: 0 0 auto;
-  gap: 18px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hairline);
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
 }
 
 .sidebar-grade-group {

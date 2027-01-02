@@ -1,4 +1,4 @@
-const TEACHHELPER_APP_VERSION_STAMP = '9';
+const TEACHHELPER_APP_VERSION_STAMP = '10';
 importScripts('./src/shared/app-version.js');
 
 const APP_VERSION = String(self.TEACHHELPER_APP_VERSION || 'dev');
@@ -30,6 +30,7 @@ const APP_SHELL = [
   './src/app/grade-roster-coordinator.js',
   './src/app/help-articles.js',
   './src/app/help-center.js',
+  './src/app/help-entry.js',
   './src/app/help-preview.js',
   './src/app/help-visuals.js',
   './src/app/module-message-router.js',

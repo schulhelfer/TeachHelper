@@ -45,6 +45,9 @@
               title="Hilfe"><span class="app-icon" data-icon="help" aria-hidden="true"></span></button>
           </div>
         </div>
+        <div id="bound-course" class="sidebar-row sidebar-course active" data-app-tooltip-kind="info" hidden>
+          <span class="course-name"></span>
+        </div>
         <div class="steps">
           <ol class="steps-list">
             <li>
@@ -181,14 +184,14 @@
         <div id="sidebar-score" class="sidebar-score" aria-live="polite" title="Gesamtübersicht der Kriterienerfüllung">
           <span class="sidebar-score-value">Gesamtscore: –</span>
         </div>
-        <div id="course-grade-overlay" class="course-grade-bar" hidden>
+        <div id="course-grade-overlay" class="course-grade-bar action-bar" hidden>
+          <span id="course-grade-room" data-app-tooltip-kind="info" class="course-grade-bar-room" hidden></span>
+          <span id="course-grade-progress" data-app-tooltip-kind="info" class="course-grade-bar-progress" role="status" aria-live="polite"></span>
           <button type="button" id="course-grade-entry-mode-button" class="course-grade-bar-mode"
             aria-haspopup="dialog" aria-label="Erfassungsart wählen" data-tooltip="Erfassungsart wählen">
             <span class="course-grade-bar-mode-label">Einzelnote</span>
             <span class="app-icon course-grade-bar-chevron" data-icon="chevron-down" aria-hidden="true"></span>
           </button>
-          <span id="course-grade-room" data-app-tooltip-kind="info" class="course-grade-bar-room" hidden></span>
-          <span id="course-grade-progress" data-app-tooltip-kind="info" class="course-grade-bar-progress" role="status" aria-live="polite"></span>
           <button type="button" id="course-grade-overlay-reset"
             class="ghost dialog-icon-button app-action-icon course-grade-bar-reset"
             aria-label="Kursbindung lösen" data-tooltip="Kursbindung lösen">
@@ -196,7 +199,9 @@
           </button>
           <button type="button" id="course-grade-overlay-save"
             class="primary dialog-icon-button app-action-icon course-grade-bar-save"
-            aria-label="Eingaben speichern" data-tooltip="Eingaben speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
+            aria-label="Eingaben speichern" data-tooltip="Eingaben speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span>
+            <span class="action-label">Speichern</span>
+          </button>
         </div>
         <div class="grid-wrap">
           <div id="grid" class="grid" aria-label="Sitzraster"></div>
@@ -410,7 +415,7 @@
           </div>
           <p class="dialog-copy">Speichern in separater Sitzplan-Datei oder im Notenmodul?</p>
           <div class="dialog-actions">
-            <button type="button" id="course-save-dialog-file" class="ghost">Separate Sitzplan-Datei</button>
+            <button type="button" id="course-save-dialog-file" class="ghost dialog-secondary">Separate Sitzplan-Datei</button>
             <button type="button" id="course-save-dialog-grades" class="primary">Im Notenmodul</button>
           </div>
         </form>
@@ -472,7 +477,7 @@
           </div>
           <p class="dialog-copy">Der aktuelle Sitzplan enthält ungesicherte Änderungen.</p>
           <div class="dialog-actions">
-            <button type="button" id="course-switch-dialog-discard" class="ghost">Verwerfen &amp; wechseln</button>
+            <button type="button" id="course-switch-dialog-discard" class="ghost dialog-secondary">Verwerfen &amp; wechseln</button>
             <button type="button" id="course-switch-dialog-save" class="primary">Im Notenmodul speichern</button>
           </div>
         </form>
@@ -494,7 +499,7 @@
           <p class="dialog-copy course-roster-action-warning" id="course-roster-action-unsaved" hidden>Ungespeicherte
             Änderungen gehen dabei verloren.</p>
           <div class="dialog-actions">
-            <button type="button" id="course-roster-action-adopt" class="ghost">Sitzplan übernehmen</button>
+            <button type="button" id="course-roster-action-adopt" class="ghost dialog-secondary">Sitzplan übernehmen</button>
             <button type="button" id="course-roster-action-switch" class="primary">Kurs wechseln</button>
           </div>
         </form>
@@ -519,10 +524,10 @@
           </div>
           <p class="dialog-copy">Du bist alle Lernenden mit Sitzplatz durchgegangen.</p>
           <div class="dialog-actions">
-            <button type="button" id="course-grade-complete-save" class="primary dialog-icon-button app-action-icon"
-              aria-label="Noten von allen speichern" data-tooltip="Noten von allen speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
             <button type="button" id="course-grade-complete-cancel" class="ghost dialog-icon-button app-action-icon"
               aria-label="Nicht speichern" data-tooltip="Nicht speichern"><span class="app-icon" data-icon="close" aria-hidden="true"></span></button>
+            <button type="button" id="course-grade-complete-save" class="primary dialog-icon-button app-action-icon"
+              aria-label="Noten von allen speichern" data-tooltip="Noten von allen speichern"><span class="app-icon" data-icon="save" aria-hidden="true"></span></button>
           </div>
         </form>
       </dialog>
@@ -553,7 +558,7 @@
           <p class="dialog-copy course-grade-entry-mode-warning" id="course-grade-entry-mode-unsaved" hidden>Es gibt
             ungespeicherte Eingaben. Bitte erst speichern oder verwerfen.</p>
           <div class="dialog-actions">
-            <button type="button" id="course-grade-entry-mode-discard" class="ghost" hidden>Verwerfen &amp;
+            <button type="button" id="course-grade-entry-mode-discard" class="ghost dialog-secondary" hidden>Verwerfen &amp;
               wechseln</button>
             <button type="button" id="course-grade-entry-mode-save" class="primary" hidden>Speichern &amp;
               wechseln</button>

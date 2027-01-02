@@ -1,3 +1,4 @@
+import { openDialog, closeDialog } from './help-entry.js';
 import { HELP_ARTICLES, MODULE_LABELS } from './help-articles.js';
 import { createHelpVisual, hasHelpPreview } from './help-visuals.js';
 
@@ -259,19 +260,7 @@ export function resolveRelatedArticles(articleItem, articles = HELP_ARTICLES, li
   return related;
 }
 
-function openDialog(dialog) {
-  if (!dialog) return;
-  if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
-  else dialog.setAttribute('open', '');
-}
-
-function closeDialog(dialog) {
-  if (!dialog) return;
-  if (dialog.open && typeof dialog.close === 'function') dialog.close();
-  else dialog.removeAttribute('open');
-}
-
-export function createHelpCenter({ els = {}, onStartTutorial = async () => {} } = {}) {
+export function createHelpCenter({ els = {} } = {}) {
   let selectedArticleId = '';
   let resultsAnimationFrame = 0;
   let visualCleanup = null;
@@ -415,25 +404,12 @@ export function createHelpCenter({ els = {}, onStartTutorial = async () => {} } 
   }
 
   function openHelp() {
-    closeDialog(els.helpEntryDialog);
     if (els.helpSearch) els.helpSearch.value = '';
     showResults({ focusSearch: false });
     openDialog(els.helpDialog);
     window.setTimeout(() => els.helpSearch?.focus(), 0);
   }
 
-  function openEntry({ module = '' } = {}) {
-    if (els.helpEntryDialogTitle) els.helpEntryDialogTitle.textContent = 'Hilfe';
-    openDialog(els.helpEntryDialog);
-    window.setTimeout(() => els.helpEntryTutorialButton?.focus(), 0);
-  }
-
-  els.helpEntryTutorialButton?.addEventListener('click', async () => {
-    closeDialog(els.helpEntryDialog);
-    await onStartTutorial();
-  });
-  els.helpEntryHelpButton?.addEventListener('click', openHelp);
-  els.helpEntryCloseButton?.addEventListener('click', () => closeDialog(els.helpEntryDialog));
   els.helpCloseButton?.addEventListener('click', () => closeDialog(els.helpDialog));
   els.helpBackButton?.addEventListener('click', () => showResults({ focusSearch: true }));
   els.helpSearch?.addEventListener('input', () => {
@@ -445,5 +421,5 @@ export function createHelpCenter({ els = {}, onStartTutorial = async () => {} } 
     clearVisual();
   });
 
-  return { openEntry, openHelp, showResults };
+  return { openHelp };
 }

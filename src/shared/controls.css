@@ -754,14 +754,14 @@ button.small {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .dialog-title {
   min-width: 0;
   margin: 0;
-  font-size: 1.06rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   line-height: 1.25;
 }
@@ -779,7 +779,15 @@ button.small {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+}
+
+.dialog-actions > :is(.danger-action, .dialog-secondary):first-child {
+  margin-inline-end: auto;
 }
 
 .dialog-grow {
@@ -858,7 +866,7 @@ button.small {
 
 .sidebar-title {
   min-width: 0;
-  font-size: 1.22rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.015em;
@@ -903,9 +911,9 @@ button.small {
 
 .sidebar-heading {
   margin: 0;
-  padding: 0 10px 6px;
+  padding: 0 var(--space-3) var(--space-2);
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--font-size-meta);
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -919,12 +927,12 @@ button.small {
   max-width: 100%;
   min-width: 0;
   min-height: 38px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.92rem;
+  font-size: var(--font-size-body);
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
@@ -970,6 +978,39 @@ button.small {
   background: var(--course-accent);
 }
 
+.action-bar {
+  container: action-bar / inline-size;
+}
+
+.action-label {
+  display: none;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+@container action-bar (min-width: 640px) {
+  .action-bar .dialog-icon-button:has(.action-label) {
+    width: auto;
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+    border-radius: var(--control-radius);
+  }
+
+  .action-label {
+    display: inline;
+  }
+}
+
+.action-context {
+  min-width: 0;
+  margin-inline-end: auto;
+  overflow: hidden;
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar-course .course-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -981,15 +1022,15 @@ button.small {
 .sidebar-course .course-student-count {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-meta);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 .sidebar-course.active,
 .sidebar-course.active:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--course-accent) 38%, transparent);
-  background: color-mix(in srgb, var(--course-accent) var(--course-tint), var(--course-base));
+  border-color: var(--course-selected-border);
+  background: var(--course-selected-bg);
 }
 
 .sidebar-course.active .course-name {

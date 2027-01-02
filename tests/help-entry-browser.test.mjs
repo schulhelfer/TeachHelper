@@ -14,6 +14,11 @@ test('the Grades help button opens the shared shell help entry', { timeout: 6000
       }
       throw new Error('Timed out waiting for Grades help entry');
     };
+    performance.setResourceTimingBufferSize(1000);
+    const handbookRequests = () => performance.getEntriesByType('resource')
+      .map(entry => new URL(entry.name).pathname.split('/').pop())
+      .filter(name => ['help-articles.js', 'help-center.js', 'help-visuals.js'].includes(name))
+      .sort();
     const html = await fetch('/index.html').then(response => response.text());
     const fixture = new DOMParser().parseFromString(html, 'text/html');
     document.body.replaceChildren(...fixture.body.childNodes);
@@ -49,14 +54,35 @@ test('the Grades help button opens the shared shell help entry', { timeout: 6000
     });
     const tutorialAction = document.getElementById('help-entry-tutorial');
     const helpAction = document.getElementById('help-entry-help');
-    return {
+    const entry = {
+      before: handbookRequests(),
       dialogOpen: Boolean(dialog.open || dialog.hasAttribute('open')),
       dialogTitle: document.getElementById('help-entry-dialog-title')?.textContent,
       tutorialActionAvailable: Boolean(tutorialAction && !tutorialAction.hidden),
       helpActionAvailable: Boolean(helpAction && !helpAction.hidden),
     };
+    helpAction.click();
+    helpAction.click();
+    const handbook = document.getElementById('help-dialog');
+    await waitFor(() => handbook.open);
+    const search = document.getElementById('help-search');
+    await waitFor(() => document.activeElement === search);
+    search.value = 'Noten';
+    search.dispatchEvent(new Event('input'));
+    document.querySelector('#help-results .help-result-card').click();
+    const preview = Boolean(document.querySelector('#help-detail iframe.help-preview-frame'));
+    document.getElementById('help-close').click();
+    helpButton.click();
+    await waitFor(() => dialog.open);
+    helpAction.click();
+    await waitFor(() => handbook.open);
+    return { ...entry, preview, reset: search.value === '', after: handbookRequests() };
   }, { token: Date.now() });
 
+  assert.deepEqual(result.before, []);
+  assert.deepEqual(result.after, ['help-articles.js', 'help-center.js', 'help-visuals.js']);
+  assert.equal(result.preview, true);
+  assert.equal(result.reset, true);
   assert.equal(result.dialogOpen, true);
   assert.equal(result.dialogTitle, 'Hilfe');
   assert.equal(result.tutorialActionAvailable, true);
